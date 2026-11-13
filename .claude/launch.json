@@ -4,8 +4,26 @@
     {
       "name": "market-update-server",
       "runtimeExecutable": "zsh",
-      "runtimeArgs": ["-c", "source ~/.zshrc >/dev/null 2>&1; exec .venv/bin/uvicorn market_update.server:app --host 127.0.0.1 --port 8000"],
+      "runtimeArgs": [
+        "-c",
+        "source ~/.zshrc >/dev/null 2>&1; exec .venv/bin/uvicorn market_update.server:app --host 127.0.0.1 --port 8000"
+      ],
       "port": 8000
+    },
+    {
+      "name": "whatsapp-qr",
+      "runtimeExecutable": "python3",
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "8765",
+        "--bind",
+        "127.0.0.1",
+        "--directory",
+        "tools/whatsapp"
+      ],
+      "port": 8765,
+      "url": "http://127.0.0.1:8765"
     }
   ]
 }

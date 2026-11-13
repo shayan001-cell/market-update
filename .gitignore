@@ -13,3 +13,13 @@ dist/
 marketing/video/cap/
 marketing/video/*.mp4
 vendor/
+
+# WhatsApp bridge: browser cache and the link QR page are local only
+.wwebjs_cache/
+tools/whatsapp/.wwebjs_cache/
+tools/whatsapp/qr.html
+# daily WhatsApp pictures and the pages they are rendered from are regenerated every day
+marketing/morning-card.html
+marketing/midday-card.html
+marketing/*-card-20*.png
+marketing/morning-update-preview.png

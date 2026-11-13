@@ -60,6 +60,23 @@ client.on("ready", async () => {
       console.log(`${rows.length} chats`);
       return bail("", 0);
     }
+    if (cmd === "test") {
+      // send a line to our own number and read back WhatsApp's delivery status (ack: 0 pending, 1 server, 2 delivered, 3 read)
+      const own = me + "@c.us";
+      const m = await client.sendMessage(own, "OneView bridge test " + new Date().toISOString());
+      await new Promise((r) => setTimeout(r, 12000));
+      let ack = m.ack;
+      try { const again = await client.getMessageById(m.id._serialized); if (again) ack = again.ack; } catch (e) {}
+      console.log(JSON.stringify({ to: own, id: m.id && m.id._serialized, ack, fromMe: m.fromMe }));
+      return bail("", ack >= 1 ? 0 : 1);
+    }
+    if (cmd === "status") {
+      // delivery status of the last messages we sent to a chat
+      const chat = await client.getChatById(arg1);
+      const msgs = await chat.fetchMessages({ limit: 6, fromMe: true });
+      msgs.forEach((m) => console.log(JSON.stringify({ t: new Date(m.timestamp * 1000).toISOString(), ack: m.ack, chars: (m.body || "").length, head: (m.body || "").slice(0, 40) })));
+      return bail("", 0);
+    }
     if (cmd === "info") {
       const code = inviteCode(arg1); if (!code) return bail("give an invite link or code");
       const info = await client.getInviteInfo(code);
