@@ -1741,7 +1741,7 @@
   let brief = null;                     // {date, briefs: {morning, midday, close}}
   async function pollBrief() {
     if (STATIC_MODE) return;
-    try { const res = await api("/api/brief", { cache: "no-store" }); if (!res.ok) return; const j = await res.json(); const sig = j.status === "ok" ? Object.values(j.briefs || {}).map((b) => b.generated_at).join("|") : ""; if (j.status === "ok" && (!brief || brief.sig !== sig)) { brief = j; brief.sig = sig; if (onFeedView() && report) { const el = $(".briefs"); const tmp = document.createElement("div"); tmp.innerHTML = secBrief(report); if (el) el.replaceWith(tmp.firstElementChild); /* the Overview stays simple: briefings live in Live > Intraday view */ refreshPulse("levels"); wireStocks(); jumpToBrief(); } } } catch (e) { /* server restarting */ }
+    try { const res = await api("/api/brief", { cache: "no-store" }); if (!res.ok) return; const j = await res.json(); const sig = j.status === "ok" ? Object.values(j.briefs || {}).map((b) => b.generated_at).join("|") : ""; if (j.status === "ok" && (!brief || brief.sig !== sig)) { brief = j; brief.sig = sig; if (onFeedView() && report) { const el = $(".briefs"); const tmp = document.createElement("div"); tmp.innerHTML = secBrief(report); if (el) el.replaceWith(tmp.firstElementChild); /* the Overview stays simple: briefings live in Live > Intraday view */ refreshPulse("levels"); ovLive(); wireStocks(); jumpToBrief(); } } } catch (e) { /* server restarting */ }
   }
   const BRIEF_MOVE = { push_higher: ["Pointing higher", "up"], pullback_then_higher: ["Stretched: a dip first is likelier", "flat"], range_bound: ["Range-bound", "flat"], break_lower: ["At risk of breaking lower", "down"], rebound: ["Set up for a rebound", "up2"] };
   const BRIEF_DRIVER = { momentum: "rising averages and higher highs", overbought: "overbought on the 1-hour chart", resistance_overhead: "resistance right overhead", support_nearby: "support close underneath", trend_intact: "the trend held through the last dip", trend_broken: "the trend broke" };
@@ -2934,7 +2934,7 @@
       const res = await api("/api/scan/live", { cache: "no-store" });
       if (res.status === 202) return;
       const j = await res.json(); liveScan = j; liveScan.received = Date.now();
-      applyLiveQuotes(j); refreshQuotes();
+      applyLiveQuotes(j); refreshQuotes(); ovLive();
       if (currentView === "scan" && subTab.scan === "scanner") { const sec = $(".sc-section"); if (sec) { const tmp = document.createElement("div"); tmp.innerHTML = secScan(report); sec.replaceWith(tmp.firstElementChild); wireStocks(); } }
       if (currentView === "home") { const bm = $(".bigmoney"); if (bm) { const tmp = document.createElement("div"); tmp.innerHTML = secBigMoney(report); bm.replaceWith(tmp.firstElementChild); wireStocks(); } }
     } catch (e) { /* server restarting */ }
@@ -3945,7 +3945,7 @@
     if (STATIC_MODE) return;
     try { const res = await api("/api/gamma", { cache: "no-store" }); if (!res.ok) return; const j = await res.json(); if (j.status !== "ok") { setTimeout(pollGamma, 20000); return; }
       const changed = !gammaSnap || gammaSnap.at !== j.at; gammaSnap = j; gammaRecv = Date.now();
-      if (changed && currentView === "home" && report) { const el = $("[data-cj]"); const tmp = document.createElement("div"); tmp.innerHTML = secCalm(); if (el && tmp.firstElementChild) el.replaceWith(tmp.firstElementChild); else if (!el && tmp.firstElementChild) { const h = $(".pulse .pulse-head"); if (h) h.insertAdjacentElement("afterend", tmp.firstElementChild); }  const sw = $("[data-ov-swing]"); if (sw && report) { const t2 = document.createElement("div"); t2.innerHTML = ovAnswers(report); const n = t2.querySelector("[data-ov-swing]"); if (n) sw.replaceWith(n); const tk = $(".ov-take"); if (tk) { t2.innerHTML = ovTakeaway(report); tk.replaceWith(t2.firstElementChild); } } } } catch (e) { /* server restarting */ }
+      if (changed && currentView === "home" && report) { const el = $("[data-cj]"); const tmp = document.createElement("div"); tmp.innerHTML = secCalm(); if (el && tmp.firstElementChild) el.replaceWith(tmp.firstElementChild); else if (!el && tmp.firstElementChild) { const h = $(".pulse .pulse-head"); if (h) h.insertAdjacentElement("afterend", tmp.firstElementChild); }  ovSwap("[data-ov-swing]", ovSwingCard()); ovSwap(".ov-take", ovTakeaway(report)); } } catch (e) { /* server restarting */ }
   }
   const CJ_MOOD = { greed: ["Greedy", "very few puts: call buyers are crowding in", "down"], calls: ["Calls leading", "more call buying than usual here", "up"], normal: ["Normal", "the usual mix of hedging and betting", "flat"], hedging: ["Extra hedging", "more puts than usual: protection is being bought", "warn"], fear: ["Fearful", "puts are piling in", "down"] };
   const cjNum = (x, key) => (isNum(x) ? fnum(x, key === "SPY" ? 2 : 0) : "n/a");
@@ -4101,47 +4101,6 @@
     return { k, vix: vl, P, calm };
   }
   const OV_SW = { calm: ["Calm", "Small, orderly moves. Dips and pops tend to fade.", "up"], mixed: ["Mixed", "Some markets calm, some jumpy. Expect a few sharp moves.", "warn"], jumpy: ["Jumpy", "Bigger swings than usual. Moves can run further and faster.", "down"] };
-  function ovAnswers(r) {
-    const spy = idxOf(r, "SPY"); const q = spy ? qp("SPY", spy) : {}; const ch = q.chg;
-    const dir = !isNum(ch) ? ["n/a", "flat", "No price yet"] : Math.abs(ch) < 0.15 ? ["Flat", "flat", `barely moved ${ovDay()}`] : ch > 0 ? ["Up", "up", `up ${fpct(ch, 1, false)} ${ovDay()}`] : ["Down", "down", `down ${fpct(Math.abs(ch), 1, false)} ${ovDay()}`];
-    const closes = ((spy && spy.ohlc) || []).slice(-30).map((c) => c.c);
-    const others = [["QQQ", "Nasdaq 100"], ["DIA", "Dow 30"], ["IWM", "Small caps"]].map(([s, l]) => { const x = idxOf(r, s); if (!x) return ""; const qq = qp(s, x);
-      return `<li data-ticker-page="${s}"><span>${l}</span><b class="num ${cls(qq.chg)}" data-q="${s}">${fpct(qq.chg, 1)}</b></li>`; }).join("");
-    const m = ovMood(r), sw = ovSwings(), S = sw.k ? OV_SW[sw.k] : null;
-    const moodCard = m ? `<article class="ova mood" style="--mc:${m.col}"><span class="ova-q">How does the market feel?</span>
-        <div class="ova-a"><b>${m.word}</b><span class="num">${m.score}<small>/100</small></span></div>
-        <div class="ova-meter" aria-hidden="true">${MOOD_ZONES.map(([lo, hi, n, c]) => `<i style="--c:${c};flex:${hi - lo}" class="${n === m.word ? "on" : ""}"></i>`).join("")}<em style="left:${m.score}%"></em></div>
-        <div class="ova-scale"><span>Fear</span><span>Neutral</span><span>FOMO</span></div>
-        <p>Strongest sign: <b>${esc(m.hi.k.toLowerCase())}</b> (${esc(m.hi.v)}). Weakest: <b>${esc(m.lo.k.toLowerCase())}</b> (${esc(m.lo.v)}).</p></article>`
-      : `<article class="ova mood"><span class="ova-q">How does the market feel?</span><div class="ova-a"><b>n/a</b></div><p>Not enough data yet.</p></article>`;
-    const mapLine = sw.P.length ? sw.P.map((p) => `<span class="ova-chip ${cjZone(p)}">${esc(p.key)} ${cjZone(p)}</span>`).join("") : "";
-    const swingCard = `<article class="ova swing ${S ? S[2] : ""}" data-ov-swing><span class="ova-q">Are the swings calm or big?</span>
-        <div class="ova-a"><b>${S ? S[0] : "n/a"}</b>${isNum(sw.vix) ? `<span class="num">VIX ${fnum(sw.vix, 1)}</span>` : ""}</div>
-        <p>${S ? S[1] : "Reading the fear gauge…"}</p>
-        ${mapLine ? `<div class="ova-chips">${mapLine}</div>` : ""}
-        <button type="button" class="ova-link" data-ov-more>See the options map</button></article>`;
-    return `<div class="ov-answers">
-      <article class="ova dir ${dir[1]}" data-ticker-page="SPY" role="button" tabindex="0"><span class="ova-q">Is the market up?</span>
-        <div class="ova-a"><b>${dir[0]}</b><span class="num">${isNum(q.last) ? fnum(q.last) : ""}</span></div>
-        <p>The S&amp;P 500, the 500 biggest US companies, is <b>${dir[2]}</b>.</p>
-        ${areaSpark(closes, cls(closes.length > 1 ? closes[closes.length - 1] - closes[0] : 0), "ovspy")}<span class="ova-cap">last 30 days</span>
-        <ul class="ova-mini">${others}</ul></article>
-      ${moodCard}${swingCard}</div>`;
-  }
-  function ovTakeaway(r) {
-    const spy = idxOf(r, "SPY"); const q = spy ? qp("SPY", spy) : {}; const m = ovMood(r), sw = ovSwings(), L = levelsFor(r, "SPY");
-    const list = activeList(); const ups = list.filter((t) => (qp(t, stockFor(t) || liteOf(t)).chg || 0) > 0).length;
-    const earn = list.map((t) => { const s = stockFor(t); const d = s && (s.fundamentals || {}).days_to_earnings; return isNum(d) && d >= 0 && d <= 7 ? [t, d] : null; }).filter(Boolean);
-    const mv = !isNum(q.chg) ? "" : Math.abs(q.chg) < 0.15 ? "is flat" : q.chg > 0 ? "is rising" : "is falling";
-    const parts = [mv && `The market ${mv}`, m && `the mood is <b>${m.word.toLowerCase()}</b>`, sw.k && `swings are <b>${OV_SW[sw.k][0].toLowerCase()}</b>`].filter(Boolean);
-    const lead = parts.length ? parts.join(", ").replace(/, ([^,]*)$/, " and $1") + "." : "";
-    const watch = [
-      L ? `<li><span class="ovt-ic">↕</span><span>S&amp;P 500 lines to watch: <b>floor ${fnum(L.S)}</b> and <b>ceiling ${fnum(L.R)}</b>. A normal day moves it about ±${fnum(L.atr)}.</span></li>` : "",
-      list.length ? `<li><span class="ovt-ic">${ICO.star}</span><span><b>${ups} of ${list.length}</b> of your stocks are up ${ovDay()}.</span></li>` : "",
-      earn.length ? `<li class="warn"><span class="ovt-ic">!</span><span>Earnings within a week: <b>${earn.map(([t, d]) => `${esc(t)} (${d ? d + "d" : "today"})`).join(", ")}</b>. Prices can jump on the report.</span></li>` : "",
-    ].join("");
-    return `<section class="ov-take"><span class="ov-k">In plain words</span><p class="ovt-lead">${lead}</p>${watch ? `<ul class="ovt-list">${watch}</ul>` : ""}</section>`;
-  }
   function ovRow(t, rec, extra) {
     const q = qp(t, rec); const v = rec ? verdictFor(rec) : null; const nmx = (rec && rec.name) || "";
     const m1 = rec && (rec.technicals || {}).ret_1m;
@@ -4176,24 +4135,256 @@
   function ovWords() {
     return `<section class="ov-words"><span class="ov-k">New here? Four words that come up everywhere</span><div class="ovw">${OV_WORDS.map(([h, p]) => `<div class="ovw-i"><b>${h}</b><p>${p}</p></div>`).join("")}</div></section>`;
   }
+  // ======================= OVERVIEW v3: one chart leads, then the market is read in bands =======================
+  // Band 1: the index chart (the answer to "is the market up?") with mood and swings beside it. Band 2: the plain-words
+  // line. Band 3: vital signs. Band 4: the market map and how many stocks are taking part. Band 5: levels and sectors.
+  // Band 6: your stocks and the biggest moves. Every figure is the report, the live quote store or the options map.
+  let ovSym = "SPY", ovRange = "3M", ovcData = null, ovcOn = false;
+  const OV_IDX = [
+    ["SPY", "S&amp;P 500", "The S&amp;P 500 tracks the 500 biggest US companies."],
+    ["QQQ", "Nasdaq 100", "The Nasdaq 100 tracks the 100 biggest Nasdaq companies, mostly tech."],
+    ["DIA", "Dow 30", "The Dow tracks 30 long-established US giants."],
+    ["IWM", "Small caps", "The Russell 2000 tracks about 2,000 smaller US companies."],
+  ];
+  const OV_RANGES = [["1M", 21, "1 month"], ["3M", 63, "3 months"], ["6M", 126, "6 months"], ["1Y", 0, "1 year"]];   /* trading days back */
+  const OV_ICO = {
+    levels: '<svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 4h12M2 12h12M8 6.2v3.6M6.4 7.6 8 6l1.6 1.6M6.4 8.4 8 10l1.6-1.6" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    alert: '<svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.2 14.2 13H1.8zM8 6.6v3M8 11.3v.2" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  };
+  const etDay = (ts) => new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York" }).format(ts ? new Date(ts * 1000) : new Date());
+  const ovDate = (t, long) => new Intl.DateTimeFormat("en-US", long ? { weekday: "short", month: "short", day: "numeric", year: "numeric", timeZone: "UTC" } : { month: "short", day: "numeric", timeZone: "UTC" }).format(new Date(t + "T12:00:00Z"));
+  const ovDirOf = (ch) => (!isNum(ch) ? ["No price yet", "flat"] : Math.abs(ch) < 0.15 ? ["Flat", "flat"] : ch > 0 ? ["Up", "up"] : ["Down", "down"]);
+  const ovDirText = (ch) => { const [w] = ovDirOf(ch); return isNum(ch) ? `${w} ${ovDay()}` : w; };
+  // Daily closes plus the newest price. The day-change chip decides where that price goes: when it is measured from the
+  // last bar's close it is a new point after that bar, otherwise it is that bar's own latest price. nb counts the bars.
+  function ovcDaily(x) {
+    const all = ((x && x.ohlc) || []).filter((b) => b && isNum(b.c)).map((b) => ({ t: b.t, c: b.c })); const nb = all.length; const q = x && Q.map[x.symbol];
+    if (q && isNum(q.last) && nb) { const lp = all[nb - 1]; const base = isNum(q.chg) ? q.last / (1 + q.chg / 100) : null;
+      if (base != null && Math.abs(base / lp.c - 1) < 0.0005 && Math.abs(q.last / lp.c - 1) > 0.00005) all.push({ t: q.ts ? etDay(q.ts) : lp.t, c: q.last, live: true }); else lp.c = q.last; }
+    return { all, nb };
+  }
+  // The chosen range with the 50-day average beside each close. N trading days back starts at the close N bars before the last bar.
+  function ovcSeries(x) {
+    const wk = ovRange === "1Y"; let all, start = 0;
+    if (wk) { all = (x.weekly || []).filter((b) => b && isNum(b.c)).map((b) => ({ t: b.t, c: b.c })); const q = Q.map[x.symbol]; if (q && isNum(q.last) && all.length) all[all.length - 1].c = q.last; }
+    else { const d = ovcDaily(x); all = d.all; start = Math.max(0, d.nb - 1 - (OV_RANGES.find((g) => g[0] === ovRange) || OV_RANGES[1])[1]); }
+    const k = wk ? 10 : 50;                             /* ten weeks is the same stretch as fifty trading days */
+    const avg = all.map((_, i) => (i >= k - 1 ? all.slice(i - k + 1, i + 1).reduce((a, b) => a + b.c, 0) / k : null));
+    return all.slice(start).map((p, i) => ({ ...p, a: avg[start + i] }));
+  }
+  function ovTicks(lo, hi, n) {
+    const raw = (hi - lo || 1) / n, mag = Math.pow(10, Math.floor(Math.log10(raw))); const step = [1, 2, 2.5, 5, 10].map((m) => m * mag).find((s) => s >= raw) || raw;
+    const out = []; for (let v = Math.ceil(lo / step) * step; v <= hi + 1e-9; v += step) out.push(v); return out;
+  }
+  function ovcChart(r) {
+    const x = idxOf(r, ovSym) || idxOf(r, (ovSym = "SPY")); if (!x) return "";
+    const pts = ovcSeries(x); const rl = (OV_RANGES.find((g) => g[0] === ovRange) || OV_RANGES[1])[2];
+    if (pts.length < 2) { ovcData = null; return `<div class="ovc" data-ovc><p class="ov-empty">No price history for this index yet. It fills in on the next refresh.</p></div>`; }
+    const L = levelsFor(r, ovSym); const cs = pts.map((p) => p.c);
+    let lo = Math.min(...cs), hi = Math.max(...cs); const span0 = hi - lo || hi * 0.01;
+    const lv = L ? [["r", L.R, "Ceiling"], ["s", L.S, "Floor"]].filter(([, v]) => isNum(v) && v > lo - span0 * 0.5 && v < hi + span0 * 0.5) : [];
+    lv.forEach(([, v]) => { lo = Math.min(lo, v); hi = Math.max(hi, v); });
+    const pad = (hi - lo) * 0.09 || 1; lo -= pad; hi += pad;
+    const W = 1000, H = 300, n = pts.length; const X = (i) => (i / (n - 1)) * W, Y = (v) => H - ((v - lo) / (hi - lo)) * H, yp = (v) => (Y(v) / H) * 100;
+    const path = pts.map((p, i) => `${i ? "L" : "M"}${X(i).toFixed(1)} ${Y(p.c).toFixed(1)}`).join("");
+    let avgPath = "", pen = false; pts.forEach((p, i) => { const ok = isNum(p.a) && p.a > lo && p.a < hi; if (ok) avgPath += `${pen ? "L" : "M"}${X(i).toFixed(1)} ${Y(p.a).toFixed(1)}`; pen = ok; });
+    const first = pts[0].c, last = pts[n - 1].c, chg = (last / first - 1) * 100, dir = cls(chg); const nd = hi < 100 ? 2 : 0;
+    /* axis tags never touch: the live price wins, then the two levels, then the round numbers */
+    const placed = []; const room = (v) => placed.every((u) => Math.abs(yp(u) - yp(v)) > 7.5) && yp(v) > 3 && yp(v) < 97;
+    const tag = (v, k, txt) => { if (!room(v)) return ""; placed.push(v); return `<span class="ovc-tag ${k}" style="top:${yp(v).toFixed(2)}%">${txt}</span>`; };
+    const tags = tag(last, "now " + dir, fnum(last)) + lv.map(([k, v]) => tag(v, k, fnum(v))).join("") + ovTicks(lo, hi, 4).map((v) => tag(v, "tick", fnum(v, nd))).join("");
+    const xl = [];
+    if (ovRange === "1M") { const step = Math.max(1, Math.round(n / 5)); for (let i = 0; i < n - 2; i += step) xl.push([i, ovDate(pts[i].t)]); }
+    else { let pm = pts[0].t.slice(0, 7); pts.forEach((p, i) => { const m = p.t.slice(0, 7); if (m !== pm) { pm = m; if (i / (n - 1) < 0.96) xl.push([i, new Intl.DateTimeFormat("en-US", { month: "short", timeZone: "UTC" }).format(new Date(p.t + "T12:00:00Z"))]); } }); }
+    ovcData = { pts, lo, hi, first, sym: ovSym };
+    const hiC = Math.max(...cs), loC = Math.min(...cs); const nm = (OV_IDX.find((g) => g[0] === ovSym) || OV_IDX[0])[1].replace("&amp;", "&");
+    const aria = `${nm}, last ${rl}: from ${fnum(first)} to ${fnum(last)}, ${chg >= 0 ? "up" : "down"} ${fnum(Math.abs(chg), 1)} percent. High ${fnum(hiC)}, low ${fnum(loC)}. Use the left and right arrow keys to read each day.`;
+    return `<div class="ovc ${dir}" data-ovc>
+      <div class="ovc-plot" data-ovc-plot tabindex="0" role="img" aria-label="${esc(aria)}">
+        <svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">
+          <defs><linearGradient id="ovcg" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="currentColor" stop-opacity=".24"/><stop offset="1" stop-color="currentColor" stop-opacity="0"/></linearGradient></defs>
+          ${ovTicks(lo, hi, 4).map((v) => `<line class="ovc-grid" x1="0" x2="${W}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}"/>`).join("")}
+          ${lv.map(([k, v]) => `<line class="ovc-lvl ${k}" x1="0" x2="${W}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}"/>`).join("")}
+          <path class="ovc-area" d="${path}L${W} ${H}L0 ${H}Z" fill="url(#ovcg)"/>
+          ${avgPath ? `<path class="ovc-avg" d="${avgPath}"/>` : ""}
+          <path class="ovc-line" d="${path}"/>
+        </svg>
+        <i class="ovc-end" style="top:${yp(last).toFixed(2)}%"></i>
+        <i class="ovc-cross" hidden></i><i class="ovc-dot" hidden></i><div class="ovc-tip" hidden></div>
+      </div>
+      <div class="ovc-yax" aria-hidden="true">${tags}</div>
+      <div class="ovc-xax" aria-hidden="true">${xl.map(([i, t]) => `<span style="left:${((i / (n - 1)) * 100).toFixed(2)}%">${t}</span>`).join("")}</div>
+      <ul class="ovc-key">
+        <li><i class="k-line"></i>Price, last ${rl}</li>
+        ${avgPath ? `<li><i class="k-avg"></i>50-day average</li>` : ""}
+        ${lv.map(([k, v, w]) => `<li title="${k === "r" ? "A price where sellers stepped in before" : "A price where buyers stepped in before"}"><i class="k-lvl ${k}"></i>${w} <b class="num">${fnum(v)}</b></li>`).join("")}
+      </ul></div>`;
+  }
+  function ovcShow(plot, i) {
+    const d = ovcData; if (!d || !plot) return; const n = d.pts.length; i = Math.max(0, Math.min(n - 1, i)); const p = d.pts[i];
+    const xp = (i / (n - 1)) * 100, yp = (1 - (p.c - d.lo) / (d.hi - d.lo)) * 100;
+    const cross = plot.querySelector(".ovc-cross"), dot = plot.querySelector(".ovc-dot"), tip = plot.querySelector(".ovc-tip"); if (!cross || !dot || !tip) return;
+    cross.hidden = dot.hidden = tip.hidden = false; cross.style.left = dot.style.left = tip.style.left = xp + "%"; dot.style.top = yp + "%";
+    const ch = (p.c / d.first - 1) * 100;
+    tip.innerHTML = `<b>${p.live ? "Latest price" : ovDate(p.t, true)}</b><span class="num">${fnum(p.c)}</span><em class="num ${cls(ch)}">${fpct(ch, 1)} since ${ovDate(d.pts[0].t)}</em>`;
+    tip.classList.toggle("flip", xp > 58); plot.dataset.i = i; ovcOn = true;
+  }
+  function ovcHide() { if (!ovcOn) return; ovcOn = false; document.querySelectorAll(".ovc-cross,.ovc-dot,.ovc-tip").forEach((el) => { el.hidden = true; }); }
+  const ovcAt = (e) => { const plot = e.target && e.target.closest ? e.target.closest("[data-ovc-plot]") : null; if (!plot || !ovcData) { ovcHide(); return; }
+    const b = plot.getBoundingClientRect(); ovcShow(plot, Math.round(((e.clientX - b.left) / b.width) * (ovcData.pts.length - 1))); };
+  document.addEventListener("pointermove", ovcAt, { passive: true });
+  document.addEventListener("pointerdown", ovcAt, { passive: true });
+  document.addEventListener("keydown", (e) => { const plot = e.target && e.target.matches && e.target.matches("[data-ovc-plot]") ? e.target : null; if (!plot || !ovcData) return;
+    const n = ovcData.pts.length, cur = plot.dataset.i == null ? n - 1 : Number(plot.dataset.i);
+    const to = { ArrowLeft: cur - 1, ArrowRight: cur + 1, Home: 0, End: n - 1 }[e.key];
+    if (to != null) { e.preventDefault(); ovcShow(plot, to); } else if (e.key === "Escape") ovcHide(); });
+  document.addEventListener("focusout", (e) => { if (e.target && e.target.matches && e.target.matches("[data-ovc-plot]")) ovcHide(); });
+
+  function ovHero(r) {
+    const x = idxOf(r, ovSym) || idxOf(r, (ovSym = "SPY")); if (!x) return "";
+    const meta = OV_IDX.find((g) => g[0] === ovSym) || OV_IDX[0]; const q = qp(ovSym, x), t = x.technicals || {}; const dk = ovDirOf(q.chg)[1];
+    const tabs = OV_IDX.map(([s, l]) => { const ix = idxOf(r, s); if (!ix) return "";
+      return `<button type="button" role="tab" aria-selected="${s === ovSym}" class="ovh-tab ${s === ovSym ? "on" : ""}" data-ov-sym="${s}"><span>${l}</span>${priceHtml(s, ix)}</button>`; }).join("");
+    const seg = OV_RANGES.map(([k, , l]) => `<button type="button" class="${k === ovRange ? "on" : ""}" data-ov-range="${k}" aria-pressed="${k === ovRange}" title="Last ${l}">${k}</button>`).join("");
+    const above = [t.above_sma20, t.above_sma50, t.above_sma200].filter((v) => v === true).length;
+    const offHi = !isNum(t.pct_from_hi52) ? "" : Math.abs(t.pct_from_hi52) < 0.5 ? "at its 52-week high" : `${fnum(Math.abs(t.pct_from_hi52), 1)}% below its 52-week high`;
+    const fact = [offHi && `<b>${offHi}</b>`, `above <b>${above} of its 3</b> key averages (20, 50 and 200 day)`].filter(Boolean).join(" and ");
+    const dly = ovcDaily(x); const back = (k, alt) => (dly.nb > k ? (dly.all[dly.all.length - 1].c / dly.all[dly.nb - 1 - k].c - 1) * 100 : alt);
+    const perf = [["1 week", back(5, t.ret_5d), ""], ["1 month", back(21, t.ret_1m), "1M"], ["3 months", back(63, t.ret_3m), "3M"], ["6 months", back(126, t.ret_6m), "6M"], ["1 year", t.ret_12m, "1Y"]].filter(([, v]) => isNum(v))
+      .map(([l, v, k]) => `<div class="ovs ${k === ovRange ? "on" : ""}"><span>${l}</span><b class="num ${cls(v)}">${fpct(v, 1)}</b></div>`).join("");
+    const rp = isNum(t.range_pos_52w) && isNum(t.lo52) && isNum(t.hi52) ? clamp01(t.range_pos_52w) : null;
+    const rng = rp == null ? "" : `<div class="ovs ovs-rng" title="Where the price sits between its lowest and highest close of the past year"><span>52-week range</span><div class="ovs-bar"><i style="left:${(rp * 100).toFixed(1)}%"></i></div><div class="ovs-ends num"><span>${fnum(t.lo52)}</span><span>${fnum(t.hi52)}</span></div></div>`;
+    return `<article class="ovx ov-hero" data-ov-hero>
+      <div class="ovh-top"><span class="ovx-q">Is the market up?</span><div class="pz-seg" role="group" aria-label="Chart range">${seg}</div></div>
+      <div class="ovh-tabs" role="tablist" aria-label="Index">${tabs}</div>
+      <div class="ovh-read">
+        <span class="qx ovh-px" data-q="${ovSym}" data-nd="2" title="Price of ${ovSym}, the fund that tracks it"><span class="px">${fnum(q.last)}</span><span class="delta ${cls(q.chg)}">${arrow(q.chg)} ${fpct(q.chg)}</span></span>
+        <span class="ovh-dir ${dk}" data-ov-dir="${ovSym}">${ovDirText(q.chg)}</span>
+      </div>
+      <p class="ovh-say">${meta[2]} It is ${fact}.</p>
+      ${ovcChart(r)}
+      <div class="ovs-row">${perf}${rng}</div>
+    </article>`;
+  }
+  function ovMoodCard(r) {
+    const m = ovMood(r);
+    if (!m) return `<article class="ovx ov-mood"><span class="ovx-q">How does the market feel?</span><div class="ovx-a"><b>n/a</b></div><p class="ovx-p">Not enough data yet. The mood fills in on the next refresh.</p></article>`;
+    const rows = pulseInputs(r).map((x) => { const b = bandOf(x.s); return `<li title="${esc(x.note)}"><span>${esc(x.k)}</span><span class="ovb"><i class="${b[3]}" style="width:${Math.max(4, x.s)}%"></i></span><b class="num">${esc(x.v)}</b></li>`; }).join("");
+    return `<article class="ovx ov-mood" style="--mc:${m.col}"><span class="ovx-q">How does the market feel?</span>
+      <div class="ovx-a"><b>${m.word}</b><span class="num">${m.score}<small>/100</small></span></div>
+      <div class="ova-meter" aria-hidden="true">${MOOD_ZONES.map(([lo, hi, nm, c]) => `<i style="--c:${c};flex:${hi - lo}" class="${nm === m.word ? "on" : ""}"></i>`).join("")}<em style="left:${m.score}%"></em></div>
+      <div class="ova-scale"><span>Fear</span><span>Neutral</span><span>FOMO</span></div>
+      <ul class="ovb-list" aria-label="What the mood is made of">${rows}</ul>
+      <p class="ovx-foot">The score is the average of these ${m.n} readings, each from 0 (fear) to 100 (FOMO). A mood, not a forecast.</p></article>`;
+  }
+  function ovSwingCard() {
+    const sw = ovSwings(), S = sw.k ? OV_SW[sw.k] : null;
+    const chips = sw.P.map((p) => `<span class="ova-chip ${cjZone(p)}">${esc(p.key)} ${cjZone(p)}</span>`).join("");
+    return `<article class="ovx ov-swing ${S ? S[2] : ""}" data-ov-swing><span class="ovx-q">Are the swings calm or big?</span>
+      <div class="ovx-a"><b>${S ? S[0] : "n/a"}</b>${isNum(sw.vix) ? `<span class="num">VIX ${fnum(sw.vix, 1)}</span>` : ""}</div>
+      <p class="ovx-p">${S ? S[1] : "Reading the fear gauge. This fills in within a minute."}</p>
+      ${chips ? `<div class="ova-chips">${chips}</div>` : ""}
+      <button type="button" class="ova-link" data-ov-more>See the options map</button></article>`;
+  }
+  function ovTakeaway(r) {
+    const spy = idxOf(r, "SPY"); const q = spy ? qp("SPY", spy) : {}; const m = ovMood(r), sw = ovSwings(), L = levelsFor(r, "SPY");
+    const list = activeList(); const ups = list.filter((t) => (qp(t, stockFor(t) || liteOf(t)).chg || 0) > 0).length;
+    const earn = list.map((t) => { const s = stockFor(t); const d = s && (s.fundamentals || {}).days_to_earnings; return isNum(d) && d >= 0 && d <= 7 ? [t, d] : null; }).filter(Boolean);
+    const mv = !isNum(q.chg) ? "" : Math.abs(q.chg) < 0.15 ? "is flat" : q.chg > 0 ? "is rising" : "is falling";
+    const parts = [mv && `The market ${mv}`, m && `the mood is <b>${m.word.toLowerCase()}</b>`, sw.k && `swings are <b>${OV_SW[sw.k][0].toLowerCase()}</b>`].filter(Boolean);
+    const lead = parts.length ? parts.join(", ").replace(/, ([^,]*)$/, " and $1") + "." : "";
+    const watch = [
+      L ? `<li><span class="ovt-ic">${OV_ICO.levels}</span><span>S&amp;P 500 lines to watch: <b>floor ${fnum(L.S)}</b> and <b>ceiling ${fnum(L.R)}</b>. A normal day moves it about ${fnum(L.atr)} either way.</span></li>` : "",
+      list.length ? `<li><span class="ovt-ic">${ICO.star}</span><span><b>${ups} of ${list.length}</b> of your stocks are up ${ovDay()}.</span></li>` : "",
+      earn.length ? `<li class="warn"><span class="ovt-ic">${OV_ICO.alert}</span><span>Earnings within a week: <b>${earn.map(([t, d]) => `${esc(t)} (${d ? d + "d" : "today"})`).join(", ")}</b>. Prices can jump on the report.</span></li>` : "",
+    ].join("");
+    return `<section class="ov-take"><div><span class="ov-k">In plain words</span><p class="ovt-lead">${lead}</p></div>${watch ? `<ul class="ovt-list">${watch}</ul>` : ""}</section>`;
+  }
+  function ovCross(r) {
+    const cells = VITALS.map(([sym, label, word, tone]) => { const m = macroOf(r, sym); if (!m) return ""; const q = qp(sym, m);
+      return `<div class="ovk"><div class="ovk-h"><span>${label}</span><em class="${tone(q)}">${esc(word(q))}</em></div>${priceHtml(sym, m)}${spark(m.spark, cls(q.chg))}</div>`; }).join("");
+    return cells ? `<section class="ovx ov-cross" aria-label="Vital signs"><div class="ovx-h"><h3>Vital signs</h3><span class="ovx-hint">fear, interest rates, the dollar, oil, gold and bitcoin move everything else</span></div><div class="ovk-grid">${cells}</div></section>` : "";
+  }
+  // Squarified treemap: each rectangle's area is the company's market value, laid out as close to squares as it can.
+  function ovSquarify(items, W, H) {
+    const total = items.reduce((a, i) => a + i.v, 0); if (!(total > 0)) return [];
+    let rest = items.map((i) => ({ ...i, a: (i.v / total) * W * H })), x = 0, y = 0, w = W, h = H; const out = [];
+    const worst = (row, side) => { const s = row.reduce((a, i) => a + i.a, 0), mx = Math.max(...row.map((i) => i.a)), mn = Math.min(...row.map((i) => i.a)); return Math.max((side * side * mx) / (s * s), (s * s) / (side * side * mn)); };
+    while (rest.length) {
+      const side = Math.min(w, h); let k = 1; while (k < rest.length && worst(rest.slice(0, k + 1), side) <= worst(rest.slice(0, k), side)) k++;
+      const row = rest.slice(0, k), s = row.reduce((a, i) => a + i.a, 0);
+      if (w >= h) { const cw = s / h; let cy = y; row.forEach((i) => { const ch = i.a / cw; out.push({ ...i, x, y: cy, w: cw, h: ch }); cy += ch; }); x += cw; w -= cw; }
+      else { const ch = s / w; let cx = x; row.forEach((i) => { const cw = i.a / ch; out.push({ ...i, x: cx, y, w: cw, h: ch }); cx += cw; }); y += ch; h -= ch; }
+      rest = rest.slice(k);
+    }
+    return out;
+  }
+  const ovHeatK = (c) => (!isNum(c) || Math.abs(c) < 0.15 ? "f0" : (c > 0 ? "u" : "d") + (Math.abs(c) >= 2 ? 3 : Math.abs(c) >= 0.75 ? 2 : 1));
+  function ovMapBody(r) {
+    const seen = new Set(); const names = [];
+    [...Object.entries(r.lite || {}).map(([t, x]) => [t, x]), ...(r.stocks || []).map((s) => [s.ticker, s])].forEach(([t, x]) => { if (seen.has(t) || kindOf(t) !== "Stock") return; seen.add(t); const v = capOf(t), c = qp(t, x).chg; if (isNum(v) && v > 0 && isNum(c)) names.push({ t, v, c, n: x.name || "" }); });
+    names.sort((a, b) => b.v - a.v); if (names.length < 8) return "";
+    const tiles = (list, W, H) => ovSquarify(list, W, H).map((o) => { const big = o.w * o.h > W * H * 0.035 && o.w > W * 0.13, mid = o.w > W * 0.075 && o.h > H * 0.11, tiny = o.w < W * 0.055 || o.h < H * 0.085, nil = o.w < W * 0.042 || o.h < H * 0.05;
+      return `<button type="button" class="ovt ${ovHeatK(o.c)} ${big ? "big" : mid ? "mid" : nil ? "nil" : tiny ? "tiny" : "sm"}" style="left:${((o.x / W) * 100).toFixed(3)}%;top:${((o.y / H) * 100).toFixed(3)}%;width:${((o.w / W) * 100).toFixed(3)}%;height:${((o.h / H) * 100).toFixed(3)}%" data-ticker-page="${esc(o.t)}" aria-label="${esc(o.t)} ${esc(o.n)}, ${fcap(o.v)}, ${fpct(o.c, 1)}" title="${esc(o.n || o.t)} · ${fcap(o.v)} · ${fpct(o.c, 1)}"><b>${esc(o.t)}</b><span class="num">${fpct(o.c, 1)}</span><i>${fcap(o.v)}</i></button>`; }).join("");
+    const top = names.slice(0, 28), ups = top.filter((o) => o.c > 0).length, sum = top.reduce((a, o) => a + o.v, 0);
+    return { html: `<div class="ovmap wide">${tiles(top, 1000, 430)}</div><div class="ovmap tall">${tiles(names.slice(0, 18), 360, 400)}</div>`, n: top.length, ups, sum };
+  }
+  function ovMap(r) {
+    const m = ovMapBody(r); if (!m) return "";
+    const scale = [["d3", "−2%"], ["d2", ""], ["d1", ""], ["f0", "flat"], ["u1", ""], ["u2", ""], ["u3", "+2%"]].map(([k, l]) => `<span class="ovt-sw ${k}">${l}</span>`).join("");
+    return `<section class="ovx ov-map" data-ov-map><div class="ovx-h"><h3>Market map</h3><span class="ovx-hint">the ${m.n} biggest companies OneView tracks, ${fcap(m.sum)} together</span></div>
+      <p class="ovx-p"><b>${m.ups} of ${m.n}</b> are up ${ovDay()}. A bigger box is a bigger company, so it moves the indexes more.</p>
+      ${m.html}
+      <div class="ovmap-key" aria-hidden="true"><span>Move ${ovDay()}</span><div class="ovt-scale">${scale}</div></div></section>`;
+  }
+  function ovBreadth(r) {
+    const b = (r.flows || {}).breadth; if (!b || !isNum(b.n) || !b.n) return "";
+    const tot = (b.adv || 0) + (b.dec || 0) + (b.unch || 0) || b.n; const pa = ((b.adv || 0) / tot) * 100, pd = ((b.dec || 0) / tot) * 100;
+    const say = pa >= 60 ? "Most stocks rose. The move is broad." : pd >= 60 ? "Most stocks fell. The weakness is broad." : "About as many stocks rose as fell. No clear side.";
+    const bars = [["20-day", b.above20, "the past month"], ["50-day", b.above50, "the past quarter"], ["200-day", b.above200, "the past year"]].filter(([, v]) => isNum(v)).map(([l, v, w]) => { const p = (v / b.n) * 100;
+      return `<li title="${v} of ${b.n} stocks are above their average price of ${w}"><span>Above ${l} average</span><span class="ovb"><i class="${p >= 55 ? "up" : p <= 45 ? "down" : "flat"}" style="width:${Math.max(3, p).toFixed(0)}%"></i></span><b class="num">${fnum(p, 0)}%</b></li>`; }).join("");
+    return `<section class="ovx ov-breadth"><div class="ovx-h"><h3>Who is taking part</h3><span class="ovx-hint">${b.n} stocks</span></div>
+      <div class="ovbr-top"><div class="up"><b class="num">${b.adv || 0}</b><span>rose</span></div><div class="down"><b class="num">${b.dec || 0}</b><span>fell</span></div></div>
+      <div class="ovbr-bar" role="img" aria-label="${b.adv || 0} stocks rose, ${b.dec || 0} fell, ${b.unch || 0} unchanged"><i class="up" style="flex:${Math.max(0.5, b.adv || 0)}"></i>${b.unch ? `<i class="flat" style="flex:${b.unch}"></i>` : ""}<i class="down" style="flex:${Math.max(0.5, b.dec || 0)}"></i></div>
+      <p class="ovx-p">${say}</p>
+      <ul class="ovb-list wide">${bars}</ul>
+      <div class="ovbr-hl"><div><b class="num">${isNum(b.new_high_20d) ? b.new_high_20d : "n/a"}</b><span>at a 20-day high</span></div><div><b class="num">${isNum(b.new_low_20d) ? b.new_low_20d : "n/a"}</b><span>at a 20-day low</span></div></div>
+      <p class="ovx-foot">Counted at the last refresh, ${esc(r.generated_at.slice(11, 16))} ET, across the stocks OneView tracks.</p></section>`;
+  }
   function secOverview(r) {
     const st = { pre: "Pre-market", open: "Market open", post: "After hours", closed: "Market closed" }[r.market_state] || "";
     const hr = Number(new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", hour: "numeric", hour12: false }).format(new Date()));
     const hi = hr < 12 ? "Good morning" : hr < 17 ? "Good afternoon" : "Good evening";
     const who = user && (user.name || "").split(" ")[0];
-    return `<section class="ov2">
-      <div class="ov-head"><div><span class="ov-hi">${hi}${who ? ", " + esc(who) : ""}</span><h2>Here is the market in <span>three answers</span></h2></div>
+    return `<section class="ov2 ov3">
+      <div class="ov-head"><div><span class="ov-hi">${hi}${who ? ", " + esc(who) : ""}</span><h2>The market at a glance</h2></div>
         <div class="ov-meta">${mkTimer()}<span class="pz-live ${r.market_state === "open" ? "on" : ""}"><i></i>${st} · ${esc(r.generated_at.slice(11, 16))} ET</span></div></div>
-      ${ovAnswers(r)}
+      <div class="ov-deck">${ovHero(r)}<div class="ov-rail">${ovMoodCard(r)}${ovSwingCard()}</div></div>
       ${ovTakeaway(r)}
-      <div class="ov-two">${ovStocks(r)}${ovMovers(r)}</div>
+      ${ovCross(r)}
+      <div class="ov-split">${ovMap(r)}${ovBreadth(r)}</div>
       <div class="ov-two">${pulseLevels(r)}${pulseSectors(r)}</div>
-      ${pulseVitals(r)}
-      ${ovWords()}
-      <details class="ov-detail" data-ov-detail${ovMoreOpen ? " open" : ""}><summary><span><b>More detail</b><i>options map, mood breakdown, the crowd, top traders, betting odds, risk radar</i></span><em aria-hidden="true"></em></summary>
+      <div class="ov-two">${ovStocks(r)}${ovMovers(r)}</div>
+      <details class="ov-detail" data-ov-detail${ovMoreOpen ? " open" : ""}><summary><span><b>More detail</b><i>options map, mood dial, the crowd, top traders, betting odds, risk radar</i></span><em aria-hidden="true"></em></summary>
         <div class="ov-detail-in">${mkBets()}${secCalm()}<div class="pulse-grid">${pulseGauge(r)}${heroCrowd(r)}${heroPros(r)}${heroBets(r)}${pulseRadar(r)}</div></div></details>
+      ${ovWords()}
       <div class="deep-h"><span>Deep dive</span><i>briefings, big money, the President's posts, the crowd and today's runners are in Live</i><button type="button" class="btn" data-lv="liveview">Open Intraday view</button></div>
     </section>`;
+  }
+  // One card is rebuilt at a time, so a tab or a range never moves the page.
+  function ovSwap(sel, html) { const el = $(sel); if (!el || !html) return; const tmp = document.createElement("div"); tmp.innerHTML = html; const n = tmp.firstElementChild; if (!n) return; n.classList.add("no-anim"); el.replaceWith(n); }
+  document.addEventListener("click", (e) => {
+    const s = e.target.closest("[data-ov-sym]"), g = e.target.closest("[data-ov-range]"); if ((!s && !g) || !report) return;
+    if (s) ovSym = s.getAttribute("data-ov-sym"); else ovRange = g.getAttribute("data-ov-range");
+    ovcHide(); ovSwap("[data-ov-hero]", ovHero(report)); const again = $(s ? `[data-ov-sym="${ovSym}"]` : `[data-ov-range="${ovRange}"]`); if (again) again.focus({ preventScroll: true });
+  });
+  // Fresh prices: the direction word, the chart's last point and the map follow the quote store, unless someone is reading them.
+  function ovLive() {
+    if (currentView !== "home" || !report) return;
+    document.querySelectorAll("[data-ov-dir]").forEach((el) => { const s = el.getAttribute("data-ov-dir"); const ch = qp(s, idxOf(report, s)).chg; el.className = "ovh-dir " + ovDirOf(ch)[1]; el.textContent = ovDirText(ch); });
+    const hero = $("[data-ov-hero]"); if (hero && !ovcOn && !hero.contains(document.activeElement)) ovSwap("[data-ov-hero]", ovHero(report));
+    ovSwap(".ov-take", ovTakeaway(report));
+    const mp = $("[data-ov-map]"); if (mp && !mp.matches(":hover") && !mp.contains(document.activeElement)) ovSwap("[data-ov-map]", ovMap(report));
   }
   document.addEventListener("toggle", (e) => { if (e.target && e.target.matches && e.target.matches("[data-ov-detail]")) ovMoreOpen = e.target.open; }, true);
   document.addEventListener("click", (e) => { const b = e.target.closest("[data-ov-more]"); if (!b) return; e.stopPropagation(); const d = $("[data-ov-detail]"); if (!d) return; d.open = true; ovMoreOpen = true;
