@@ -2749,6 +2749,44 @@ async def api_oneview_chart(sym: str, request: Request, tf: str = "60") -> JSONR
     return JSONResponse(out, headers={"Cache-Control": "no-store"})
 
 
+@app.get("/quant-desk", response_class=HTMLResponse)
+async def quant_desk_page(request: Request) -> HTMLResponse:
+    """Private research UI; no market data is embedded in the server asset."""
+    _require_admin(request)
+    path = config.STATIC_DIR / "quant-desk.html"
+    return HTMLResponse(path.read_text().replace("connect-src 'none'", "connect-src 'self'"),
+                        headers={"Cache-Control": "no-store", "Referrer-Policy": "no-referrer"})
+
+
+@app.get("/api/quant-desk-data/{symbol}")
+async def quant_desk_data(symbol: str, request: Request) -> JSONResponse:
+    _require_admin(request)
+    from . import quant_desk_data as feed
+    symbol = symbol.upper()
+    if symbol not in feed.SYMBOLS:
+        raise HTTPException(status_code=400, detail="Choose SPY, QQQ, ES, or NQ")
+    data = await asyncio.to_thread(feed.load, symbol)
+    return JSONResponse(data, headers={"Cache-Control": "no-store"})
+
+
+@app.get("/api/day-trader-zone/{sym}")
+async def api_day_trader_zone(sym: str, request: Request, tf: str = "5") -> JSONResponse:
+    """Regular-session equity candles and descriptive price action for Charts."""
+    _require_admin(request)
+    from . import day_trader_zone
+    sym = sym.upper()
+    if tf not in day_trader_zone.PERIODS:
+        raise HTTPException(status_code=400, detail="Choose 5m or 15m")
+    if not re.fullmatch(r"[A-Z][A-Z0-9]{0,9}(?:-[AB])?|\^(?:GSPC|NDX|DJI|RUT|VIX)", sym):
+        return JSONResponse({"status": "unsupported"}, headers={"Cache-Control": "no-store"})
+    try:
+        out = await asyncio.to_thread(day_trader_zone.read, sym, tf)
+    except Exception as e:  # noqa: BLE001
+        log.warning("day trader zone %s %s: %s", sym, tf, e)
+        return JSONResponse({"status": "error"}, status_code=502)
+    return JSONResponse(out, headers={"Cache-Control": "no-store"})
+
+
 @app.get("/api/stocktwits/status")
 async def st_status(request: Request) -> dict[str, Any]:
     _require_admin(request)

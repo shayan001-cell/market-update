@@ -622,13 +622,15 @@
   // data (the same logic on Yahoo bars). The panel says which.
   let chartSym = null, chartTf = "60", tvSig = null, tvSetup = null;
   const cleanCache = {}, cleanBusy = new Set();
+  let dayTf = "5";
+  const DAY_TFS = [["5", "5m"], ["15", "15m"]];
   const CH_TFS = [["15", "15m"], ["60", "1H"], ["240", "4H"], ["D", "Day"]];
   const CH_TF_NAME = { "15": "15m", "60": "1H", "240": "4H", D: "Day" };
   let chartMode = "tv"; try { chartMode = localStorage.getItem("mu-ch-mode") || "tv"; } catch (e) {}
   const DRAWS = [["levels", "Key levels", "Yesterday's and last week's highs and lows"], ["sr", "Support & resistance", "Prices this timeframe turned at more than once"], ["fvg", "Fair value gaps", "Three-candle gaps price has not filled yet"], ["vi", "Volume imbalances", "Gaps between candle bodies not yet filled"], ["trade", "Signals & trade", "BUY/SELL marks, entry, stop and targets"]];
   let draws = { levels: true, sr: true, fvg: true, vi: false, trade: true }; try { draws = { ...draws, ...JSON.parse(localStorage.getItem("mu-ch-draws") || "{}") }; } catch (e) {}
   const saveDraws = () => { try { localStorage.setItem("mu-ch-draws", JSON.stringify(draws)); localStorage.setItem("mu-ch-mode", chartMode); } catch (e) {} };
-  const chartKey = () => `${chartSym}|${chartTf}|${chartMode}`;     // what the left side shows
+  const chartKey = () => `${chartSym}|${chartMode === "day" ? dayTf : chartTf}|${chartMode}`;     // what the left side shows
   const dataKey = () => `${chartSym}|${chartTf}`;                    // what the panel's signals are for
   const tvSymbol = (s) => s === "^GSPC" ? "SP:SPX" : s === "^NDX" ? "NASDAQ:NDX" : s === "^VIX" ? "CBOE:VIX" : s === "^DJI" ? "DJ:DJI" : /-USD$/.test(s) ? "COINBASE:" + s.replace("-", "") : s.replace(/^\^/, "");
   async function loadClean(sym, tf, force) {
@@ -649,8 +651,27 @@
     if (STATIC_MODE || !(user && user.role === "admin") || tvSetup) return;
     try { const res = await api("/api/tv/setup", { cache: "no-store" }); if (res.ok) { tvSetup = await res.json(); refreshChartsPanel(); } } catch (e) {}
   }
-  setInterval(() => { if (currentView === "charts") { pollTvSignals(); loadClean(chartSym, chartTf); if (chartMode === "ov" && ovData && Date.now() - ovData.at > 120000) loadOv(); } }, 30000);
-  function refreshChartsPanel() { const el = $("#chs-panel"); if (el) el.innerHTML = chartsPanel(); fitCharts(); }
+  setInterval(() => {
+    if (currentView !== "charts") return;
+    if (chartMode !== "day") { pollTvSignals(); loadClean(chartSym, chartTf); }
+    if (chartMode !== "tv" && ovData && Date.now() - ovData.at > 90000) loadOv();
+  }, 30000);
+  function refreshChartsPanel() {
+    const el = $("#chs-panel");
+    if (el) {
+      const states = new Map([...el.querySelectorAll("[data-day-detail]")].map((node) => [node.dataset.dayDetail, node.open]));
+      const active = document.activeElement && document.activeElement.parentElement;
+      const focused = active && active.dataset.dayDetail;
+      const scrollTop = el.scrollTop;
+      el.innerHTML = chartsPanel();
+      el.querySelectorAll("[data-day-detail]").forEach((node) => {
+        node.open = states.has(node.dataset.dayDetail) ? states.get(node.dataset.dayDetail) : node.dataset.dayDetail === "1h";
+        if (focused && focused === node.dataset.dayDetail) node.querySelector("summary").focus({preventScroll:true});
+      });
+      if (chartMode === "day") el.scrollTop = scrollTop;
+    }
+    fitCharts();
+  }
   function fitCharts() {                 // the chart and the panel fill the window below the toolbar, no page scroll
     const g = $(".chs-grid"); if (!g) return;
     if (innerWidth <= 980) { g.style.height = ""; return; }
@@ -660,7 +681,7 @@
   addEventListener("resize", () => { if (currentView === "charts") fitCharts(); });
   function mountTv() {
     fitCharts();
-    if (chartMode === "ov") { mountOv(); return; }
+    if (chartMode === "ov" || chartMode === "day") { mountOv(); return; }
     const el = $("#tvw"); if (!el || el.dataset.mounted === chartKey()) return;
     el.dataset.mounted = chartKey();
     const make = () => { if (!$("#tvw")) return; el.innerHTML = '<div id="tvw-in" style="height:100%;width:100%"></div>';
@@ -675,6 +696,7 @@
   }
   // ---- the OneView chart: candles from OneView's data, with the drawings switched on in the panel
   let ovChart = null, ovSeries = null, ovVol = null, ovBoxes = null, ovData = null, ovLines = [], ovRO = null;
+  let dayVwapSeries = null;
   class OvBoxes {                 // rectangles (gaps) drawn under the candles, from their first bar to the right edge
     constructor() { this.boxes = []; this.chart = null; this.series = null; this.req = null; }
     attached(p) { this.chart = p.chart; this.series = p.series; this.req = p.requestUpdate; }
@@ -693,22 +715,26 @@
     const el = $("#tvw"); if (!el || el.dataset.mounted === chartKey()) return;
     el.dataset.mounted = chartKey();
     try { if (ovRO) ovRO.disconnect(); if (ovChart) ovChart.remove(); } catch (e) {}
-    ovChart = null; ovData = null;
+    ovChart = null; ovData = null; ovLines = []; dayVwapSeries = null;
     const LW = window.LightweightCharts; if (!LW) { el.innerHTML = '<div class="cr-loading">The chart library did not load.</div>'; return; }
     el.innerHTML = '<div id="ovc" style="position:relative;width:100%;height:100%"></div><div class="ovc-note" id="ovc-note">Loading…</div>';
     const box = $("#ovc");
+    const day = chartMode === "day";
     ovChart = LW.createChart(box, { width: box.clientWidth, height: box.clientHeight, layout: { background: { color: tok("slate-950") }, textColor: tok("zinc-400"), fontSize: 11 },
       grid: { vertLines: { color: tokA("zinc-0", .035) }, horzLines: { color: tokA("zinc-0", .035) } }, rightPriceScale: { borderColor: tokA("zinc-0", .08) },
-      timeScale: { borderColor: tokA("zinc-0", .08), timeVisible: chartTf !== "D", secondsVisible: false, rightOffset: 6 }, crosshair: { mode: 0 } });
+      ...(day ? { localization: { timeFormatter: dayTime } } : {}),
+      timeScale: { borderColor: tokA("zinc-0", .08), timeVisible: day || chartTf !== "D", secondsVisible: false, rightOffset: 6, ...(day ? { tickMarkFormatter: dayTime } : {}) }, crosshair: { mode: 0 } });
     ovSeries = ovChart.addCandlestickSeries({ upColor: tok("rise-400"), downColor: tok("fall-400"), borderVisible: false, wickUpColor: tok("rise-400"), wickDownColor: tok("fall-400"), priceLineColor: tok("caution-400") });
     ovVol = ovChart.addHistogramSeries({ priceFormat: { type: "volume" }, priceScaleId: "vol", lastValueVisible: false, priceLineVisible: false });
     ovChart.priceScale("vol").applyOptions({ scaleMargins: { top: 0.84, bottom: 0 } });
     ovBoxes = new OvBoxes(); ovSeries.attachPrimitive(ovBoxes);
+    if (day) dayVwapSeries = ovChart.addLineSeries({ color: tok("caution-400"), lineWidth: 1, priceLineVisible: false, lastValueVisible: false });
     ovRO = new ResizeObserver(() => { if (ovChart && box.clientWidth) ovChart.applyOptions({ width: box.clientWidth, height: box.clientHeight }); }); ovRO.observe(box);
     loadOv(true);
   }
   async function loadOv(first) {
-    const key = chartKey(); if (STATIC_MODE) return;
+    const key = chartKey(); if (STATIC_MODE) { if (chartMode === "day" && $("#ovc-note")) $("#ovc-note").textContent = "Open the signed-in dashboard for intraday data."; return; }
+    if (chartMode === "day") { await loadDayZone(key); return; }
     try { const res = await api(`/api/oneview-chart/${encodeURIComponent(chartSym)}?tf=${chartTf}`, { cache: "no-store" }); const j = res.ok ? await res.json() : { status: "error" };
       if (chartKey() !== key || !ovSeries) return;
       const note = $("#ovc-note");
@@ -720,6 +746,105 @@
       if (first) ovChart.timeScale().setVisibleLogicalRange({ from: Math.max(0, j.bars.length - 140), to: j.bars.length + 6 });
       applyDraws();
     } catch (e) { ovData = { at: Date.now() - 100000 }; }
+  }
+  const dayClock = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", hour: "numeric", minute: "2-digit" });
+  const dayTime = (t) => dayClock.format(new Date(t * 1000));
+  function dayTraderPanel() {
+    const d = ovData && ovData.key === chartKey() ? ovData : null;
+    const head = `<div class="chp-h"><b>Day Trader Zone</b><span>${esc(chartSym)} · ${dayTf}m</span><em class="chp-src ov">Yahoo Finance</em></div>`;
+    const notice = STATIC_MODE ? "Open the signed-in dashboard to load intraday bars."
+      : !d ? "Loading completed candles…"
+      : d.status === "unsupported" ? "Use a US equity or ETF ticker, such as SPY, QQQ or NVDA."
+      : d.status === "no_data" ? "No completed regular-session candles are available."
+      : "Could not load intraday candles. Retrying shortly.";
+    if (!d || d.status !== "ok") return head + `<p class="muted">${notice}</p>`;
+    const px = (v) => isNum(v) ? fnum(v, v < 10 ? 3 : 2) : "n/a";
+    const close = d.bars[d.bars.length - 1].c;
+    const vwap = d.vwap.length ? d.vwap[d.vwap.length - 1].value : null;
+    const tone = d.structure === "Uptrend" ? "up" : d.structure === "Downtrend" ? "down" : "flat";
+    const row = (name, value) => `<div class="chp-r"><span>${esc(name)}</span><b>${esc(value)}</b></div>`;
+    const horizons = [["1h", "Next 1 hour"], ["4h", "Next 4 hours"]];
+    const maps = d.scenarios || {};
+    const path = (x) => {
+      const up = x.side === "up";
+      const side = up ? "Upside" : "Downside";
+      if (!isNum(x.trigger)) return row(side, "No mapped trigger");
+      const level = px(x.trigger);
+      return row(side, "Close " + (up ? "above " : "below ") + level + " (" + x.name + "). " +
+        (isNum(x.target) ? "Next level " + px(x.target) + ". " : "No next level mapped. ") +
+        "Invalidated by a close back " + (up ? "at or below " : "at or above ") + level + ".");
+    };
+    const score = [
+      ["Market regime", d.structure],
+      ["Price action", d.events.length ? d.events[d.events.length - 1].label : "No confirmed swing event"],
+      ["Liquidity", d.events.some((e) => e.label.startsWith("Wicked")) ? "Wick rejection observed; tape not connected" : "No tape or order book"],
+      ["Volume / auction", vwap === null ? "VWAP unavailable" : "VWAP " + px(vwap) + (isNum(d.rvol) ? " · " + d.rvol.toFixed(2) + "× volume vs " + d.rvol_sessions + " sessions" : " · relative volume unavailable")],
+      ["Volatility", "No validated expected range"],
+      ["Statistics / ML", "No calibrated odds"],
+      ["Derivatives", "Not connected"],
+      ["Cross-asset / macro", "Not connected"],
+      ["Events / sentiment", "Not connected; check the calendar separately"],
+      ["Risk / red team", d.coverage_gap || "Data coverage unknown"]
+    ];
+    return head + `<div class="chp-todo ${tone}">${esc(d.structure)}</div>
+      <p class="chp-note">${esc(d.session)} · Last completed bar ${dayTime(d.bar_end)} ET${d.earlier_session ? " · Prior session, not current" : d.lagging ? " · Updates delayed or stopped" : ""}</p>
+      ${row("Last close", px(close))}
+      ${row("Session VWAP", vwap === null ? "n/a" : px(vwap) + (close > vwap ? " · above" : close < vwap ? " · below" : " · at"))}
+      <div class="chp-sep"></div><div class="chp-ev"><span>Key levels</span></div>
+      ${d.levels.map((x) => row(x.name, px(x.price))).join("")}
+      <div class="chp-sep"></div><div class="chp-ev"><span>Recent price action</span></div>
+      ${d.events.length ? [...d.events].reverse().map((e) => row(e.label, px(e.level) + " · " + dayTime(e.t) + " ET")).join("") : '<p class="muted">No confirmed swing break or wick rejection yet.</p>'}
+      <div class="chp-sep"></div>
+      ${row("Directional read", (d.earlier_session || d.lagging || !d.minutes_remaining ? "Not current" : (d.bias || "Neutral")) + " · edge not validated")}
+      ${row("Data quality", d.coverage || "Unknown")}
+      ${horizons.map(([k, title]) => `<details class="chp-setup" data-day-detail="${k}"><summary>${title} · conditional map</summary>
+        ${d.earlier_session || d.lagging || !d.minutes_remaining ? '<p class="muted">Historical or delayed levels, not a live outlook.</p>' : d.minutes_remaining < (k === "1h" ? 60 : 240) ? '<p class="muted">Less time remains than this horizon before the usual close.</p>' : ""}
+        ${(maps[k] || []).map(path).join("")}
+        ${row("Range case", "Neither trigger confirms")}
+        ${row("Odds / expected range", "Not calibrated")}
+        ${row("Session note", "Only applies within the US regular session")}
+      </details>`).join("")}
+      <details class="chp-setup" data-day-detail="score"><summary>Desk scorecard · ${score.length} checks</summary>${score.map(([n, v]) => row(n,v)).join("")}</details>
+      <details class="chp-setup" data-day-detail="risk"><summary>Red team · what changes the read</summary>
+        ${row("Counter-case", d.counter || "Not enough evidence")}
+        ${row("Biggest gap", d.coverage_gap || "Data coverage unknown")}
+        ${row("Tail risk", "Scheduled news, unexpected headlines or gaps are not priced in here")}
+        ${row("Watch next", "A close above the upper trigger; a close below the lower trigger; a VWAP cross if volume is available.")}
+      </details>
+      <p class="chp-note">Swings need two closed candles to confirm. HH/HL = higher high/low; LH/LL = lower high/low. Opening range is the first 15 minutes. VWAP is estimated from candle prices and volume; gaps or a missing open make it unavailable.</p>
+      <p class="chp-note">US regular session only. Yahoo candles may be delayed. Observations, not trade signals.</p>`;
+  }
+
+  async function loadDayZone(key) {
+    const chart = ovChart, sym = chartSym, tf = dayTf;
+    let d;
+    try {
+      const res = await api(`/api/day-trader-zone/${encodeURIComponent(sym)}?tf=${tf}`, { cache: "no-store" });
+      d = res.ok ? await res.json() : { status: "error" };
+    } catch (e) { d = { status: "error" }; }
+    if (currentView !== "charts" || chartKey() !== key || ovChart !== chart || !dayVwapSeries) return;
+    const newSession = !ovData || ovData.status !== "ok" || ovData.session !== d.session;
+    ovData = { ...d, key, at: Date.now() - (d.status === "error" ? 90000 : 0) };
+    const note = $("#ovc-note");
+    const bars = d.status === "ok" ? d.bars : [];
+    ovSeries.setData(bars.map((b) => ({ time: b.t, open: b.o, high: b.h, low: b.l, close: b.c })));
+    ovVol.setData(bars.filter((b) => isNum(b.v)).map((b) => ({ time: b.t, value: b.v, color: tokA(b.c >= b.o ? "rise-400" : "fall-400", .28) })));
+    dayVwapSeries.setData(d.vwap || []);
+    ovLines.forEach((l) => ovSeries.removePriceLine(l)); ovLines = [];
+    if (d.status === "ok") {
+      d.levels.filter((x) => isNum(x.price) && /^Opening range|^Prior session/.test(x.name)).forEach((x) =>
+        ovLines.push(ovSeries.createPriceLine({ price: x.price, color: tokA(/High|high/.test(x.name) ? "fall-400" : "rise-400", .7),
+          lineWidth: 1, lineStyle: x.name.startsWith("Opening") ? 2 : 1, title: x.name, axisLabelVisible: true })));
+      if (newSession) chart.timeScale().fitContent();
+    }
+    ovSeries.setMarkers((d.markers || []).map((m) => ({
+      time: m.t, position: m.high ? "aboveBar" : "belowBar", shape: "circle", color: tok("zinc-400"), text: m.label
+    })));
+    if (note) {
+      note.textContent = d.status === "unsupported" ? "Use a US equity or ETF ticker." : d.status === "error" ? "Could not load candles. Retrying shortly." : "No completed regular-session candles.";
+      note.hidden = d.status === "ok";
+    }
+    refreshChartsPanel();
   }
   function applyDraws() {
     if (!ovSeries || !ovData || !ovData.bars) return;
@@ -740,16 +865,17 @@
   }
   function secCharts() {
     if (!chartSym) chartSym = activeList()[0] || "SPY";
-    loadClean(chartSym, chartTf); pollTvSignals(); loadTvSetup();
+    if (chartMode !== "day") { loadClean(chartSym, chartTf); pollTvSignals(); loadTvSetup(); }
     const names = [...new Set(["SPY", "QQQ", ...activeList()])].slice(0, 16);
     if (!names.includes(chartSym)) names.unshift(chartSym);
     const chips = names.map((t) => `<button type="button" class="chs-chip ${t === chartSym ? "on" : ""}" data-ch-sym="${esc(t)}">${esc(t)}</button>`).join("");
-    const tfs = CH_TFS.map(([k, l]) => `<button type="button" class="${k === chartTf ? "on" : ""}" data-ch-tf="${k}" aria-pressed="${k === chartTf}">${l}</button>`).join("");
-    const modeSeg = `<div class="pz-seg chs-mode" role="group" aria-label="Chart"><button type="button" class="${chartMode === "tv" ? "on" : ""}" data-ch-mode="tv" title="TradingView's live chart">TradingView</button><button type="button" class="${chartMode === "ov" ? "on" : ""}" data-ch-mode="ov" title="OneView's chart, with levels, gaps and support/resistance drawn">OneView · draw</button></div>`;
+    const day = chartMode === "day", tf = day ? dayTf : chartTf;
+    const tfs = (day ? DAY_TFS : CH_TFS).map(([k, l]) => `<button type="button" class="${k === tf ? "on" : ""}" data-ch-tf="${k}" aria-pressed="${k === tf}">${l}</button>`).join("");
+    const modeSeg = `<div class="pz-seg chs-mode" role="group" aria-label="Chart"><button type="button" class="${chartMode === "tv" ? "on" : ""}" data-ch-mode="tv" title="TradingView's live chart">TradingView</button><button type="button" class="${chartMode === "ov" ? "on" : ""}" data-ch-mode="ov" title="OneView's chart, with levels, gaps and support/resistance drawn">OneView · draw</button><button type="button" class="${day ? "on" : ""}" data-ch-mode="day" aria-pressed="${day}">Day Trader Zone</button></div>`;
     return `<section class="chs">
-      <div class="chs-bar">${modeSeg}<div class="chs-chips">${chips}</div><form class="chs-find" data-ch-find><input name="t" placeholder="Ticker" maxlength="12" aria-label="Any ticker" autocomplete="off"><button type="submit">Go</button></form><div class="pz-seg chs-tf" role="group" aria-label="Timeframe">${tfs}</div></div>
+      <div class="chs-bar">${modeSeg}<div class="chs-chips">${chips}</div><form class="chs-find" data-ch-find><input name="t" placeholder="Ticker" maxlength="12" aria-label="Any ticker" autocomplete="off"><button type="submit">Go</button></form><div class="pz-seg chs-tf" role="group" aria-label="Timeframe">${tfs}</div><a class="btn sm ghost" data-quant-desk href="${esc((API || "").replace(/\/$/, ""))}/quant-desk" target="_blank" rel="noopener">Quant Desk</a></div>
       <div class="chs-grid">
-        <div class="chs-chart" id="tvw" data-key="${esc(chartKey())}"><div class="cr-loading">${chartMode === "ov" ? "Loading the OneView chart…" : "Loading the live TradingView chart…"}</div></div>
+        <div class="chs-chart" id="tvw" data-key="${esc(chartKey())}"><div class="cr-loading">${day ? "Loading intraday candles…" : chartMode === "ov" ? "Loading the OneView chart…" : "Loading the live TradingView chart…"}</div></div>
         <aside class="chs-panel" id="chs-panel" aria-live="polite">${chartsPanel()}</aside>
       </div>
     </section>`;
@@ -757,6 +883,7 @@
   const agoTxt = (ms) => { if (!ms) return ""; const m = Math.max(0, Math.round((Date.now() - ms) / 60000)); return m < 1 ? "just now" : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} d ago`; };
   const tsMs = (x) => (x == null ? null : typeof x === "number" ? (x < 1e12 ? x * 1000 : x) : Date.parse(x));
   function chartsPanel() {
+    if (chartMode === "day") return dayTraderPanel();
     const k = dataKey(); const bk = cleanCache[k]; const d = bk && bk.data && bk.data.status === "ok" ? bk.data : null;
     const tvName = chartSym.replace(/^\^/, "").replace("-USD", "USD");
     const tvT = tvSig && (tvSig.trades || []).find((t) => t.ticker === tvName && String(t.tf) === chartTf);
@@ -808,7 +935,7 @@
   }
   document.addEventListener("click", (e) => {
     const s = e.target.closest("[data-ch-sym]"); if (s) { chartSym = s.getAttribute("data-ch-sym"); renderAll(); return; }
-    const tf = e.target.closest("[data-ch-tf]"); if (tf) { chartTf = tf.getAttribute("data-ch-tf"); renderAll(); return; }
+    const tf = e.target.closest("[data-ch-tf]"); if (tf) { if (chartMode === "day") dayTf = tf.getAttribute("data-ch-tf"); else chartTf = tf.getAttribute("data-ch-tf"); renderAll(); return; }
     const md = e.target.closest("[data-ch-mode]"); if (md) { chartMode = md.getAttribute("data-ch-mode"); saveDraws(); renderAll(); return; }
     const dw = e.target.closest("[data-draw]"); if (dw && chartMode === "ov") { const dk = dw.getAttribute("data-draw");   // drawings belong to the OneView chart only
       draws[dk] = !draws[dk]; saveDraws(); applyDraws(); refreshChartsPanel(); return; }
@@ -3044,7 +3171,7 @@
     { k: "watch" },
     { g: "markets", label: "Markets", icon: NAV_ICON.markets, items: [["macro", "The bigger picture: trend, rates, rotation"], ["theme", "Ten US themes, split into sectors"], ["stock", "Every analysed name in one table"], ["scan", "Unusual volume and low-float movers"], ["earnings", "Who reports this week, and how it landed"]] },
     { g: "research", label: "Research", icon: NAV_ICON.research, items: [["map", "Type a company, see how it connects"], ["smart", "Insiders, big holders, Congress, options"], ["bigbets", "Hedge funds' calls and puts, from their SEC filings"], ["xray", "Is that trader any good? An honest report card"]] },
-    { g: "admin", label: "Admin", admin: true, icon: ICONS.admin, items: [["charts", "TradingView chart with the signal model (owner only)"], ["desk", "Three scores per name and the big-cap scan"], ["check", "Every 15-minute read, scored"], ["record", "Every call scored against the market"], ["admin", "Users, sessions and traffic"]] },
+    { g: "admin", label: "Admin", admin: true, icon: ICONS.admin, items: [["charts", "TradingView, Day Trader Zone and OneView signals (owner only)"], ["desk", "Three scores per name and the big-cap scan"], ["check", "Every 15-minute read, scored"], ["record", "Every call scored against the market"], ["admin", "Users, sessions and traffic"]] },
   ];
   let navOpen = null;
   function navPop() {
