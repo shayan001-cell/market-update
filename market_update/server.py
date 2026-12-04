@@ -2800,17 +2800,22 @@ async def open_quant_desk(request: Request) -> RedirectResponse:
     except (ValueError, UnicodeDecodeError):
         raise HTTPException(status_code=400, detail="invalid ticket") from None
     if not re.fullmatch(r"[A-Za-z0-9_-]{32}", code):
-        raise HTTPException(status_code=403, detail="reopen Quant Desk from your dashboard")
+        raise HTTPException(status_code=403, detail="reopen Day Trader Zone from your dashboard")
     ticket = _QUANT_TICKETS.pop(code, None)
     if ticket is None or ticket[0] <= time.monotonic() or not db.session_verified(ticket[1]):
-        raise HTTPException(status_code=403, detail="reopen Quant Desk from your dashboard")
-    resp = RedirectResponse("/quant-desk", status_code=303, headers={"Cache-Control": "no-store", "Referrer-Policy": "no-referrer"})
+        raise HTTPException(status_code=403, detail="reopen Day Trader Zone from your dashboard")
+    resp = RedirectResponse("/day-trader-zone", status_code=303, headers={"Cache-Control": "no-store", "Referrer-Policy": "no-referrer"})
     resp.set_cookie(SESSION_COOKIE, ticket[1], max_age=3600, httponly=True,
                     secure=_public_url(request).startswith("https://"), samesite="lax")
     return resp
 
 
-@app.get("/quant-desk", response_class=HTMLResponse)
+@app.get("/quant-desk", include_in_schema=False)
+async def quant_desk_alias() -> RedirectResponse:
+    return RedirectResponse("/day-trader-zone", status_code=307)
+
+
+@app.get("/day-trader-zone", response_class=HTMLResponse)
 async def quant_desk_page(request: Request) -> HTMLResponse:
     """Private research UI; no market data is embedded in the server asset."""
     _require_admin(request)

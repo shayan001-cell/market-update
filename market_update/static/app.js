@@ -751,7 +751,7 @@
   const dayTime = (t) => dayClock.format(new Date(t * 1000));
   function dayTraderPanel() {
     const d = ovData && ovData.key === chartKey() ? ovData : null;
-    const head = `<div class="chp-h"><b>Day Trader Zone</b><span>${esc(chartSym)} · ${dayTf}m</span><em class="chp-src ov">Yahoo Finance</em></div>`;
+    const head = `<div class="chp-h"><b>Intraday structure</b><span>${esc(chartSym)} · ${dayTf}m</span><em class="chp-src ov">Yahoo Finance</em></div>`;
     const notice = STATIC_MODE ? "Open the signed-in dashboard to load intraday bars."
       : !d ? "Loading completed candles…"
       : d.status === "unsupported" ? "Use a US equity or ETF ticker, such as SPY, QQQ or NVDA."
@@ -871,9 +871,9 @@
     const chips = names.map((t) => `<button type="button" class="chs-chip ${t === chartSym ? "on" : ""}" data-ch-sym="${esc(t)}">${esc(t)}</button>`).join("");
     const day = chartMode === "day", tf = day ? dayTf : chartTf;
     const tfs = (day ? DAY_TFS : CH_TFS).map(([k, l]) => `<button type="button" class="${k === tf ? "on" : ""}" data-ch-tf="${k}" aria-pressed="${k === tf}">${l}</button>`).join("");
-    const modeSeg = `<div class="pz-seg chs-mode" role="group" aria-label="Chart"><button type="button" class="${chartMode === "tv" ? "on" : ""}" data-ch-mode="tv" title="TradingView's live chart">TradingView</button><button type="button" class="${chartMode === "ov" ? "on" : ""}" data-ch-mode="ov" title="OneView's chart, with levels, gaps and support/resistance drawn">OneView · draw</button><button type="button" class="${day ? "on" : ""}" data-ch-mode="day" aria-pressed="${day}">Day Trader Zone</button></div>`;
+    const modeSeg = `<div class="pz-seg chs-mode" role="group" aria-label="Chart"><button type="button" class="${chartMode === "tv" ? "on" : ""}" data-ch-mode="tv" title="TradingView's live chart">TradingView</button><button type="button" class="${chartMode === "ov" ? "on" : ""}" data-ch-mode="ov" title="OneView's chart, with levels, gaps and support/resistance drawn">OneView · draw</button><button type="button" class="${day ? "on" : ""}" data-ch-mode="day" aria-pressed="${day}">Price action</button></div>`;
     return `<section class="chs">
-      <div class="chs-bar">${modeSeg}<div class="chs-chips">${chips}</div><form class="chs-find" data-ch-find><input name="t" placeholder="Ticker" maxlength="12" aria-label="Any ticker" autocomplete="off"><button type="submit">Go</button></form><div class="pz-seg chs-tf" role="group" aria-label="Timeframe">${tfs}</div><button type="button" class="btn sm ghost" data-quant-desk>Quant Desk</button></div>
+      <div class="chs-bar">${modeSeg}<div class="chs-chips">${chips}</div><form class="chs-find" data-ch-find><input name="t" placeholder="Ticker" maxlength="12" aria-label="Any ticker" autocomplete="off"><button type="submit">Go</button></form><div class="pz-seg chs-tf" role="group" aria-label="Timeframe">${tfs}</div></div>
       <div class="chs-grid">
         <div class="chs-chart" id="tvw" data-key="${esc(chartKey())}"><div class="cr-loading">${day ? "Loading intraday candles…" : chartMode === "ov" ? "Loading the OneView chart…" : "Loading the live TradingView chart…"}</div></div>
         <aside class="chs-panel" id="chs-panel" aria-live="polite">${chartsPanel()}</aside>
@@ -933,17 +933,17 @@
       ${setup}
       <p class="chp-note">${chartMode === "ov" ? "OneView chart: Yahoo prices, up to 15 minutes delayed on some names. Drawings are for the timeframe you picked." : "Chart: TradingView, live. Use the name and timeframe buttons above so the chart and the signals move together."} Signals: OneView Clean. Information, not advice.</p>`;
   }
-  async function openQuantDesk(button) {
+  async function openDayTraderZone(button) {
     if (button.disabled) return;
     button.disabled = true;
     button.textContent = "Opening…";
     try {
       const origin = new URL(API || location.origin).origin;
-      if (origin === location.origin) { location.assign("/quant-desk"); return; }
+      if (origin === location.origin) { location.assign("/day-trader-zone"); return; }
       const res = await api("/api/quant-desk/session", { method: "POST", cache: "no-store" });
-      if (!res.ok) throw new Error("Could not open Quant Desk. Sign in again as the owner.");
+      if (!res.ok) throw new Error("Could not open Day Trader Zone. Sign in again as the owner.");
       const { ticket } = await res.json();
-      if (!/^[A-Za-z0-9_-]{32}$/.test(ticket || "")) throw new Error("Could not open Quant Desk. Try again.");
+      if (!/^[A-Za-z0-9_-]{32}$/.test(ticket || "")) throw new Error("Could not open Day Trader Zone. Try again.");
       const form = document.createElement("form");
       form.method = "POST";
       form.action = origin + "/quant-desk/open";
@@ -956,12 +956,12 @@
       form.submit();
     } catch (err) {
       button.disabled = false;
-      button.textContent = "Quant Desk";
-      notice(err.message || "Could not open Quant Desk. Try again.");
+      button.textContent = "Day Trader Zone";
+      notice(err.message || "Could not open Day Trader Zone. Try again.");
     }
   }
   document.addEventListener("click", (e) => {
-    const desk = e.target.closest("[data-quant-desk]"); if (desk) { openQuantDesk(desk); return; }
+    const desk = e.target.closest("[data-day-zone]"); if (desk) { openDayTraderZone(desk); return; }
     const s = e.target.closest("[data-ch-sym]"); if (s) { chartSym = s.getAttribute("data-ch-sym"); renderAll(); return; }
     const tf = e.target.closest("[data-ch-tf]"); if (tf) { if (chartMode === "day") dayTf = tf.getAttribute("data-ch-tf"); else chartTf = tf.getAttribute("data-ch-tf"); renderAll(); return; }
     const md = e.target.closest("[data-ch-mode]"); if (md) { chartMode = md.getAttribute("data-ch-mode"); saveDraws(); renderAll(); return; }
@@ -3195,11 +3195,12 @@
   };
   const MENU = [
     { k: "home" },
+    { dayZone: true, ownerAccess: true },
     { g: "live", label: "Live", icon: '<svg viewBox="0 0 24 24"><path d="M3 12h4l2.5-6 4 12 2.5-6H21"/></svg>', items: [["live", "The session as it happens: 15-minute reads, SPY and QQQ, runners"], ["liveview", "Briefings, big money, the President's posts, the crowd, the bets"]] },
     { k: "watch" },
     { g: "markets", label: "Markets", icon: NAV_ICON.markets, items: [["macro", "The bigger picture: trend, rates, rotation"], ["theme", "Ten US themes, split into sectors"], ["stock", "Every analysed name in one table"], ["scan", "Unusual volume and low-float movers"], ["earnings", "Who reports this week, and how it landed"]] },
     { g: "research", label: "Research", icon: NAV_ICON.research, items: [["map", "Type a company, see how it connects"], ["smart", "Insiders, big holders, Congress, options"], ["bigbets", "Hedge funds' calls and puts, from their SEC filings"], ["xray", "Is that trader any good? An honest report card"]] },
-    { g: "admin", label: "Admin", admin: true, icon: ICONS.admin, items: [["charts", "TradingView, Day Trader Zone and OneView signals (owner only)"], ["desk", "Three scores per name and the big-cap scan"], ["check", "Every 15-minute read, scored"], ["record", "Every call scored against the market"], ["admin", "Users, sessions and traffic"]] },
+    { g: "admin", label: "Admin", admin: true, icon: ICONS.admin, items: [["charts", "TradingView and OneView signals (owner only)"], ["desk", "Three scores per name and the big-cap scan"], ["check", "Every 15-minute read, scored"], ["record", "Every call scored against the market"], ["admin", "Users, sessions and traffic"]] },
   ];
   let navOpen = null;
   function navPop() {
@@ -3236,7 +3237,8 @@
     const isAdmin = user && user.role === "admin";
     navTray().innerHTML = "";
     closeNavPop();
-    $("#nav").innerHTML = MENU.filter((m) => !m.admin || isAdmin).map((m) => {
+    $("#nav").innerHTML = MENU.filter((m) => !(m.admin || m.ownerAccess) || isAdmin).map((m) => {
+      if (m.dayZone) return '<button type="button" class="side-item v-dayzone" data-day-zone title="Day Trader Zone" aria-label="Day Trader Zone"><span class="nav-ico">' + ICONS.charts + '</span><span class="side-label">Day Trader Zone</span></button>';
       if (m.k) { const [k, l] = label(m.k); const on = currentView === k;
         return `<button class="side-item v-${k} ${on ? "active" : ""}" data-view="${k}" title="${l}" aria-label="${l}" aria-current="${on ? "page" : "false"}"><span class="nav-ico">${ICONS[k]}</span><span class="side-label">${l}${k === "watch" && lists ? ` <span class="cnt">${activeList().length}</span>` : ""}</span></button>`; }
       const on = m.items.some(([k]) => k === currentView); const cur = on ? label(currentView)[1] : "";
