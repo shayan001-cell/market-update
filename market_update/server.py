@@ -1096,14 +1096,18 @@ async def _issue_link(request: Request, email: str) -> dict[str, Any]:
     token = secrets.token_urlsafe(32)
     db.create_token(token, email, LINK_MINUTES * 60)
     db.log_activity(email, "link_requested")
-    link = f"{_public_url(request)}/auth/verify?token={token}"
+    owner = email.lower() in config.ADMIN_EMAILS
+    # Owner verification must use the configured HTTPS public origin, not request headers.
+    origin = ((os.environ.get("MU_PUBLIC_URL") or "https://oneview.tail816da6.ts.net").rstrip("/")
+              if owner else _public_url(request))
+    link = f"{origin}/auth/verify?token={token}"
     sent = False
     try:
         sent = await asyncio.to_thread(_send_link, email, link)
     except Exception as e:  # noqa: BLE001
         log.warning("email delivery failed for %s: %s", email, e)
     out: dict[str, Any] = {"status": "sent" if sent else "not_sent", "email": email, "expires_in_s": LINK_MINUTES * 60, "expires_in_min": LINK_MINUTES}
-    if not sent:
+    if not sent and not owner:
         log.info("SIGN-IN LINK for %s: %s", email, link)
         if os.environ.get("MU_DEV_LINKS", "1") not in ("0", "false", "no"):
             out["dev_link"] = link          # no mail server configured: hand the link to the page (local use)
@@ -1132,8 +1136,12 @@ async def auth_request(request: Request, payload: dict[str, Any] = Body(...)) ->
     if payload.get("agreed") is not True:
         raise HTTPException(status_code=400, detail="tick the box to confirm OneView is for information and entertainment only")
     db.record_agreement(email, config.TERMS_VERSION, _client_ip(request), request.headers.get("user-agent", ""))
-    if not instant_login_on():
-        return JSONResponse(await _issue_link(request, email))
+    owner = email in config.ADMIN_EMAILS
+    if owner or not instant_login_on():
+        issued = await _issue_link(request, email)
+        if owner and issued["status"] != "sent":
+            raise HTTPException(status_code=503, detail="The verified sign-in email could not be delivered. Please try again shortly.")
+        return JSONResponse(issued, headers={"Cache-Control": "no-store"})
     # Email-only sign-in: no link is sent. Tracked, rate-limited per network address, never admin. Pressing
     # Continue is the agreement to the not-advice note printed under the button, so there is no second step.
     ip = _client_ip(request); now = time.time()
@@ -1189,6 +1197,10 @@ async def auth_verify(request: Request, token: str = "") -> Response:
         except HTTPException:
             action = ""
             body = f"This link ran out after {LINK_MINUTES} minutes. A fresh one was already sent to <b>{email}</b> less than a minute ago; open that one."
+        if email.lower() in config.ADMIN_EMAILS and "issued" in locals() and issued["status"] != "sent":
+            return HTMLResponse(_PAGE.format(eyebrow="Link expired", title="Could not send a fresh link",
+                                              body="Return to OneView and request a new sign-in link.",
+                                              action='<a class="pill" href="/">Go to sign-in</a>', foot=""), status_code=410)
         return HTMLResponse(_PAGE.format(eyebrow="Link expired", title="A fresh link is on its way", body=body, action=action,
                                          foot="If you did not request this, you can ignore the email."), status_code=410)
     if not rec:
