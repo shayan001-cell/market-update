@@ -2749,6 +2749,55 @@ async def api_oneview_chart(sym: str, request: Request, tf: str = "60") -> JSONR
     return JSONResponse(out, headers={"Cache-Control": "no-store"})
 
 
+# One-use bridge from the public dashboard's verified bearer session to the
+# owner-only page on the API host. Never put a reusable session token in a URL.
+_QUANT_TICKETS: dict[str, tuple[float, str]] = {}
+
+@app.post("/api/quant-desk/session")
+async def api_quant_desk_session(request: Request) -> JSONResponse:
+    import secrets
+
+    _require_admin(request)
+    raw = _raw_session(request)
+    if not raw:
+        raise HTTPException(status_code=403, detail="admin only")
+    now = time.monotonic()
+    for k, (deadline, _) in list(_QUANT_TICKETS.items()):
+        if deadline <= now:
+            _QUANT_TICKETS.pop(k, None)
+    if len(_QUANT_TICKETS) >= 128:
+        raise HTTPException(status_code=429, detail="try again in a minute")
+    code = secrets.token_urlsafe(24)
+    _QUANT_TICKETS[code] = (now + 45, raw)
+    return JSONResponse({"ticket": code}, headers={"Cache-Control": "no-store"})
+
+
+@app.post("/quant-desk/open")
+async def open_quant_desk(request: Request) -> RedirectResponse:
+    from urllib.parse import parse_qs
+
+    if request.headers.get("content-type", "").split(";", 1)[0] != "application/x-www-form-urlencoded":
+        raise HTTPException(status_code=415, detail="form required")
+    body = bytearray()
+    async for chunk in request.stream():
+        if len(body) + len(chunk) > 512:
+            raise HTTPException(status_code=413, detail="ticket is too large")
+        body.extend(chunk)
+    try:
+        code = parse_qs(body.decode("ascii"), max_num_fields=1).get("ticket", [""])[0]
+    except (ValueError, UnicodeDecodeError):
+        raise HTTPException(status_code=400, detail="invalid ticket") from None
+    if not re.fullmatch(r"[A-Za-z0-9_-]{32}", code):
+        raise HTTPException(status_code=403, detail="reopen Quant Desk from your dashboard")
+    ticket = _QUANT_TICKETS.pop(code, None)
+    if ticket is None or ticket[0] <= time.monotonic() or not db.session_verified(ticket[1]):
+        raise HTTPException(status_code=403, detail="reopen Quant Desk from your dashboard")
+    resp = RedirectResponse("/quant-desk", status_code=303, headers={"Cache-Control": "no-store", "Referrer-Policy": "no-referrer"})
+    resp.set_cookie(SESSION_COOKIE, ticket[1], max_age=3600, httponly=True,
+                    secure=_public_url(request).startswith("https://"), samesite="lax")
+    return resp
+
+
 @app.get("/quant-desk", response_class=HTMLResponse)
 async def quant_desk_page(request: Request) -> HTMLResponse:
     """Private research UI; no market data is embedded in the server asset."""

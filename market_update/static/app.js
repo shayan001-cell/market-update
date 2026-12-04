@@ -873,7 +873,7 @@
     const tfs = (day ? DAY_TFS : CH_TFS).map(([k, l]) => `<button type="button" class="${k === tf ? "on" : ""}" data-ch-tf="${k}" aria-pressed="${k === tf}">${l}</button>`).join("");
     const modeSeg = `<div class="pz-seg chs-mode" role="group" aria-label="Chart"><button type="button" class="${chartMode === "tv" ? "on" : ""}" data-ch-mode="tv" title="TradingView's live chart">TradingView</button><button type="button" class="${chartMode === "ov" ? "on" : ""}" data-ch-mode="ov" title="OneView's chart, with levels, gaps and support/resistance drawn">OneView · draw</button><button type="button" class="${day ? "on" : ""}" data-ch-mode="day" aria-pressed="${day}">Day Trader Zone</button></div>`;
     return `<section class="chs">
-      <div class="chs-bar">${modeSeg}<div class="chs-chips">${chips}</div><form class="chs-find" data-ch-find><input name="t" placeholder="Ticker" maxlength="12" aria-label="Any ticker" autocomplete="off"><button type="submit">Go</button></form><div class="pz-seg chs-tf" role="group" aria-label="Timeframe">${tfs}</div><a class="btn sm ghost" data-quant-desk href="${esc((API || "").replace(/\/$/, ""))}/quant-desk" target="_blank" rel="noopener">Quant Desk</a></div>
+      <div class="chs-bar">${modeSeg}<div class="chs-chips">${chips}</div><form class="chs-find" data-ch-find><input name="t" placeholder="Ticker" maxlength="12" aria-label="Any ticker" autocomplete="off"><button type="submit">Go</button></form><div class="pz-seg chs-tf" role="group" aria-label="Timeframe">${tfs}</div><button type="button" class="btn sm ghost" data-quant-desk>Quant Desk</button></div>
       <div class="chs-grid">
         <div class="chs-chart" id="tvw" data-key="${esc(chartKey())}"><div class="cr-loading">${day ? "Loading intraday candles…" : chartMode === "ov" ? "Loading the OneView chart…" : "Loading the live TradingView chart…"}</div></div>
         <aside class="chs-panel" id="chs-panel" aria-live="polite">${chartsPanel()}</aside>
@@ -933,7 +933,35 @@
       ${setup}
       <p class="chp-note">${chartMode === "ov" ? "OneView chart: Yahoo prices, up to 15 minutes delayed on some names. Drawings are for the timeframe you picked." : "Chart: TradingView, live. Use the name and timeframe buttons above so the chart and the signals move together."} Signals: OneView Clean. Information, not advice.</p>`;
   }
+  async function openQuantDesk(button) {
+    if (button.disabled) return;
+    button.disabled = true;
+    button.textContent = "Opening…";
+    try {
+      const origin = new URL(API || location.origin).origin;
+      if (origin === location.origin) { location.assign("/quant-desk"); return; }
+      const res = await api("/api/quant-desk/session", { method: "POST", cache: "no-store" });
+      if (!res.ok) throw new Error("Could not open Quant Desk. Sign in again as the owner.");
+      const { ticket } = await res.json();
+      if (!/^[A-Za-z0-9_-]{32}$/.test(ticket || "")) throw new Error("Could not open Quant Desk. Try again.");
+      const form = document.createElement("form");
+      form.method = "POST";
+      form.action = origin + "/quant-desk/open";
+      const input = document.createElement("input");
+      input.type = "hidden";
+      input.name = "ticket";
+      input.value = ticket;
+      form.appendChild(input);
+      document.body.appendChild(form);
+      form.submit();
+    } catch (err) {
+      button.disabled = false;
+      button.textContent = "Quant Desk";
+      notice(err.message || "Could not open Quant Desk. Try again.");
+    }
+  }
   document.addEventListener("click", (e) => {
+    const desk = e.target.closest("[data-quant-desk]"); if (desk) { openQuantDesk(desk); return; }
     const s = e.target.closest("[data-ch-sym]"); if (s) { chartSym = s.getAttribute("data-ch-sym"); renderAll(); return; }
     const tf = e.target.closest("[data-ch-tf]"); if (tf) { if (chartMode === "day") dayTf = tf.getAttribute("data-ch-tf"); else chartTf = tf.getAttribute("data-ch-tf"); renderAll(); return; }
     const md = e.target.closest("[data-ch-mode]"); if (md) { chartMode = md.getAttribute("data-ch-mode"); saveDraws(); renderAll(); return; }
