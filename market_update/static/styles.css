@@ -4595,3 +4595,47 @@ button.opq{cursor:pointer;transition:background .3s var(--ease-out),border-color
 .dz-tblw.tall{max-height:max(260px,calc(100dvh - 590px));overflow:auto;scrollbar-width:thin} .dz-tblw.tall thead th{position:sticky;top:0;background:var(--surface);z-index:1}
 .dz-form input+i{margin:0 0 0 5px}
 .dz{grid-template-columns:minmax(0,1fr)}
+
+/* ==== OVERVIEW v4 preview (secOverview4, .ov4): lens bar, session clock, trend board, agenda, money and crowd ==== */
+.ov4-bar{display:flex;align-items:center;justify-content:space-between;gap:12px 18px;flex-wrap:wrap;padding:10px 14px;border-radius:16px;background:linear-gradient(90deg,color-mix(in srgb,var(--action-accent-text) 9%,transparent),transparent 55%),var(--surface);border:1px solid var(--line)}
+.ov4-lens{display:flex;align-items:center;gap:10px 12px;flex-wrap:wrap;min-width:0} .ov4-lens>span{font-size:12.5px;color:var(--muted)} .ov4-lens em{font-style:normal;font-size:13px;color:var(--text-2)}
+.ov4-lens .pz-seg button{padding:8px 14px;font-size:13px}
+.ov4-jump{display:inline-flex;align-items:center;gap:6px} .ov4-jump input{width:120px;min-height:36px;padding:0 12px;border-radius:999px;border:1px solid var(--input-border,var(--line-2));background:var(--surface-2);color:var(--text);font:600 13px var(--num);text-transform:uppercase}
+.ov4-jump input:focus{outline:2px solid var(--action-accent-text);outline-offset:1px} .ov4-jump input::placeholder{font-family:var(--font);font-weight:400;text-transform:none;color:var(--muted)}
+.ov4-jump button{all:unset;box-sizing:border-box;cursor:pointer;min-height:36px;padding:0 14px;border-radius:999px;font-size:12.5px;font-weight:600;color:var(--text);background:color-mix(in srgb,var(--p-zinc-0) 8%,transparent);transition:background .25s var(--ease-out),transform .15s var(--ease-out)}
+.ov4-jump button:hover{background:color-mix(in srgb,var(--p-zinc-0) 14%,transparent)} .ov4-jump button:active{transform:scale(.97)} .ov4-jump button:focus-visible{outline:2px solid var(--action-accent-text);outline-offset:2px}
+.ov4-jump button[value=zone]{color:var(--p-zinc-950);background:var(--action-accent-text)}
+/* the session clock */
+.ov4-clock{display:grid;grid-template-columns:minmax(220px,340px) minmax(0,1fr);gap:18px;align-items:center;padding:14px 16px;border-radius:18px;background:var(--surface);border:1px solid var(--line);box-shadow:var(--lift)}
+.ov4c-now{display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 10px;align-items:center} .ov4c-now i{width:9px;height:9px;border-radius:50%;background:var(--muted)} .ov4-clock.live .ov4c-now i{background:var(--up);animation:ov4-pulse 2s var(--ease-out) infinite}
+.ov4c-now b{font-family:var(--display);font-size:20px;font-weight:650;letter-spacing:-.02em;color:var(--text)} .ov4c-now span{grid-column:2;font-size:12.5px;line-height:1.45;color:var(--text-2)}
+.ov4c-bar{position:relative;display:flex;gap:3px} .ov4c-bar>span{display:grid;gap:1px;min-width:0;padding:7px 9px;border-radius:9px;background:var(--surface-2);transition:background .3s var(--ease-out)}
+.ov4c-bar b{font-size:11.5px;font-weight:600;color:var(--text-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis} .ov4c-bar em{font-style:normal;font-family:var(--num);font-size:10.5px;color:var(--muted)}
+.ov4c-bar .done{opacity:.55} .ov4c-bar .on{background:color-mix(in srgb,var(--action-accent-text) 22%,transparent)} .ov4c-bar .on b{color:var(--text)}
+.ov4c-bar u{position:absolute;top:-4px;bottom:-4px;width:2px;margin-left:-1px;border-radius:1px;background:var(--action-accent-text);text-decoration:none}
+@keyframes ov4-pulse{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--up) 55%,transparent)}100%{box-shadow:0 0 0 9px transparent}}
+@media (prefers-reduced-motion:reduce){.ov4-clock.live .ov4c-now i{animation:none}}
+/* trend board and agenda */
+.ov4-row{align-items:stretch}
+.ov4-tb{width:100%;border-collapse:collapse;font-size:13px} .ov4-tb th{padding:5px 6px;font-size:11px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;text-align:left;color:var(--muted);white-space:nowrap}
+.ov4-tb th.sel{color:var(--accent)} .ov4-tb td{padding:7px 6px;border-top:1px solid var(--line);white-space:nowrap} .ov4-tb td.sel{background:color-mix(in srgb,var(--action-accent-text) 6%,transparent)}
+.ov4-tb td.num{font-family:var(--num);font-weight:600} .ov4-tb td.up{color:var(--up)} .ov4-tb td.down{color:var(--down)}
+.ov4-sym{all:unset;cursor:pointer;display:grid;gap:0;border-radius:6px} .ov4-sym b{font-family:var(--num);font-size:13.5px;font-weight:600;color:var(--accent)} .ov4-sym i{font-style:normal;font-size:11px;color:var(--muted)} .ov4-sym:hover b{text-decoration:underline} .ov4-sym:focus-visible{outline:2px solid var(--action-accent-text);outline-offset:2px}
+.ov4-say{margin:10px 0 6px;font-size:13.5px;line-height:1.5;color:var(--text-2)}
+.ov4-agenda h4{margin:10px 0 2px;font-size:11px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)} .ov4-agenda h4:first-of-type{margin-top:2px}
+.ov4-ag{list-style:none;margin:0;padding:0;display:grid} .ov4-ag li{display:grid;grid-template-columns:96px minmax(0,1fr) auto;gap:10px;align-items:baseline;padding:6px 0;border-top:1px solid var(--line);font-size:13px} .ov4-ag li:first-child{border-top:0}
+.ov4-ag time{font-size:12px;color:var(--muted)} .ov4-ag span{color:var(--text-2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap} .ov4-ag span b{font-family:var(--num);font-weight:600;color:var(--text);margin-right:4px} .ov4-ag em{font-style:normal;font-size:11.5px;color:var(--muted)} .ov4-ag li.hi em{color:var(--warn)}
+/* money and the crowd */
+.ov4-flow{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr) minmax(0,1fr);gap:12px;align-items:stretch}
+.ov4-pair{display:grid;gap:12px;min-width:0}
+.ov4-m{display:flex;flex-direction:column;gap:6px;min-width:0;padding:14px 16px;border-radius:18px;background:var(--surface);border:1px solid var(--line);box-shadow:var(--lift)}
+.ov4-m>span{font-size:11px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)} .ov4-m>b{font-family:var(--display);font-size:20px;font-weight:650;letter-spacing:-.02em;color:var(--text)}
+.ov4-m p{margin:0;font-size:12.5px;line-height:1.5;color:var(--text-2)} .ov4-m .lnk{align-self:flex-start;margin-top:auto;font-size:12.5px;font-weight:600}
+.ov4-split{height:8px;border-radius:4px;overflow:hidden;background:var(--p-chart-copper)} .ov4-split i{display:block;height:100%;background:var(--p-chart-blue)} .ov4-split.in{background:var(--down)} .ov4-split.in i{background:var(--up)}
+.ov4 .ovp,.ov4 .ov4-m,.ov4 .ov4-clock{transition:border-color .3s var(--ease-out),transform .3s var(--ease-out)} .ov4 .ovp:hover,.ov4 .ov4-m:hover{border-color:var(--line-2)}
+@container (max-width:1000px){ .ov4-flow{grid-template-columns:minmax(0,1fr) minmax(0,1fr)} .ov4-pair{grid-column:1/-1;grid-template-columns:minmax(0,1fr) minmax(0,1fr)} .ov4-clock{grid-template-columns:minmax(0,1fr)} }
+@container (max-width:640px){ .ov4-flow,.ov4-pair{grid-template-columns:minmax(0,1fr)} .ov4-pair{grid-column:auto} .ov4c-bar b{font-size:10.5px} .ov4c-bar em{display:none} .ov4-bar{align-items:stretch} .ov4-jump{width:100%} .ov4-jump input{flex:1} .ov4-ag li{grid-template-columns:78px minmax(0,1fr)} .ov4-ag em{display:none} .ov4-tb th:nth-child(2),.ov4-tb td:nth-child(2){display:none} }
+.ov4-flow{grid-template-columns:minmax(0,1fr)} .ov4-pair{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+@container (max-width:1000px){ .ov4-flow{grid-template-columns:minmax(0,1fr)} .ov4-pair{grid-column:auto} }
+@container (max-width:640px){ .ov4-pair{grid-template-columns:minmax(0,1fr)} }
+.ov4-old{margin:0;text-align:right} .ov4-old .lnk{font-size:12px;color:var(--muted)}

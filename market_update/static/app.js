@@ -5002,10 +5002,11 @@
     const st = { pre: "Pre-market", open: "Market open", post: "After hours", closed: "Market closed" }[r.market_state] || "";
     const hr = Number(new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", hour: "numeric", hour12: false }).format(new Date()));
     const hi = hr < 12 ? "Good morning" : hr < 17 ? "Good afternoon" : "Good evening";
-    const who = user && (user.name || "").split(" ")[0];
+    const who = user && (user.name || "").split(" ")[0], owner = !!(user && user.role === "admin") || dzLocal;   // dzLocal: the local test flag on this machine
+    if (ovV4 || !owner) return secOverview4(r);                    // v4 for everyone; only the owner can switch back to v3
     return `<section class="ov2 ov3">
       <div class="ov-head"><div><span class="ov-hi">${hi}${who ? ", " + esc(who) : ""}</span><h2>The market at a glance</h2></div>
-        <div class="ov-meta">${mkTimer()}<span class="pz-live ${r.market_state === "open" ? "on" : ""}"><i></i>${st} · ${esc(r.generated_at.slice(11, 16))} ET</span></div></div>
+        <div class="ov-meta">${owner ? '<button type="button" class="btn sm ghost" data-ov4-on>Use the new Overview</button>' : ""}${mkTimer()}<span class="pz-live ${r.market_state === "open" ? "on" : ""}"><i></i>${st} · ${esc(r.generated_at.slice(11, 16))} ET</span></div></div>
       <div class="ov-deck">${ovHero(r)}<div class="ov-rail">${ovMoodCard(r)}${ovSwingCard()}</div></div>
       ${ovTakeaway(r)}
       ${ovCross(r)}
@@ -5044,6 +5045,103 @@
   document.addEventListener("click", (e) => {
     const s = e.target.closest("[data-pulse-sym]"); if (s) { pulseSym = s.getAttribute("data-pulse-sym"); refreshPulse("levels"); return; }
     const p = e.target.closest("[data-pulse-period]"); if (p) { pulsePeriod = p.getAttribute("data-pulse-period"); refreshPulse("sectors"); }
+  });
+
+  // ======================= OVERVIEW v4 (secOverview4, .ov4): a command centre that draws on every area =======================
+  // The default Overview for everyone since 2026-12-05. It reuses the v3 cards and adds a session clock, a trend board
+  // from the Day Trader Zone, the day's agenda, and where the money and the crowd are leaning. The owner can go back to
+  // v3 in their own browser (ovV4 off, flag mu-ov4 = "0"), which is how the two are compared.
+  // The lens (day trader, swing, long term) is the site-wide `horizon`: it reorders the page and changes the reads.
+  let ovV4 = true; try { ovV4 = localStorage.getItem("mu-ov4") !== "0"; } catch (e) {}
+  const OV4_LENS = { day: ["Day trader", "Today's session first: the clock, the short charts and what is moving."],
+    swing: ["Swing trader", "The next few days first: levels, sectors and the names setting up."],
+    long: ["Long term", "The big picture first: the whole market, who owns what and what reports next."] };
+  const OV4_ORDER = { day: ["clock", "deck", "take", "trend", "mine", "flow", "cross", "levels", "map"],
+    swing: ["deck", "take", "levels", "trend", "mine", "flow", "cross", "map", "clock"],
+    long: ["deck", "take", "map", "flow", "mine", "levels", "cross", "trend", "clock"] };
+  const ov4Span = (x) => (x >= 1440 ? `${Math.floor(x / 1440)} d ${Math.floor((x % 1440) / 60)} h` : x >= 60 ? `${Math.floor(x / 60)} h ${x % 60} min` : `${x} min`);
+  function ov4Clock() {
+    const p = etParts(), wd = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].indexOf(p.wd), m = p.h * 60 + p.m, wk = wd >= 1 && wd <= 5;
+    const open = wk && m >= 570 && m < 960, pre = wk && m >= 240 && m < 570, post = wk && m >= 960 && m < 1200;
+    let wait = 0; if (!open) { if (wk && m < 570) wait = 570 - m; else { let d = 0, day = wd; do { d += 1; day = (day + 1) % 7; } while (day === 0 || day === 6); wait = d * 1440 - m + 570; } }
+    const PH = [["Opening rush", 570, 600, "The biggest swings and the most false starts of the day."], ["Morning trend", 600, 690, "The morning's direction usually shows itself here."], ["Midday lull", 690, 810, "Volume thins out and moves often stall."], ["Afternoon build", 810, 900, "Volume returns as the close gets nearer."], ["Power hour", 900, 960, "The day's move is often extended or reversed."]];
+    const cur = open ? PH.find((x) => m >= x[1] && m < x[2]) : null, pct = open ? ((m - 570) / 390 * 100).toFixed(2) : 0;
+    const head = open ? cur[0] : pre ? "Pre-market" : post ? "After hours" : "Market closed";
+    const sub = open ? `${ov4Span(960 - m)} to the close. ${cur[3]}` : `Regular trading opens in ${ov4Span(wait)}.${pre ? " Early prices are thin and can mislead." : post ? " Late prices are thin and can mislead." : ""}`;
+    const hr = (x) => { const h = Math.floor(x / 60), mm = x % 60; return `${((h + 11) % 12) + 1}${mm ? ":" + String(mm).padStart(2, "0") : ""}`; };
+    return `<section class="ov4-clock ${open ? "live" : ""}" data-ov4="clock"><div class="ov4c-now"><i></i><b>${head}</b><span>${sub}</span></div>
+      <div class="ov4c-bar" role="img" aria-label="The trading day in five parts${open ? ", now in the " + cur[0] : ""}">${PH.map((x) => `<span class="${cur === x ? "on" : open && m >= x[2] ? "done" : ""}" style="flex:${x[2] - x[1]}" title="${esc(x[3])}"><b>${x[0]}</b><em>${hr(x[1])}</em></span>`).join("")}${open ? `<u style="left:${pct}%"></u>` : ""}</div></section>`;
+  }
+  function ov4Trend() {
+    if (STATIC_MODE) return "";                                    // a saved copy has no live bars to read
+    if (!dzMkt || Date.now() - dzMkt.at > 180000) loadDzMkt();
+    const M = dzMkt && dzMkt.j.status === "ok" ? dzMkt.j : null, tf = horizon === "day" ? "60" : horizon === "swing" ? "240" : "D";
+    const tfs = [["30", "30 min"], ["60", "1 hour"], ["240", "4 hours"], ["D", "Day"]];
+    const head = `<div class="ovp-h"><h3>Which way is the market leaning <span>four funds, four charts</span></h3><button type="button" class="lnk" data-ov4-go="dayzone">Open Day Trader Zone ›</button></div>`;
+    if (!M) return `<section class="ovp ov4-trend" data-ov4-trend>${head}<div class="ov-empty">${dzMkt ? "The trend board could not load just now. It tries again shortly." : "Reading the four index funds…"}</div></section>`;
+    const up = M.indexes.filter((x) => x.trend[tf] === "up").length, dn = M.indexes.filter((x) => x.trend[tf] === "down").length, nm = tfs.find((x) => x[0] === tf)[1].toLowerCase();
+    const say = up >= 3 ? `On the ${nm} chart most funds point up: the market is behind trades up.` : dn >= 3 ? `On the ${nm} chart most funds point down: the market is behind trades down.` : `On the ${nm} chart the funds disagree: the market gives no help either way.`;
+    return `<section class="ovp ov4-trend" data-ov4-trend>${head}
+      <table class="ov4-tb"><thead><tr><th>Fund</th><th>Day</th>${tfs.map(([k, l]) => `<th class="${k === tf ? "sel" : ""}">${l}</th>`).join("")}</tr></thead><tbody>${M.indexes.map((x) => `<tr><td><button type="button" class="ov4-sym" data-ov4-dz="${esc(x.symbol)}" title="Read ${esc(x.symbol)} in the Day Trader Zone"><b>${esc(x.symbol)}</b><i>${esc(x.name)}</i></button></td><td class="num ${cls(x.chg_pct)}">${fpct(x.chg_pct)}</td>${tfs.map(([k]) => `<td class="${k === tf ? "sel" : ""}">${dzTrendChip({ trend: x.trend[k] })}</td>`).join("")}</tr>`).join("")}</tbody></table>
+      <p class="ov4-say">${say}</p></section>`;
+  }
+  function ov4Agenda(r) {
+    const ev = (r.calendar || []).slice().sort((a, b) => String(a.time_et).localeCompare(String(b.time_et))).slice(0, 4);
+    const er = (r.earnings || []).slice().sort((a, b) => (b.attention || 0) - (a.attention || 0) || (b.market_cap || 0) - (a.market_cap || 0)).slice(0, 5);
+    const evs = ev.length ? `<ul class="ov4-ag">${ev.map((c) => `<li class="${c.relevance >= 2 ? "hi" : ""}"><time class="num">${esc(c.time_et)}</time><span>${esc(c.title)}</span><em>${c.relevance >= 2 ? "can move the market" : esc(c.country || "")}</em></li>`).join("")}</ul>` : `<div class="ov-empty">No market-moving data release is listed for ${esc(String(r.session_label).split(",")[0])}.</div>`;
+    const ers = er.length ? `<ul class="ov4-ag">${er.map((x) => `<li><time>${esc(x.report_time || "time not set")}</time><span><b>${esc(x.symbol)}</b> ${esc(x.name || "")}</span><em>${isNum(x.market_cap) ? fcap(x.market_cap) : ""}</em></li>`).join("")}</ul>${(r.earnings_total || er.length) > er.length ? `<div class="ov-more-n">+${(r.earnings_total || er.length) - er.length} more report that day</div>` : ""}` : '<div class="ov-empty">No company on the list reports that day.</div>';
+    return `<section class="ovp ov4-agenda"><div class="ovp-h"><h3>On the agenda <span>${esc(r.session_label)}</span></h3><button type="button" class="lnk" data-ov4-go="earnings">Earnings calendar ›</button></div>
+      <h4>Data releases</h4>${evs}<h4>Companies reporting</h4>${ers}</section>`;
+  }
+  function ov4Money(r) {
+    const O = r.options || {}, rows = (O.rows || []).filter((x) => x && x.ok !== false), cv = rows.reduce((a, x) => a + (x.call_volume || 0), 0), pv = rows.reduce((a, x) => a + (x.put_volume || 0), 0), tot = cv + pv;
+    const eq = O.cboe && O.cboe.ratios ? O.cboe.ratios["EQUITY PUT/CALL RATIO"] : null, top = rows.slice().sort((a, b) => (b.total_notional || 0) - (a.total_notional || 0))[0];
+    const share = tot ? Math.round(cv / tot * 100) : null;
+    const optSay = !tot ? "No option volume in this build." : share >= 60 ? "More bets on prices rising than falling." : share <= 45 ? "More bets on prices falling than rising." : "Bets on rising and falling prices are close to even.";
+    const opt = `<article class="ov4-m"><span>Options</span><b>${share == null ? "n/a" : share + "% calls"}</b>${tot ? `<div class="ov4-split"><i style="width:${share}%"></i></div>` : ""}<p>${optSay}${isNum(eq) ? ` Puts per call on all US stocks: ${eq.toFixed(2)}.` : ""}${top ? ` Busiest: ${esc(top.ticker)}.` : ""}</p><button type="button" class="lnk" data-ov4-go="smart">Options and filings ›</button></article>`;
+    const S = (r.smart_money && r.smart_money.rows) || [], withIns = S.filter((x) => x.insider && isNum(x.insider.net_shares_6m)), buy = withIns.filter((x) => x.insider.net_shares_6m > 0).length, sell = withIns.filter((x) => x.insider.net_shares_6m < 0).length;
+    const ins = `<article class="ov4-m"><span>Company insiders</span><b>${withIns.length ? `${buy} buying · ${sell} selling` : "n/a"}</b>${withIns.length ? `<div class="ov4-split in"><i style="width:${Math.round(buy / Math.max(1, buy + sell) * 100)}%"></i></div>` : ""}<p>${withIns.length ? `Of ${withIns.length} tracked companies, over six months. Executives sell for many reasons; buying with their own money is the rarer sign.` : "No insider filings in this build."}</p><button type="button" class="lnk" data-ov4-go="bigbets">Big money bets ›</button></article>`;
+    return `<section class="ov4-flow"><div class="ov4-pair">${opt}${ins}</div>${heroCrowd(r)}${heroBets(r)}</section>`;
+  }
+  function secOverview4(r) {
+    const st = { pre: "Pre-market", open: "Market open", post: "After hours", closed: "Market closed" }[r.market_state] || "";
+    const hr = Number(new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", hour: "numeric", hour12: false }).format(new Date()));
+    const hi = hr < 12 ? "Good morning" : hr < 17 ? "Good afternoon" : "Good evening", who = user && (user.name || "").split(" ")[0];
+    const B = { clock: () => ov4Clock(),
+      deck: () => `<div class="ov-deck">${ovHero(r)}<div class="ov-rail">${ovMoodCard(r)}${ovSwingCard()}</div></div>`,
+      take: () => ovTakeaway(r),
+      trend: () => `<div class="ov-two ov4-row">${ov4Trend()}${ov4Agenda(r)}</div>`,
+      mine: () => `<div class="ov-two">${ovStocks(r)}${ovMovers(r)}</div>`,
+      flow: () => ov4Money(r),
+      cross: () => ovCross(r),
+      levels: () => `<div class="ov-two">${pulseLevels(r)}${pulseSectors(r)}</div>`,
+      map: () => `<div class="ov-split">${ovMap(r)}${ovBreadth(r)}</div>` };
+    const lens = OV4_LENS[horizon] ? horizon : "swing";
+    return `<section class="ov2 ov3 ov4">
+      <div class="ov-head"><div><span class="ov-hi">${hi}${who ? ", " + esc(who) : ""}</span><h2>Your market command centre</h2></div>
+        <div class="ov-meta">${mkTimer()}<span class="pz-live ${r.market_state === "open" ? "on" : ""}"><i></i>${st} · ${esc(r.generated_at.slice(11, 16))} ET</span></div></div>
+      <div class="ov4-bar"><div class="ov4-lens"><span id="ov4-lens-l">I trade as a</span><div class="pz-seg" role="group" aria-labelledby="ov4-lens-l">${Object.keys(OV4_LENS).map((k) => `<button type="button" class="${k === lens ? "on" : ""}" data-ov4-lens="${k}" aria-pressed="${k === lens}">${OV4_LENS[k][0]}</button>`).join("")}</div><em>${OV4_LENS[lens][1]}</em></div>
+        <form class="ov4-jump" data-ov4-jump><input name="t" placeholder="Any ticker" maxlength="12" aria-label="Open any ticker" autocomplete="off"><button type="submit" name="go" value="page">Open</button><button type="submit" name="go" value="zone" title="Read it in the Day Trader Zone">Day Trader Zone</button></form></div>
+      ${OV4_ORDER[lens].map((k) => B[k]()).join("")}
+      <details class="ov-detail" data-ov-detail${ovMoreOpen ? " open" : ""}><summary><span><b>More detail</b><i>options map, mood dial, top traders, risk radar</i></span><em aria-hidden="true"></em></summary>
+        <div class="ov-detail-in">${mkBets()}${secCalm()}<div class="pulse-grid">${pulseGauge(r)}${heroPros(r)}${pulseRadar(r)}</div></div></details>
+      ${ovWords()}
+      <div class="deep-h"><span>Deep dive</span><i>briefings, big money, the President's posts, the crowd and today's runners are in Live</i><button type="button" class="btn" data-lv="liveview">Open Intraday view</button></div>
+      ${user && user.role === "admin" ? '<p class="ov4-old"><button type="button" class="lnk" data-ov4-off>Owner only: show the previous Overview in this browser</button></p>' : ""}
+    </section>`;
+  }
+  document.addEventListener("click", (e) => {
+    if (currentView !== "home") return;
+    const on = e.target.closest("[data-ov4-on]"), off = e.target.closest("[data-ov4-off]");
+    if (on || off) { ovV4 = !!on; try { localStorage.setItem("mu-ov4", ovV4 ? "1" : "0"); } catch (err) {} lastRenderedView = null; renderAll(); return; }
+    const l = e.target.closest("[data-ov4-lens]"); if (l) { setHorizon(l.getAttribute("data-ov4-lens")); return; }
+    const g = e.target.closest("[data-ov4-go]"); if (g) { switchView(g.getAttribute("data-ov4-go")); return; }
+    const z = e.target.closest("[data-ov4-dz]"); if (z) { dzGo(z.getAttribute("data-ov4-dz")); dzTab = "plan"; switchView("dayzone"); }
+  });
+  document.addEventListener("submit", (e) => {
+    const fm = e.target.closest("[data-ov4-jump]"); if (!fm) return; e.preventDefault();
+    const t = (fm.querySelector("input").value || "").trim().toUpperCase().replace(/[^A-Z0-9.^=-]/g, "").slice(0, 12); if (!t) return;
+    if (e.submitter && e.submitter.value === "zone") { dzGo(t); dzTab = "plan"; switchView("dayzone"); } else openTicker(t);
   });
 
   // ======================= DAY TRADER ZONE (secDayZone, .dz): one name read for 30-minute, 1-hour and 4-hour trades =======================
@@ -5096,6 +5194,7 @@
     try { const res = await api("/api/dayzone-market", { cache: "no-store" }); const j = res.ok ? await res.json() : { status: "error" }; if (j.status === "ok" || !dzMkt) dzMkt = { at: Date.now(), j }; else dzMkt.at = Date.now() - 60000; }
     catch (e) { if (!dzMkt) dzMkt = { at: Date.now() - 60000, j: { status: "error" } }; }
     dzMktBusy = false; if (currentView === "dayzone" && dzTab === "market") rerenderDz();
+    if (currentView === "home" && $("[data-ov4-trend]")) ovSwap("[data-ov4-trend]", ov4Trend());
   }
   function dzTick() {
     if (currentView !== "dayzone" || document.hidden) return; const hit = dzData[dzSym]; const live = hit && hit.j.state === "live";
