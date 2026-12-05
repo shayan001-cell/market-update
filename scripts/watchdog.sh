@@ -41,12 +41,28 @@ funnel_ok() {
   done
   return 1
 }
+REC=/tmp/mu-tunnel-url.txt            # the address this script believes GitHub has
+FAILS=/tmp/mu-funnel-fails            # checks the permanent address has missed in a row
+PAGE="${MU_PAGE_URL:-https://shayan001-cell.github.io/market-update}"
+# gh has no time limit of its own: on a flapping network one call hung for 20 minutes (2026-11-16).
+t() { perl -e 'alarm shift; exec @ARGV' "$@"; }
+publish() {   # all three steps or nothing counts: a half-finished publish must never be recorded as done
+  t 60 gh variable set MU_API_URL --body "$1" --repo "$REPO" >/dev/null 2>&1 && t 60 gh variable set MU_APP_URL --body "$1" --repo "$REPO" >/dev/null 2>&1 && t 60 gh workflow run build.yml --repo "$REPO" >/dev/null 2>&1
+}
 if [ -n "$FUNNEL" ] && funnel_ok; then
-  if [ "$FUNNEL" != "$(cat /tmp/mu-tunnel-url.txt 2>/dev/null || true)" ]; then
-    if gh variable set MU_API_URL --body "$FUNNEL" --repo "$REPO" >/dev/null 2>&1 && gh variable set MU_APP_URL --body "$FUNNEL" --repo "$REPO" >/dev/null 2>&1 && gh workflow run build.yml --repo "$REPO" >/dev/null 2>&1; then
-      echo "$FUNNEL" > /tmp/mu-tunnel-url.txt
+  rm -f "$FAILS"
+  # The record can be wrong (a publish that GitHub took but reported as failed, 2026-11-16). Every 15 minutes read
+  # the address the public page really hands to browsers and publish again when it is not the permanent one.
+  if [ "$FUNNEL" = "$(cat "$REC" 2>/dev/null || true)" ] && [ -n "$(find "$REC" -mmin +15 2>/dev/null)" ]; then
+    LIVE=$(curl -sf -m 8 "$PAGE/api.json?t=$(date +%s)" | grep -a -o '"api": *"[^"]*"' | grep -a -o 'https://[^"]*' || true)
+    if [ -n "$LIVE" ] && [ "$LIVE" != "$FUNNEL" ]; then log "public page points at $LIVE, not the permanent address: publishing again"; rm -f "$REC"; else touch "$REC"; fi
+  fi
+  if [ "$FUNNEL" != "$(cat "$REC" 2>/dev/null || true)" ]; then
+    if publish "$FUNNEL"; then
+      echo "$FUNNEL" > "$REC"
       log "permanent address $FUNNEL answering: published, page rebuild started"
     else
+      rm -f "$REC"
       log "permanent address $FUNNEL answering but NOT published: gh cannot reach GitHub (run: gh auth login)"
     fi
   fi
@@ -57,6 +73,12 @@ fi
 if [ -n "$RESTARTED" ] || ! curl -sf -m 5 http://127.0.0.1:8000/healthz >/dev/null; then
   [ -n "$FUNNEL" ] && log "permanent address not answering while the server starts: address left as is"
   exit 0
+fi
+# One missed check is usually this Mac's network blinking, and switching address costs every user a page rebuild.
+# Only fall back once the permanent address has missed three checks in a row (about six minutes).
+if [ -n "$FUNNEL" ]; then
+  N=$(( $(cat "$FAILS" 2>/dev/null || echo 0) + 1 )); echo "$N" > "$FAILS"
+  if [ "$N" -lt 3 ]; then log "permanent address missed check $N of 3: address left as is"; exit 0; fi
 fi
 [ -n "$FUNNEL" ] && log "permanent address $FUNNEL not answering: falling back to the Cloudflare tunnel"
 if ! pgrep -f "cloudflared tunnel" >/dev/null; then
@@ -69,13 +91,14 @@ elif tail -30 /tmp/mu-tunnel.log 2>/dev/null | grep -q "Tunnel not found"; then
   log "tunnel forgotten by Cloudflare: restarted"; sleep 15
 fi
 CUR=$(grep -a -o "https://[a-z0-9-]*\.trycloudflare\.com" /tmp/mu-tunnel.log | tail -1 || true)
-PUB=$(cat /tmp/mu-tunnel-url.txt 2>/dev/null || true)
+PUB=$(cat "$REC" 2>/dev/null || true)
 case "$CUR" in https://*.trycloudflare.com) ;; *) CUR="" ;; esac     # only ever publish a real tunnel address
 if [ -n "$CUR" ] && [ "$CUR" != "$PUB" ]; then
-  if gh variable set MU_API_URL --body "$CUR" --repo "$REPO" >/dev/null 2>&1 && gh variable set MU_APP_URL --body "$CUR" --repo "$REPO" >/dev/null 2>&1 && gh workflow run build.yml --repo "$REPO" >/dev/null 2>&1; then
-    echo "$CUR" > /tmp/mu-tunnel-url.txt               # recorded only once GitHub really has it, so a failed publish is retried
+  if publish "$CUR"; then
+    echo "$CUR" > "$REC"                               # recorded only once GitHub really has it, so a failed publish is retried
     log "tunnel address changed to $CUR: published, page rebuild started"
   else
+    rm -f "$REC"                                       # GitHub may hold either address now: whichever is right gets published next run
     log "tunnel address $CUR NOT published: gh cannot reach GitHub (run: gh auth login)"
   fi
 fi

@@ -19,6 +19,7 @@ from typesafe_sdk import AsyncTypeSafeClient, TypeSafeError
 from . import config, fetch, technicals as T
 from . import judgments as J
 from . import rules as R
+from . import options_history
 from . import scanner
 
 log = logging.getLogger(__name__)
@@ -1022,7 +1023,8 @@ async def build_report(use_ai: bool = True, max_cards: int | None = None) -> dic
         "horizons": horizons_block,
         "theme": theme_block,
         "options": {"cboe": cboe, "rows": opt_rows, "ai": opt_market, "scanned": opt_market_state["scanned"],
-                    "heavy": sorted([{**u, "ticker": o["ticker"]} for o in opt_rows for u in o.get("unusual", [])], key=lambda u: -u["notional"])[:20]},
+                    "heavy": sorted([{**u, "ticker": o["ticker"]} for o in opt_rows for u in o.get("unusual", [])], key=lambda u: -u["notional"])[:20],
+                    "history": options_history.record(cboe, opt_rows, fetch.now_et().date())},
         "smart_money": {"rows": [smart[t] for t in sm_keys], "congress_top": congress.get("top_buys", []), "congress_status": congress.get("status", "unavailable"),
                         "congress_as_of": congress.get("as_of")},
         "headlines": kept[: config.MAX_HEADLINES_SHOWN],

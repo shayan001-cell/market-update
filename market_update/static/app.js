@@ -109,8 +109,8 @@
   const tvLink = (t) => `https://www.tradingview.com/chart/?symbol=${encodeURIComponent(t.replace("-", "."))}`;
   let charts = [];
   let firstRender = true;
-  const VIEWS = [["home", "Overview", "1"], ["live", "Intraday", ""], ["liveview", "Intraday view", ""], ["charts", "Charts", ""], ["watch", "Watchlist", "2"], ["map", "Company map", ""], ["scan", "Scanner", "3"], ["stock", "Stocks", "4"], ["theme", "Themes", "5"], ["smart", "Filings & flow", "6"], ["macro", "Market context", "7"], ["admin", "Admin", "8"], ["record", "Track record", "9"], ["earnings", "Earnings", ""], ["xray", "Tipster X-ray", ""], ["bigbets", "Big money bets", ""], ["check", "Intraday check", ""], ["desk", "Trading desk", ""], ["guide", "Guide", "0"]];
-  const PAGE_TITLES = { home: "Your market overview", live: "Live · Intraday", liveview: "Live · Intraday view", charts: "Live · Charts", watch: "Your watchlist", map: "Company map", scan: "Scanner", stock: "Stocks", theme: "Themes", smart: "Filings and flow", macro: "Market context", admin: "Admin", record: "Track record", earnings: "Earnings calendar", xray: "Tipster X-ray", bigbets: "Big money bets", check: "Intraday check", desk: "Trading desk", guide: "How to use OneView" };
+  const VIEWS = [["home", "Overview", "1"], ["live", "Intraday", ""], ["liveview", "Intraday view", ""], ["charts", "Charts", ""], ["dayzone", "Day Trader Zone", ""], ["watch", "Watchlist", "2"], ["map", "Company map", ""], ["scan", "Scanner", "3"], ["stock", "Stocks", "4"], ["theme", "Themes", "5"], ["smart", "Filings & flow", "6"], ["macro", "Market context", "7"], ["admin", "Admin", "8"], ["record", "Track record", "9"], ["earnings", "Earnings", ""], ["xray", "Tipster X-ray", ""], ["bigbets", "Big money bets", ""], ["check", "Intraday check", ""], ["desk", "Trading desk", ""], ["guide", "Guide", "0"]];
+  const PAGE_TITLES = { home: "Your market overview", live: "Live · Intraday", liveview: "Live · Intraday view", charts: "Live · Charts", dayzone: "Day Trader Zone", watch: "Your watchlist", map: "Company map", scan: "Scanner", stock: "Stocks", theme: "Themes", smart: "Filings and flow", macro: "Market context", admin: "Admin", record: "Track record", earnings: "Earnings calendar", xray: "Tipster X-ray", bigbets: "Big money bets", check: "Intraday check", desk: "Trading desk", guide: "How to use OneView" };
   // analysis timeframe: changes which read leads on the overview, the watchlist and the stocks table
   let horizon = "swing"; try { horizon = localStorage.getItem("mu-horizon") || "swing"; } catch (e) {}
   const HORIZONS = [["day", "Day", "Day trading: today's price and volume"], ["swing", "Swing", "Swing trading: the next one to ten sessions"], ["long", "Long term", "Long-term investing: the business and the primary trend"]];
@@ -136,6 +136,7 @@
     map: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><circle cx="5" cy="6" r="2"/><circle cx="19" cy="6" r="2"/><circle cx="5" cy="18" r="2"/><circle cx="19" cy="18" r="2"/><path d="M6.6 7.2 9.6 10M17.4 7.2 14.4 10M6.6 16.8 9.6 14M17.4 16.8 14.4 14"/></svg>',
     live: '<svg viewBox="0 0 24 24"><path d="M3 12h4l2.5-6 4 12 2.5-6H21"/></svg>',
     charts: '<svg viewBox="0 0 24 24"><path d="M4 4v16h16"/><path d="M8 15v-4M12 15V7M16 15v-6"/><path d="M7 11h2M11 7h2M15 9h2"/></svg>',
+    dayzone: '<svg viewBox="0 0 24 24"><path d="M4 4v16h16"/><path d="M8 15v-4M12 15V7M16 15v-6"/><path d="M7 11h2M11 7h2M15 9h2"/></svg>',
     liveview: '<svg viewBox="0 0 24 24"><path d="m12 3 9 5-9 5-9-5z"/><path d="m3 13 9 5 9-5"/></svg>',
     theme: '<svg viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/><rect x="9.5" y="9.5" width="5" height="5"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/></svg>',
     smart: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 6.5v11M15 9.2c0-1.4-1.3-2.2-3-2.2s-3 .8-3 2.1c0 2.9 6 1.6 6 4.6 0 1.4-1.4 2.3-3 2.3s-3-.9-3-2.3"/></svg>',
@@ -1020,35 +1021,96 @@
       <h2>${title}</h2><p>${sub}</p>
       <nav class="lv-tabs"><button type="button" class="${currentView === "live" ? "on" : ""}" data-lv="live">${ICONS.live}Intraday</button><button type="button" class="${currentView === "liveview" ? "on" : ""}" data-lv="liveview">${ICONS.liveview}Intraday view</button></nav></div>`;
   }
-  function liveIdx(sym, f, x) {
-    const q = qp(sym, x || {}); const pos = isNum(f.range_pos) ? Math.round(f.range_pos * 100) : null;
-    return `<div class="lv-idx"><div class="lv-idx-h"><b>${sym}</b><span>${sym === "SPY" ? "S&amp;P 500" : "Nasdaq 100"}</span>${f.above_vwap == null ? "" : `<em class="${f.above_vwap ? "up" : "down"}">${f.above_vwap ? "above" : "below"} the day's average price</em>`}</div>
-      <div class="lv-px">${priceHtml(sym, x || {})}</div>
-      ${pos != null ? `<div class="lv-rng"><span>day's low</span><div><i style="left:${pos}%"></i></div><span>day's high</span></div><div class="lv-rng-t">${pos}% of the way from the day's low to its high</div>` : ""}
-      ${isNum((f.hourly || {}).rsi_1h) ? `<div class="lv-rsi">1-hour RSI <b>${fnum(f.hourly.rsi_1h, 0)}</b> · ${rsiWord(f.hourly.rsi_1h)}</div>` : ""}
-    </div>`;
+  // ---- Intraday v3: the read leads, the session is drawn from the reads themselves (each one stores SPY and QQQ at its
+  // minute), then where the market is, what the read looked at, and the small caps moving now. Same parts as the Overview.
+  let lvSym = "SPY", lvDay = null, lvDayAsked = "";
+  const etMin = (ts) => { const p = Object.fromEntries(new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", hour12: false, hour: "2-digit", minute: "2-digit" }).formatToParts(new Date(ts * 1000)).map((x) => [x.type, x.value])); return (+p.hour % 24) * 60 + +p.minute; };
+  const hhmm = (m) => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
+  const lvWord = (e) => (DIR[e] ? DIR[e][0].split(" ")[0] : "No read");
+  // Today's reads, or the last session's when today has none yet (one request, kept).
+  function lvReads() {
+    const d = direction; const today = (d && d.today) || []; if (today.length) return { reads: today, day: "today" };
+    const day = d && d.latest && d.latest.date; if (!day) return { reads: [], day: "" };
+    if (lvDay && lvDay.day === day) return { reads: lvDay.reads || [], day };
+    if (!STATIC_MODE && lvDayAsked !== day) { lvDayAsked = day;
+      api(`/api/direction/day?day=${encodeURIComponent(day)}`, { cache: "no-store" }).then((res) => (res.ok ? res.json() : null)).then((j) => { if (!j) return; lvDay = { day, reads: j.reads || [] }; lvSwap(); }).catch(() => { /* server restarting */ }); }
+    return { reads: [], day, loading: !STATIC_MODE };
   }
-  function secLive(r) {
-    const d = direction; const L = d && d.latest; const f = (L && L.facts) || {};
-    const m = L ? DIR[L.expected] || ["No read", "flat"] : null;
-    const today = (d && d.today) || [];
-    const tl = today.map((x) => { const k = DIR[x.expected] ? DIR[x.expected][1] : "flat"; const t = new Date(x.ts * 1000).toLocaleTimeString("en-US", { timeZone: "America/New_York", hour: "2-digit", minute: "2-digit", hour12: false });
-      return `<li class="${k} ${x.hit === 1 ? "hit" : x.hit === 0 ? "miss" : ""}" title="${t} ET: ${esc(x.expected || "no read")}${x.hit == null ? "" : x.hit ? " · right" : " · wrong"}"><i>${x.expected === "higher" ? "▲" : x.expected === "lower" ? "▼" : "▬"}</i><span>${t}</span></li>`; }).join("");
-    const hits = today.filter((x) => x.hit === 1).length, scored = today.filter((x) => x.hit != null).length;
-    const read = L ? `<div class="lv-read"><span class="lv-at">${esc((L.at || "").slice(11, 16))} ET read</span><div class="lv-word ${m[1]}">${m[0]}</div>${convTag(L.confidence)}
-        ${L.driver && DIR_DRIVER[L.driver] ? `<p class="od-p">Why: ${esc(DIR_DRIVER[L.driver])}.</p>` : ""}${(f.sentiment || {}).stocktwits_spy && f.sentiment.stocktwits_spy.label ? `<p class="od-p">The crowd on SPY: ${esc(String(f.sentiment.stocktwits_spy.label).toLowerCase().replace(/_/g, " "))}.</p>` : ""}</div>`
-      : `<div class="lv-read"><div class="lv-word flat">No read yet</div><p class="od-p">${marketStateNow() === "open" ? "The first read of the session arrives within 15 minutes." : "Reads run every 15 minutes from 09:30 to 16:00 ET."}</p></div>`;
-    return `<section class="pulse lv">${liveHead(r, "The session, as it happens", "Every 15 minutes the desk reads SPY and QQQ and says which way the market is likelier to go into the close. The page updates itself every 15 minutes while the market is open.")}
-      <div class="pulse-grid">
-        <article class="pz lv-dir" data-live="dir"><div class="pz-h"><span class="pz-eye">The latest direction read</span><span class="pz-hint">into the close</span></div>${read}
-          <h5 class="cm-h5">Today's reads, every 15 minutes</h5><ol class="lv-tl">${tl || '<li class="none">No reads yet today.</li>'}</ol>
-          ${scored ? `<p class="od-p">${hits} of ${scored} scored reads right so far today.</p>` : ""}</article>
-        <article class="pz lv-mk" data-live="idx"><div class="pz-h"><span class="pz-eye">Where the market is</span><span class="pz-hint">live, 15-minute delayed quotes</span></div>${liveIdx("SPY", f.spy || {}, idxOf(r, "SPY"))}${liveIdx("QQQ", f.qqq || {}, idxOf(r, "QQQ"))}</article>
-        <article class="pz lv-run"><div class="pz-h"><span class="pz-eye">Moving right now</span><span class="pz-hint">small caps far above normal volume</span></div>${secRunners(r)}</article>
-      </div>
+  function lvSwap() { if (currentView !== "live" || !report) return; const lv = $("#app .lv"); if (!lv) return; ovcHide(); const tmp = document.createElement("div"); tmp.innerHTML = secLive(report, true); lv.replaceWith(tmp.firstElementChild); wireStocks(); }
+  function lvChart(got, f) {
+    const key = lvSym === "QQQ" ? "qqq" : "spy", fx = (f && f[key]) || {}, hr = fx.hourly || {};
+    const pts = got.reads.filter((x) => isNum(x[key]) && isNum(x.ts)).map((x) => { const m = etMin(x.ts);
+      return { x: clamp01((m - 570) / 390), c: x[key], lab: `${hhmm(m)} ET`, note: `Read: ${lvWord(x.expected).toLowerCase()}${x.hit == null ? "" : x.hit ? ", right" : ", wrong"}`, e: x.expected, hit: x.hit }; });
+    if (pts.length < 2) { ovcData = null; return `<div class="ovc" data-ovc><p class="ov-empty">${got.loading ? "Loading the last session." : marketStateNow() === "open" ? "The session line starts with the second read, about 15 minutes after the open." : "The session line appears once the market opens: one point every 15 minutes from 09:30 ET."}</p></div>`; }
+    const lines = [["v", fx.vwap, "Day's average price", "The average price paid in the session, weighted by volume"], ["r", hr.nearest_resistance, "1-hour ceiling", "The nearest price above where sellers stepped in on the 1-hour chart"], ["s", hr.nearest_support, "1-hour floor", "The nearest price below where buyers stepped in on the 1-hour chart"]];
+    const marks = pts.map((p) => `<i class="${p.e === "higher" ? "up" : p.e === "lower" ? "down" : "flat"} ${p.hit === 1 ? "hit" : p.hit === 0 ? "miss" : ""}" style="left:${(p.x * 100).toFixed(2)}%">${p.e === "higher" ? ICON_UP : p.e === "lower" ? ICON_DOWN : ICON_FLAT}</i>`).join("");
+    const hits = pts.filter((p) => p.hit === 1).length, scored = pts.filter((p) => p.hit != null).length;
+    const strip = `<div class="lvm" role="img" aria-label="${pts.length} reads in the session${scored ? `, ${hits} of ${scored} scored reads right` : ""}">${marks}</div>`;
+    const xl = [[0, "09:30"], ...[10, 11, 12, 13, 14, 15].map((h) => [(h * 60 - 570) / 390, `${h}:00`])];
+    const first = pts[0].c, last = pts[pts.length - 1].c, chg = (last / first - 1) * 100;
+    const aria = `${lvSym} through the session, one point every 15 minutes: from ${fnum(first)} at ${pts[0].lab} to ${fnum(last)} at ${pts[pts.length - 1].lab}, ${chg >= 0 ? "up" : "down"} ${fnum(Math.abs(chg), 2)} percent. Use the left and right arrow keys to read each point.`;
+    return ovcRender({ pts, lines, first, rel: `since ${pts[0].lab.replace(" ET", "")}`, xl, strip, keyFirst: `${lvSym} at each read`, aria });
+  }
+  function lvHero(r) {
+    const d = direction, L = d && d.latest, f = (L && L.facts) || {}; const m = L ? DIR[L.expected] || ["No read", "flat"] : null;
+    const got = lvReads(); const key = lvSym === "QQQ" ? "qqq" : "spy", fx = f[key] || {};
+    const hits = got.reads.filter((x) => x.hit === 1).length, scored = got.reads.filter((x) => x.hit != null).length;
+    const seg = [["SPY", "S&amp;P 500"], ["QQQ", "Nasdaq 100"]].map(([s, l]) => `<button type="button" class="${s === lvSym ? "on" : ""}" data-lv-sym="${s}" aria-pressed="${s === lvSym}">${l}</button>`).join("");
+    const live = marketStateNow() === "open" && got.day === "today";
+    const when = L ? `${live ? "" : "Last read: "}${esc((L.at || "").slice(11, 16))} ET${!live && L.date ? ", " + ovDate(L.date) : ""}` : "";
+    const st = (f.sentiment || {}).stocktwits_spy;
+    const why = L ? [L.driver && DIR_DRIVER[L.driver] ? `Why: ${esc(DIR_DRIVER[L.driver])}.` : "", st && st.label ? `The crowd on SPY: ${esc(String(st.label).toLowerCase().replace(/_/g, " "))}.` : ""].filter(Boolean).join(" ")
+      : marketStateNow() === "open" ? "The first read of the session arrives within 15 minutes." : "Reads run every 15 minutes from 09:30 to 16:00 ET.";
+    const cell = (l, v, c) => `<div class="ovs"><span>${l}</span><b class="num ${c || ""}">${v}</b></div>`;
+    const stats = [isNum(fx.chg_from_open_pct) ? cell("From the open", fpct(fx.chg_from_open_pct, 2), cls(fx.chg_from_open_pct)) : "", isNum(fx.chg_day_pct) ? cell("On the day", fpct(fx.chg_day_pct, 2), cls(fx.chg_day_pct)) : "",
+      isNum(fx.vwap) ? cell("Day's average price", fnum(fx.vwap)) : "", scored ? cell(`Reads right ${got.day === "today" ? "today" : "that day"}`, `${hits} of ${scored}`) : ""].join("");
+    return `<article class="ovx ov-hero lv-hero" data-lv-hero>
+      <div class="ovh-top"><span class="ovx-q">Which way into the close?</span><div class="pz-seg" role="group" aria-label="Index on the chart">${seg}</div></div>
+      <div class="ovh-read"><b class="lvh-word ${m ? m[1] : "flat"}">${L ? lvWord(L.expected) : "No read yet"}</b>${L ? convTag(L.confidence) : ""}${when ? `<span class="ovh-dir flat">${when}</span>` : ""}</div>
+      <p class="ovh-say">${why}</p>
+      ${lvChart(got, f)}
+      ${stats ? `<div class="ovs-row">${stats}</div>` : ""}
+      <p class="ovx-foot">A new read arrives every 15 minutes while the market is open and the page updates itself. Each arrow under the chart is one read; a faded arrow turned out wrong. A read is a lean, not a forecast.</p>
+    </article>`;
+  }
+  function lvIdx(sym, f, x) {
+    const pos = isNum(f.range_pos) ? Math.round(f.range_pos * 100) : null, hr = f.hourly || {};
+    return `<div class="lvi"><div class="lvi-h"><span><b>${sym}</b>${sym === "SPY" ? "S&amp;P 500" : "Nasdaq 100"}</span>${f.above_vwap == null ? "" : `<em class="${f.above_vwap ? "up" : "down"}">${f.above_vwap ? "above" : "below"} the day's average price</em>`}</div>
+      ${priceHtml(sym, x || {})}
+      ${pos != null ? `<div class="ovs-rng" title="${pos}% of the way from the day's low to its high"><div class="ovs-bar"><i style="left:${pos}%"></i></div><div class="ovs-ends"><span>day's low</span><span>day's high</span></div></div>` : ""}
+      <ul class="lvi-list">
+        ${isNum(hr.rsi_1h) ? `<li><span>1-hour momentum</span><b>RSI <span class="num">${fnum(hr.rsi_1h, 0)}</span>, ${rsiWord(hr.rsi_1h)}</b></li>` : ""}
+        ${isNum(hr.nearest_support) && isNum(hr.nearest_resistance) ? `<li><span>1-hour floor and ceiling</span><b class="num">${fnum(hr.nearest_support)} to ${fnum(hr.nearest_resistance)}</b></li>` : ""}
+      </ul></div>`;
+  }
+  function lvMarket(r, f) {
+    return `<article class="ovx lv-mk3"><div class="ovx-h"><h3>Where the market is</h3><span class="ovx-hint">15-minute delayed quotes</span></div>${lvIdx("SPY", f.spy || {}, idxOf(r, "SPY"))}${lvIdx("QQQ", f.qqq || {}, idxOf(r, "QQQ"))}</article>`;
+  }
+  function lvInputs(f) {
+    const s = f.sentiment || {}; const low = (v) => String(v).toLowerCase().replace(/_/g, " "); const tone = (v) => (/bull/i.test(v) ? "up" : /bear/i.test(v) ? "down" : "");
+    const rows = [
+      isNum(f.breadth_pct_above_20d) ? ["Stocks above their 20-day average", `${fnum(f.breadth_pct_above_20d, 0)}%`, f.breadth_pct_above_20d >= 55 ? "up" : f.breadth_pct_above_20d <= 45 ? "down" : ""] : null,
+      s.stocktwits_spy && s.stocktwits_spy.label ? ["StockTwits mood on SPY", low(s.stocktwits_spy.label), tone(s.stocktwits_spy.label)] : null,
+      s.reddit_spy ? ["Reddit mood on SPY", low(s.reddit_spy), tone(s.reddit_spy)] : null,
+      s.reddit_qqq ? ["Reddit mood on QQQ", low(s.reddit_qqq), tone(s.reddit_qqq)] : null,
+      s.trump_lean_recent ? [`The President's posts${isNum(s.trump_posts_6h) ? `, ${s.trump_posts_6h} in 6 hours` : ""}`, low(s.trump_lean_recent), tone(s.trump_lean_recent)] : null,
+      isNum(f.minutes_to_close) ? ["Time left when it was made", `${f.minutes_to_close} min`, ""] : null,
+    ].filter(Boolean);
+    if (!rows.length) return "";
+    return `<article class="ovx lv-in"><div class="ovx-h"><h3>What the read looked at</h3></div><ul class="lvi-list">${rows.map(([l, v, c]) => `<li><span>${l}</span><b class="${c}">${esc(v)}</b></li>`).join("")}</ul>
+      <p class="ovx-foot">Price against the day's average and the 1-hour trend come first; the crowd only tips a close call.</p></article>`;
+  }
+  function secLive(r, quiet) {
+    const f = (direction && direction.latest && direction.latest.facts) || {}; const [w, c, d] = liveStatus(r);
+    return `<section class="lv ov2 ov3 lv3${quiet ? " no-anim" : ""}">
+      <div class="ov-head"><div><span class="ov-hi">${esc(d)} · <b data-live-next></b></span><h2>The session, as it happens</h2></div>
+        <div class="ov-meta"><span class="lv-chip ${c}"><i></i>${w}</span><nav class="lv-tabs" aria-label="Live pages"><button type="button" class="on" data-lv="live" aria-current="page">${ICONS.live}Intraday</button><button type="button" data-lv="liveview">${ICONS.liveview}Intraday view</button></nav></div></div>
+      <div class="ov-deck">${lvHero(r)}<div class="ov-rail lv-rail">${lvMarket(r, f)}${lvInputs(f)}</div></div>
+      <article class="pz lv-run"><div class="pz-h"><span class="pz-eye">Moving right now</span><span class="pz-hint">small caps far above normal volume</span></div>${secRunners(r)}</article>
       <div class="deep-h lv-next"><span>Want the full picture?</span><i>briefings, big money, the President's posts, the crowd and the betting markets</i><button type="button" class="btn" data-lv="liveview">Open Intraday view</button></div>
     </section>`;
   }
+  document.addEventListener("click", (e) => { const b = e.target.closest("[data-lv-sym]"); if (!b || !report) return; lvSym = b.getAttribute("data-lv-sym"); ovcHide(); ovSwap("[data-lv-hero]", lvHero(report)); const again = $(`[data-lv-sym="${lvSym}"]`); if (again) again.focus({ preventScroll: true }); });
   function secLiveViewHead(r) { return `<section class="pulse lv">${liveHead(r, "Intraday view", "The briefings, where the big money is moving, the President's market-relevant posts, what the crowd is saying, the top traders, the betting markets and today's runners, in one place.")}</section>`; }
   document.addEventListener("click", (e) => { const b = e.target.closest("[data-lv]"); if (!b) return; switchView(b.getAttribute("data-lv")); });
 
@@ -1659,29 +1721,78 @@
     } else oddsHtml = `<div class="cr-none">${o || oe ? "No open betting market on this name. Prediction markets list mostly the biggest names." : "Looking up the betting markets…"}</div>`;
     return `<div class="wd-sec"><h5>The crowd</h5>${crowdHtml}</div><div class="wd-sec"><h5>The betting markets</h5>${oddsHtml}</div>`;
   }
-  // ======================= WATCHLIST: one list to scan, one panel to understand =======================
-  let wlSel = null, wlSort = "mine", wlFilter = "all";
-  try { const j = JSON.parse(localStorage.getItem("mu-wl-ui") || "{}"); wlSort = j.sort || "mine"; wlFilter = j.filter || "all"; } catch (e) {}
-  const saveWlUi = () => { try { localStorage.setItem("mu-wl-ui", JSON.stringify({ sort: wlSort, filter: wlFilter })); } catch (e) {} };
-  const WL_SORTS = [["mine", "My order"], ["up", "Top gainers"], ["down", "Top losers"], ["score", "Best setup"], ["az", "A to Z"]];
-  const WL_FILTERS = [["all", "All"], ["up", "Bullish"], ["flat", "Neutral"], ["down", "Bearish"]];
+  // ======================= WATCHLIST 2.0: a grid to scan, insights to prioritise, a panel to understand =======================
+  // Every figure is the report, the quote store or arithmetic over them; nothing is predicted. Layout choices (columns,
+  // sort, density, pins, notes) are kept in this browser: the account stores the lists themselves.
+  let wlSel = null, wlFilter = "all", wlSorts = [], wlView = "table", wlDensity = "standard", wlCols = null, wlPins = [], wlHeat = { size: "cap", period: "d" }, wlFind = "", wlTf = "D", wlKind = "candle", wlMenu = false, wlNotes = {};
+  let wlFlash = {}; const wlLastPx = {};
+  const WL_DEF_COLS = ["spark", "last", "chg", "read", "rvol", "rsi", "w52", "cap", "avgs", "earn"];
+  const WL_PRESETS = [["Overview", WL_DEF_COLS], ["Technical", ["last", "chg", "rsi", "avgs", "d20", "atr", "w52", "vwap", "read"]], ["Momentum", ["spark", "last", "chg", "w1", "m1", "m3", "rvol", "vol", "read"]]];
+  try { const j = JSON.parse(localStorage.getItem("mu-wl-ui") || "{}");
+    wlFilter = j.filter || "all"; wlSorts = Array.isArray(j.sorts) ? j.sorts : []; wlView = j.view === "heat" ? "heat" : "table"; wlDensity = ["compact", "standard", "expanded"].includes(j.density) ? j.density : "standard";
+    wlCols = Array.isArray(j.cols) ? j.cols : null; wlPins = Array.isArray(j.pins) ? j.pins : []; if (j.heat) wlHeat = { size: j.heat.size || "cap", period: j.heat.period || "d" }; wlTf = j.tf || "D"; wlKind = j.kind || "candle";
+    wlNotes = JSON.parse(localStorage.getItem("mu-wl-notes") || "{}") || {}; } catch (e) {}
+  const saveWlUi = () => { try { localStorage.setItem("mu-wl-ui", JSON.stringify({ filter: wlFilter, sorts: wlSorts, view: wlView, density: wlDensity, cols: wlCols, pins: wlPins, heat: wlHeat, tf: wlTf, kind: wlKind })); } catch (e) {} };
+  const saveWlNotes = () => { try { localStorage.setItem("mu-wl-notes", JSON.stringify(wlNotes)); } catch (e) {} };
+  const WL_FILTERS = [["all", "All"], ["gain", "Gainers"], ["lose", "Losers"], ["bull", "Bullish read"], ["bear", "Bearish read"], ["vol", "High volume"], ["high", "Near 52-week high"], ["earn", "Earnings in 7 days"]];
   const toneOf = (c) => (c === "up" || c === "up2" ? "up" : c === "down" ? "down" : c === "flat" ? "flat" : "none");
+  const wlVolFmt = (x) => (!isNum(x) ? "n/a" : x >= 1e9 ? (x / 1e9).toFixed(1) + "B" : x >= 1e6 ? (x / 1e6).toFixed(1) + "M" : x >= 1e3 ? (x / 1e3).toFixed(0) + "K" : String(Math.round(x)));
+  const NA = '<span class="wlg-na">n/a</span>';
   function wlItem(t, r) {
-    const s = stockFor(t), l = (r.lite || {})[t] || null;
+    const s = stockFor(t), l = (r.lite || {})[t] || null, T = (s && s.technicals) || (l && l.technicals) || {}, F = (s && s.fundamentals) || {};
     const q = qp(t, s || l || {});
     const v = s ? readFor(s) : l && ETF_KINDS.has(l.kind) ? verdictFor({ ...l, ticker: t }) : null;
     const a = (s && s.ai) || {};
     const score = !s ? null : horizon === "day" ? s.scores.day : horizon === "long" ? (a.long_term_quality ? a.long_term_quality.score / 3 : null) : s.scores.swing;
     const chg = isNum(q.chg) && Math.abs(q.chg) < 0.05 ? 0 : q.chg;
-    return { t, s, l, q, v, chg, score, tone: v ? toneOf(v.cls) : "none", name: (s && s.name) || (l && l.name) || "", closes: s ? (s.ohlc || []).slice(-30).map((c) => c.c) : [] };
+    const rvol = [q.rvol, s && s.rel_volume, l && l.rel_volume].find(isNum);
+    const w52 = isNum(T.range_pos_52w) ? T.range_pos_52w : isNum(T.hi52) && isNum(T.lo52) && isNum(q.last) && T.hi52 > T.lo52 ? (q.last - T.lo52) / (T.hi52 - T.lo52) : null;
+    const m = { last: q.last, chg, chgAbs: isNum(q.last) && isNum(chg) ? q.last - q.last / (1 + chg / 100) : null, vol: isNum(q.vol) ? q.vol : null, rvol: isNum(rvol) ? rvol : null, cap: capOf(t),
+      day: isNum(q.range_pos) ? clamp01(q.range_pos) : null, w52: w52 == null ? null : clamp01(w52), fromHi: isNum(T.pct_from_hi52) ? T.pct_from_hi52 : null, rsi: isNum(T.rsi14) ? T.rsi14 : null,
+      a20: T.above_sma20, a50: T.above_sma50, a200: T.above_sma200, d20: isNum(T.dist_sma20_pct) ? T.dist_sma20_pct : null, vwap: q.above_vwap == null ? null : !!q.above_vwap, atr: isNum(T.atr_pct) ? T.atr_pct : null,
+      w1: isNum(T.ret_5d) ? T.ret_5d : null, m1: isNum(T.ret_1m) ? T.ret_1m : null, m3: isNum(T.ret_3m) ? T.ret_3m : null, gap: s && isNum(s.gap_pct) ? s.gap_pct : null,
+      earn: isNum(F.days_to_earnings) && F.days_to_earnings >= 0 ? F.days_to_earnings : null, earnDate: F.next_earnings || "", hi20: T.hi20, lo20: T.lo20, newHi: T.new_high_20d, newLo: T.new_low_20d };
+    return { t, s, l, q, v, chg, score, m, T, tone: v ? toneOf(v.cls) : "none", name: (s && s.name) || (l && l.name) || "", closes: s ? (s.ohlc || []).slice(-30).map((c) => c.c) : [] };
   }
+  const WL_TEST = { all: () => true, gain: (x) => x.chg > 0, lose: (x) => x.chg < 0, bull: (x) => x.tone === "up", bear: (x) => x.tone === "down", vol: (x) => x.m.rvol >= 2, high: (x) => isNum(x.m.fromHi) && x.m.fromHi >= -3, earn: (x) => x.m.earn != null && x.m.earn <= 7 };
   function wlItems(r) {
     const all = activeList().map((t, i) => ({ ...wlItem(t, r), i }));
-    let rows = wlFilter === "all" ? all : all.filter((x) => x.tone === wlFilter);
-    const by = { mine: (a, b) => a.i - b.i, up: (a, b) => (b.chg ?? -1e9) - (a.chg ?? -1e9), down: (a, b) => (a.chg ?? 1e9) - (b.chg ?? 1e9), score: (a, b) => (b.score ?? -1) - (a.score ?? -1), az: (a, b) => a.t.localeCompare(b.t) }[wlSort] || ((a, b) => a.i - b.i);
-    rows = rows.slice().sort(by);
+    const f = WL_TEST[wlFilter] || WL_TEST.all, qy = wlFind.trim().toUpperCase();
+    let rows = all.filter((x) => f(x) && (!qy || x.t.includes(qy) || x.name.toUpperCase().includes(qy) || ((wlNotes[x.t] || {}).tags || "").toUpperCase().includes(qy)));
+    const sorts = wlSorts.filter(([c]) => WL_COL[c] && WL_COL[c].sort);
+    rows = rows.slice().sort((a, b) => { const pa = wlPins.includes(a.t), pb = wlPins.includes(b.t); if (pa !== pb) return pa ? -1 : 1;
+      for (const [c, d] of sorts) { const va = WL_COL[c].sort(a), vb = WL_COL[c].sort(b); if (va == null && vb == null) continue; if (va == null) return 1; if (vb == null) return -1; if (va !== vb) return (va < vb ? -1 : 1) * (d === "asc" ? 1 : -1); }
+      return a.i - b.i; });
     return { all, rows };
   }
+  // The columns. Each one: header, what it means, width, the value it sorts by, and the cell. A value that is not available reads n/a.
+  const wlPct = (v, nd = 1) => (isNum(v) ? `<span class="${cls(v)}">${fpct(v, nd)}</span>` : NA);
+  const wlBar = (p, lab) => `<span class="wlg-bar" title="${lab}"><i style="left:${(p * 100).toFixed(0)}%"></i></span>`;
+  const WL_COL = {
+    spark: { h: "30 days", tip: "Daily closes over the past 30 sessions", w: "84px", cell: (x) => (x.closes.length > 1 ? areaSpark(x.closes, cls(x.closes[x.closes.length - 1] - x.closes[0]), "ws" + x.t.replace(/[^A-Za-z0-9]/g, "")) : NA) },
+    last: { h: "Price", tip: "Latest price, 15-minute delayed", w: "76px", num: 1, sort: (x) => x.m.last, cell: (x) => { const d = isNum(x.m.last) && x.m.last < 10 ? 3 : 2; return `<span class="qx wq-p" data-q="${esc(x.t)}" data-nd="${d}"><span class="px ${wlFlash[x.t] ? "fl-" + wlFlash[x.t] : ""}">${fnum(x.m.last, d)}</span><span class="delta"></span></span>`; } },
+    chg: { h: "Day", tip: "Change since the previous close", w: "78px", num: 1, sort: (x) => x.m.chg, cell: (x) => `<span class="qx wq-c" data-q="${esc(x.t)}"><span class="px"></span><span class="delta ${cls(x.m.chg)}">${arrow(x.m.chg)} ${fpct(x.m.chg)}</span></span>` },
+    chgAbs: { h: "Day, price", tip: "The day's change in price terms (calculated from the price and the percentage)", w: "84px", num: 1, sort: (x) => x.m.chgAbs, cell: (x) => (isNum(x.m.chgAbs) ? `<span class="${cls(x.m.chgAbs)}">${x.m.chgAbs > 0 ? "+" : x.m.chgAbs < 0 ? "−" : ""}${fnum(Math.abs(x.m.chgAbs))}</span>` : NA) },
+    vol: { h: "Volume", tip: "Shares traded this session", w: "78px", num: 1, sort: (x) => x.m.vol, cell: (x) => (isNum(x.m.vol) ? wlVolFmt(x.m.vol) : NA) },
+    rvol: { h: "Volume ×", tip: "Today's volume against its usual pace. 2× or more is unusual", w: "76px", num: 1, sort: (x) => x.m.rvol, cell: (x) => (isNum(x.m.rvol) ? `<span class="${x.m.rvol >= 2 ? "warn" : ""}">${x.m.rvol.toFixed(1)}×</span>` : NA) },
+    cap: { h: "Market cap", tip: "The value of all the company's shares. Funds and crypto have none", w: "82px", num: 1, sort: (x) => x.m.cap, cell: (x) => (isNum(x.m.cap) ? fcap(x.m.cap) : ETF_KINDS.has(kindOf(x.t)) ? '<span class="wlg-na">Fund</span>' : NA) },
+    day: { h: "Day range", tip: "Where the price sits between today's low and high", w: "92px", sort: (x) => x.m.day, cell: (x) => (x.m.day == null ? NA : wlBar(x.m.day, `${Math.round(x.m.day * 100)}% of the way from the day's low to its high`)) },
+    w52: { h: "52-week", tip: "Where the price sits between its 52-week low and high", w: "88px", sort: (x) => (x.m.w52 != null ? x.m.w52 : x.m.fromHi), cell: (x) => (x.m.w52 != null ? wlBar(x.m.w52, `${Math.round(x.m.w52 * 100)}% of the way from the 52-week low to the high`) : isNum(x.m.fromHi) ? `<span class="wlg-sm">${x.m.fromHi > -0.5 ? "at the high" : fpct(x.m.fromHi, 0) + " from high"}</span>` : NA) },
+    rsi: { h: "RSI", tip: "14-day RSI. Under 30 is washed out, over 70 is overheated", w: "44px", num: 1, sort: (x) => x.m.rsi, cell: (x) => (isNum(x.m.rsi) ? `<span class="${x.m.rsi >= 70 || x.m.rsi <= 30 ? "warn" : ""}">${fnum(x.m.rsi, 0)}</span>` : NA) },
+    avgs: { h: "Averages", tip: "Lit when the price is above its 20, 50 and 200-day average", w: "86px", sort: (x) => [x.m.a20, x.m.a50, x.m.a200].filter((v) => v === true).length + ([x.m.a20, x.m.a50, x.m.a200].every((v) => v == null) ? -9 : 0),
+      cell: (x) => ([x.m.a20, x.m.a50, x.m.a200].every((v) => v == null) ? NA : `<span class="wlg-avg">${[["20", x.m.a20], ["50", x.m.a50], ["200", x.m.a200]].map(([n, v]) => `<i class="${v === true ? "on" : v === false ? "off" : ""}" title="${v == null ? "No " + n + "-day average yet" : (v ? "Above" : "Below") + " its " + n + "-day average"}">${n}</i>`).join("")}</span>`) },
+    d20: { h: "vs 20-day", tip: "Distance from the 20-day average", w: "84px", num: 1, sort: (x) => x.m.d20, cell: (x) => wlPct(x.m.d20) },
+    vwap: { h: "Day's avg price", tip: "Above or below the average price paid today, weighted by volume", w: "104px", sort: (x) => (x.m.vwap == null ? null : x.m.vwap ? 1 : 0), cell: (x) => (x.m.vwap == null ? NA : `<span class="${x.m.vwap ? "up" : "down"}">${x.m.vwap ? "above" : "below"}</span>`) },
+    atr: { h: "Moves a day", tip: "The size of a normal day's move (14-day ATR as a percentage)", w: "92px", num: 1, sort: (x) => x.m.atr, cell: (x) => (isNum(x.m.atr) ? fpct(x.m.atr, 1, false) : NA) },
+    w1: { h: "5 days", tip: "Change over five sessions", w: "74px", num: 1, sort: (x) => x.m.w1, cell: (x) => wlPct(x.m.w1) },
+    m1: { h: "1 month", tip: "Change over one month", w: "76px", num: 1, sort: (x) => x.m.m1, cell: (x) => wlPct(x.m.m1) },
+    m3: { h: "3 months", tip: "Change over three months", w: "80px", num: 1, sort: (x) => x.m.m3, cell: (x) => wlPct(x.m.m3) },
+    gap: { h: "Gap at open", tip: "Today's open against the previous close", w: "88px", num: 1, sort: (x) => x.m.gap, cell: (x) => wlPct(x.m.gap) },
+    earn: { h: "Earnings", tip: "Days until the next earnings report", w: "72px", sort: (x) => x.m.earn, cell: (x) => (x.m.earn == null ? NA : `<span class="${x.m.earn <= 7 ? "warn" : ""}" title="${esc(x.m.earnDate)}">${x.m.earn === 0 ? "today" : "in " + x.m.earn + "d"}</span>`) },
+    read: { h: "Read", tip: "OneView's read for the horizon you picked (a model read, not a forecast)", w: "minmax(104px,auto)", sort: (x) => ({ up: 3, flat: 2, down: 1, none: null }[x.tone]), cell: (x) => (x.v ? `<em class="wr-pill ${x.tone}">${esc(x.v.word)}</em>` : `<em class="wr-pill none">${analyzing.has(x.t) ? "Analysing" : "No read"}</em>`) },
+    score: { h: "Setup", tip: "Setup score for the horizon you picked, 0 to 100", w: "70px", sort: (x) => x.score, cell: (x) => (isNum(x.score) ? `<span class="wr-score" title="Setup score ${Math.round(x.score * 100)} of 100"><i style="width:${Math.max(4, x.score * 100).toFixed(0)}%"></i></span>` : NA) },
+  };
+  const wlColIds = () => (wlCols || WL_DEF_COLS).filter((c) => WL_COL[c]);
   const WL_HZ = { day: "today's read", swing: "the swing read", long: "the long-term read" };
   function wlSummary(all) {
     const withChg = all.filter((x) => isNum(x.chg)); if (!withChg.length) return "";
@@ -1698,17 +1809,6 @@
       <div class="ws-tile ws-mix"><span>Reads · ${WL_HZ[horizon]}</span><div class="ws-bar"><i class="up" style="width:${(cnt.up / tot) * 100}%"></i><i class="flat" style="width:${(cnt.flat / tot) * 100}%"></i><i class="down" style="width:${(cnt.down / tot) * 100}%"></i><i class="none" style="width:${(cnt.none / tot) * 100}%"></i></div><em><b class="up">${cnt.up}</b> bullish · <b>${cnt.flat}</b> neutral · <b class="down">${cnt.down}</b> bearish${cnt.none ? ` · ${cnt.none} no read` : ""}</em></div>
     </div>`;
   }
-  function wlRow(x) {
-    const on = x.t === wlSel;
-    return `<li class="wl-row ${on ? "on" : ""} t-${x.tone}" data-wl-sel="${esc(x.t)}" role="option" aria-selected="${on}" tabindex="${on ? 0 : -1}">
-      <span class="wr-id"><b>${esc(x.t)} ${capTag(x.t)}</b><i>${esc(x.name)}</i></span>
-      <span class="wr-spark">${x.closes.length > 1 ? areaSpark(x.closes, cls(x.closes[x.closes.length - 1] - x.closes[0]), "ws" + x.t.replace(/[^A-Za-z0-9]/g, "")) : `<span class="wr-nochart">${analyzing.has(x.t) ? "analysing" : "quote only"}</span>`}</span>
-      <span class="wr-px">${priceHtml(x.t, x.s || x.l || {})}</span>
-      <span class="wr-read">${x.v ? `<em class="wr-pill ${x.tone}">${esc(x.v.word)}</em>` : `<em class="wr-pill none">${analyzing.has(x.t) ? "Analysing" : "No read"}</em>`}</span>
-      <span class="wr-score" title="${isNum(x.score) ? `Setup score ${Math.round(x.score * 100)} of 100 for ${WL_HZ[horizon]}` : "No score yet"}">${isNum(x.score) ? `<i style="width:${Math.max(4, x.score * 100).toFixed(0)}%"></i>` : ""}</span>
-      <button type="button" class="wr-x" data-wl-remove="${esc(x.t)}" title="Remove ${esc(x.t)}" aria-label="Remove ${esc(x.t)}">×</button>
-    </li>`;
-  }
   function wlReadTile(key, label, sub, word, plain, tone, conv) {
     const on = horizon === key;
     return `<button type="button" class="wd-read ${on ? "on" : ""} ${tone}" data-wl-hz="${key}" aria-pressed="${on}"><span class="wd-rl">${label}<i>${sub}</i></span><b>${esc(word || "No read")}</b>${conv ? convTag(conv) : ""}<span class="wd-rp">${esc(plain || "")}</span></button>`;
@@ -1720,14 +1820,14 @@
     const closes = s ? (s.ohlc || []).slice(-90).map((c) => c.c) : [];
     const lo = closes.length ? Math.min(...closes) : null, hi = closes.length ? Math.max(...closes) : null;
     const ch90 = closes.length > 1 ? (closes[closes.length - 1] / closes[0] - 1) * 100 : null;
-    const chart = closes.length > 1 ? `<div class="wd-chart"><div class="wd-ch-h"><span>3 months</span><b class="${cls(ch90)}">${fpct(ch90, 1)}</b><span class="wd-ch-r">low ${fnum(lo)} · high ${fnum(hi)}</span></div>${areaSpark(closes, cls(ch90), "wd" + id + x.t.replace(/[^A-Za-z0-9]/g, ""))}</div>` : "";
+    const cbox = wlChartBox(x, id); const chart = cbox ? cbox : closes.length > 1 ? `<div class="wd-chart"><div class="wd-ch-h"><span>3 months</span><b class="${cls(ch90)}">${fpct(ch90, 1)}</b><span class="wd-ch-r">low ${fnum(lo)} · high ${fnum(hi)}</span></div>${areaSpark(closes, cls(ch90), "wd" + id + x.t.replace(/[^A-Za-z0-9]/g, ""))}</div>` : "";
     const pos = isNum(t.hi52) && isNum(t.lo52) && isNum(x.q.last) && t.hi52 > t.lo52 ? Math.max(0, Math.min(1, (x.q.last - t.lo52) / (t.hi52 - t.lo52))) : null;
     const range52 = pos != null ? `<div class="wd-52"><span>52-week range</span><div class="wd-52bar"><i style="left:${(pos * 100).toFixed(1)}%"></i></div><div class="wd-52n"><span>${fnum(t.lo52)}</span><span>${isNum(t.pct_from_hi52) ? (t.pct_from_hi52 > -0.5 ? "at the high" : fpct(t.pct_from_hi52, 1) + " from the high") : ""}</span><span>${fnum(t.hi52)}</span></div></div>` : "";
     if (!s) {
       const busy = analyzing.has(x.t);
-      return `${head}${range52}<div class="wd-note">${busy ? "Reading the tape, the news, smart money and options now. This takes about 20 seconds." : analyzeError[x.t] ? `The last analysis failed: ${esc(analyzeError[x.t])}.` : "This name has a quote and basic technicals only. Run the full analysis to get the day, swing and long-term reads."}</div>
+      return `${head}${wlChartBox(x, id)}${range52}<div class="wd-note">${busy ? "Reading the tape, the news, smart money and options now. This takes about 20 seconds." : analyzeError[x.t] ? `The last analysis failed: ${esc(analyzeError[x.t])}.` : "This name has a quote and basic technicals only. Run the full analysis to get the day, swing and long-term reads."}</div>
         <div class="wd-stats">${[["Trend", t.trend || "n/a", { up: "up", down: "down" }[t.trend] || ""], ["RSI 14", fnum(t.rsi14, 0), ""], ["Moves a day", fpct(t.atr_pct, 1, false), ""], ["1 month", fpct(t.ret_1m, 1), cls(t.ret_1m)], ["3 months", fpct(t.ret_3m, 1), cls(t.ret_3m)], ["vs 20-day avg", fpct(t.dist_sma20_pct, 1), cls(t.dist_sma20_pct)]].map(([k, v, c]) => `<div><span>${k}</span><b class="${c}">${v}</b></div>`).join("")}</div>
-        <div class="wd-act">${STATIC_MODE ? "" : `<button type="button" class="btn" data-wl-analyze="${esc(x.t)}" ${busy ? "disabled" : ""}>${busy ? "Analysing…" : "Run full analysis"}</button>`}<a class="btn ghost" href="${tvLink(x.t)}" target="_blank" rel="noopener">Chart</a><button type="button" class="btn ghost" data-wl-remove="${esc(x.t)}">Remove</button></div>`;
+        ${wlExtras(x)}<div class="wd-act">${STATIC_MODE ? "" : `<button type="button" class="btn" data-wl-analyze="${esc(x.t)}" ${busy ? "disabled" : ""}>${busy ? "Analysing…" : "Run full analysis"}</button>`}<a class="btn ghost" href="${tvLink(x.t)}" target="_blank" rel="noopener">Chart</a><button type="button" class="btn ghost" data-wl-remove="${esc(x.t)}">Remove</button></div>`;
     }
     const it = a.intraday ? ST.intraday[a.intraday.choice] : null, sv = verdictFor(s), ltv = a.long_term ? LT.stance[a.long_term.choice] : null;
     const reads = `<div class="wd-reads">${wlReadTile("day", "Day", "today", it && it[0], it && it[1], it ? toneOf(it[2]) : "none", a.intraday && convOf(a.intraday.confidence))}${wlReadTile("swing", "Swing", "1 to 10 days", sv && sv.word, sv && sv.plain, sv ? toneOf(sv.cls) : "none", sv && sv.conviction)}${wlReadTile("long", "Long term", "3 to 12 months", ltv && ltv[0], ltv && ltv[1], ltv ? toneOf(ltv[2]) : "none", a.long_term && convOf(a.long_term.confidence))}</div>`;
@@ -1754,36 +1854,158 @@
     return `${head}${chart}${range52}${reads}${why}${planHtml}${wlCrowdOdds(x.t)}
       <div class="wd-stats">${stats.map(([k, v, c]) => `<div><span>${k}</span><b class="${c}">${esc(String(v))}</b></div>`).join("")}</div>
       ${who ? `<div class="wd-who"><h5>Who is buying</h5>${who}</div>` : ""}
-      <div class="wd-act"><button type="button" class="btn" data-wl-open="${esc(x.t)}">Full analysis</button><button type="button" class="btn ghost" data-wl-page="${esc(x.t)}">Open page</button><a class="btn ghost" href="${tvLink(x.t)}" target="_blank" rel="noopener">Chart</a><button type="button" class="btn ghost wd-rm" data-wl-remove="${esc(x.t)}">Remove</button></div>`;
+      ${wlExtras(x)}<div class="wd-act"><button type="button" class="btn" data-wl-open="${esc(x.t)}">Full analysis</button><button type="button" class="btn ghost" data-wl-page="${esc(x.t)}">Open page</button><a class="btn ghost" href="${tvLink(x.t)}" target="_blank" rel="noopener">Chart</a><button type="button" class="btn ghost wd-rm" data-wl-remove="${esc(x.t)}">Remove</button></div>`;
   }
+  function wlRow(x, cols) {
+    const on = x.t === wlSel, pin = wlPins.includes(x.t), nt = wlNotes[x.t] || {};
+    const tags = (nt.tags || "").split(",").map((s) => s.trim()).filter(Boolean).slice(0, 3).map((s) => `<em class="wlg-tag">${esc(s)}</em>`).join("");
+    return `<div class="wlg-row ${on ? "on" : ""} ${pin ? "pin" : ""}" role="row" data-wl-sel="${esc(x.t)}" aria-selected="${on}" tabindex="${on ? 0 : -1}">
+      <div class="wlg-c c-sym" role="gridcell"><button type="button" class="wlg-pin ${pin ? "on" : ""}" data-wl-pin="${esc(x.t)}" aria-pressed="${pin}" title="${pin ? "Unpin" : "Pin to the top"}" aria-label="${pin ? "Unpin" : "Pin"} ${esc(x.t)}">${ICO.star}</button>
+        <span class="wr-id"><b>${esc(x.t)}${nt.note ? '<i class="wlg-nt" title="You wrote a note on this name"></i>' : ""}</b><i>${esc(x.name)}</i>${tags ? `<span class="wlg-tags">${tags}</span>` : ""}</span></div>
+      ${cols.map((c) => `<div class="wlg-c c-${c} ${WL_COL[c].num ? "num" : ""}" role="gridcell">${WL_COL[c].cell(x)}</div>`).join("")}
+      <div class="wlg-c c-x" role="gridcell"><button type="button" class="wr-x" data-wl-remove="${esc(x.t)}" title="Remove ${esc(x.t)} from this list" aria-label="Remove ${esc(x.t)}">${ICO.x}</button></div>
+    </div>`;
+  }
+  function wlGrid(rows) {
+    const cols = wlColIds(); const tpl = `minmax(150px,1.5fr) ${cols.map((c) => WL_COL[c].w).join(" ")} 34px`;
+    const head = cols.map((c) => { const k = wlSorts.findIndex(([id]) => id === c), d = k >= 0 ? wlSorts[k][1] : "", C = WL_COL[c];
+      return `<div class="wlg-h c-${c} ${C.num ? "num" : ""} ${d ? "sorted" : ""}" role="columnheader" aria-sort="${d === "asc" ? "ascending" : d === "desc" ? "descending" : "none"}" draggable="true" data-wl-col="${c}">
+        <span class="wlg-hb" ${C.sort ? `role="button" tabindex="0" data-wl-sort="${c}"` : ""} title="${esc(C.tip)}${C.sort ? ". Click to sort, Shift-click to add a second sort." : ""} Drag to move the column.">${C.h}${d ? `<i class="wlg-ar ${d}">${d === "asc" ? ICON_UP : ICON_DOWN}</i>${wlSorts.length > 1 ? `<sup>${k + 1}</sup>` : ""}` : ""}</span></div>`; }).join("");
+    return `<div class="wlg-wrap"><div class="wlg d-${wlDensity}" role="grid" aria-label="Watchlist" aria-rowcount="${rows.length + 1}" style="--wlg-cols:${tpl}">
+      <div class="wlg-row wlg-head" role="row"><div class="wlg-h c-sym" role="columnheader"><span class="wlg-hb" role="button" tabindex="0" data-wl-sort-clear title="Back to your own order">Name${wlSorts.length ? "" : '<i class="wlg-mine">your order</i>'}</span></div>${head}<div class="wlg-h c-x" role="columnheader"></div></div>
+      ${rows.map((x) => wlRow(x, cols) + (x.t === wlSel && wlInlineOpen ? `<div class="wl-inline">${wlPanel(x, report, "m")}</div>` : "")).join("") || `<div class="wl-none">Nothing matches. <button type="button" class="lnk" data-wl-filter="all">Show every name</button></div>`}
+    </div></div>`;
+  }
+  // Insights: rules over the same numbers the grid shows. Each card says what happened, why it matters and what to watch,
+  // and is labelled by how it was made: market data, a calculation, or a rule of thumb.
+  function wlInsights(all) {
+    const out = [], have = all.filter((x) => isNum(x.chg)); if (have.length < 2) return "";
+    const card = (kind, t, title, what, why, watch, tone) => out.push({ kind, t, title, what, why, watch, tone });
+    const day = ovDay();
+    const best = have.slice().sort((a, b) => b.chg - a.chg)[0], worst = have.slice().sort((a, b) => a.chg - b.chg)[0];
+    if (best.chg > 0.15) card("Market data", best.t, "Strongest in this list", `${best.t} is up ${fpct(best.chg, 1, false)} ${day}.`, isNum(best.m.atr) ? `A normal day for it is about ${fpct(best.m.atr, 1, false)}.` : "It leads every other name here.", isNum(best.m.hi20) ? `Its 20-day high at ${fnum(best.m.hi20)}.` : "Whether the gain holds into the close.", "up");
+    if (worst.chg < -0.15 && worst.t !== best.t) card("Market data", worst.t, "Weakest in this list", `${worst.t} is down ${fpct(Math.abs(worst.chg), 1, false)} ${day}.`, isNum(worst.m.atr) ? `A normal day for it is about ${fpct(worst.m.atr, 1, false)}.` : "It trails every other name here.", isNum(worst.m.lo20) ? `Its 20-day low at ${fnum(worst.m.lo20)}.` : "Whether sellers keep pressing.", "down");
+    const rv = all.filter((x) => x.m.rvol >= 2).sort((a, b) => b.m.rvol - a.m.rvol)[0];
+    if (rv) card("Calculated", rv.t, "Unusual volume", `${rv.t} is trading ${rv.m.rvol.toFixed(1)}× its usual volume.`, "Heavy volume means more people are acting on it than usual, so the move carries more weight.", isNum(rv.chg) ? `Direction so far: ${fpct(rv.chg, 1)} ${day}.` : "Which way the price resolves.", "warn");
+    const big = have.filter((x) => isNum(x.m.atr) && x.m.atr > 0 && Math.abs(x.chg) >= 1.5 * x.m.atr).sort((a, b) => Math.abs(b.chg) / b.m.atr - Math.abs(a.chg) / a.m.atr)[0];
+    if (big && big.t !== best.t && big.t !== worst.t) card("Calculated", big.t, "Bigger move than usual", `${big.t} has moved ${fpct(big.chg, 1)}, ${(Math.abs(big.chg) / big.m.atr).toFixed(1)}× its normal day.`, "Swings are widening, so the usual levels can give way faster.", "Whether the range keeps expanding tomorrow.", big.chg > 0 ? "up" : "down");
+    const nearHi = all.filter((x) => isNum(x.m.fromHi) && x.m.fromHi >= -2 && x.m.fromHi < 0.01).sort((a, b) => b.m.fromHi - a.m.fromHi)[0];
+    if (nearHi) card("Calculated", nearHi.t, "Close to its 52-week high", `${nearHi.t} is ${nearHi.m.fromHi > -0.5 ? "at" : fnum(Math.abs(nearHi.m.fromHi), 1) + "% below"} its 52-week high.`, "Prices often pause at an old high before breaking through or turning back.", "A close above the high, or a rejection from it.", "up");
+    const hot = all.filter((x) => isNum(x.m.rsi) && (x.m.rsi >= 70 || x.m.rsi <= 30)).sort((a, b) => Math.abs(b.m.rsi - 50) - Math.abs(a.m.rsi - 50))[0];
+    if (hot) card("Rule of thumb", hot.t, hot.m.rsi >= 70 ? "Stretched to the upside" : "Washed out", `${hot.t} has an RSI of ${fnum(hot.m.rsi, 0)}.`, hot.m.rsi >= 70 ? "Above 70 a run is often tired. It can stay stretched, so this is not a signal by itself." : "Below 30 selling is often exhausted. It can stay weak, so this is not a signal by itself.", "A turn in price to confirm it.", "warn");
+    const mom = all.filter((x) => isNum(x.m.w1) && isNum(x.m.m1) && x.m.a20 === false && x.m.w1 < 0 && x.m.m1 > 0).sort((a, b) => a.m.w1 - b.m.w1)[0];
+    if (mom) card("Calculated", mom.t, "Momentum is fading", `${mom.t} is up ${fpct(mom.m.m1, 1, false)} over a month but down ${fpct(Math.abs(mom.m.w1), 1, false)} this week, and below its 20-day average.`, "A strong month that loses its short-term average is losing speed.", "Whether it reclaims the 20-day average.", "down");
+    const er = all.filter((x) => x.m.earn != null && x.m.earn <= 7).sort((a, b) => a.m.earn - b.m.earn);
+    if (er.length) card("Market data", er[0].t, "Earnings this week", `${er.slice(0, 4).map((x) => `${x.t} (${x.m.earn === 0 ? "today" : x.m.earn + "d"})`).join(", ")} ${er.length === 1 ? "reports" : "report"} within a week.`, "Prices can gap on the report, in either direction.", "The date and the reaction to the numbers.", "warn");
+    if (!out.length) return "";
+    return `<div class="wl-ins" aria-label="What stands out in this list">${out.slice(0, 6).map((c) => `<button type="button" class="wli ${c.tone}" data-wl-sel="${esc(c.t)}"><span class="wli-k">${c.kind}</span><b>${c.title}</b><span class="wli-w">${esc(c.what)}</span><span class="wli-y"><i>Why it matters</i>${esc(c.why)}</span><span class="wli-n"><i>Watch next</i>${esc(c.watch)}</span></button>`).join("")}</div>`;
+  }
+  const WL_HEAT_SIZE = [["cap", "Market cap"], ["vol", "Volume"], ["eq", "Equal"]], WL_HEAT_PER = [["d", "Day", 1], ["w", "Week", 2.5], ["m", "Month", 5]];
+  function wlHeatView(rows) {
+    const per = WL_HEAT_PER.find((p) => p[0] === wlHeat.period) || WL_HEAT_PER[0]; const val = (x) => (per[0] === "d" ? x.chg : per[0] === "w" ? x.m.w1 : x.m.m1);
+    const items = rows.map((x) => ({ it: x, c: val(x), v: wlHeat.size === "cap" ? x.m.cap : wlHeat.size === "vol" ? x.m.vol : 1 })).filter((o) => isNum(o.c));
+    const sized = items.filter((o) => isNum(o.v) && o.v > 0), rest = items.length - sized.length;
+    const seg = (cur, opts, attr) => opts.map(([k, l]) => `<button type="button" class="${k === cur ? "on" : ""}" ${attr}="${k}" aria-pressed="${k === cur}">${l}</button>`).join("");
+    const tiles = (W, H) => ovSquarify(sized.map((o) => ({ ...o, v: Math.sqrt(o.v) })).sort((a, b) => b.v - a.v), W, H).map((o) => { const x = o.it, big = o.w * o.h > W * H * 0.07 && o.w > W * 0.16, tiny = o.w < W * 0.07 || o.h < H * 0.1;
+      return `<button type="button" class="ovt ${ovHeatK(o.c / per[2])} ${big ? "big" : tiny ? "tiny" : "mid"} ${x.t === wlSel ? "sel" : ""}" style="left:${((o.x / W) * 100).toFixed(3)}%;top:${((o.y / H) * 100).toFixed(3)}%;width:${((o.w / W) * 100).toFixed(3)}%;height:${((o.h / H) * 100).toFixed(3)}%" data-wl-sel="${esc(x.t)}" title="${esc(x.name || x.t)} · ${fpct(o.c, 1)} · ${isNum(x.m.cap) ? fcap(x.m.cap) : "no market cap"}${isNum(x.m.rvol) ? " · volume " + x.m.rvol.toFixed(1) + "× normal" : ""}" aria-label="${esc(x.t)} ${fpct(o.c, 1)}"><b>${esc(x.t)}</b><span class="num">${fpct(o.c, 1)}</span></button>`; }).join("");
+    const note = wlHeat.size === "eq" ? "Every name gets the same size." : `Bigger box = bigger ${wlHeat.size === "cap" ? "company" : "volume today"} (square-root scale, so small names stay readable).${rest ? ` ${rest} ${rest === 1 ? "name has" : "names have"} no ${wlHeat.size === "cap" ? "market cap" : "volume"} figure and ${rest === 1 ? "is" : "are"} left out.` : ""}`;
+    return `<div class="wlh"><div class="wlh-tools"><span>Size</span><div class="pz-seg">${seg(wlHeat.size, WL_HEAT_SIZE, "data-wl-hsize")}</div><span>Colour</span><div class="pz-seg">${seg(wlHeat.period, WL_HEAT_PER, "data-wl-hper")}</div></div>
+      ${sized.length ? `<div class="ovmap wlh-map">${tiles(1000, 560)}</div><div class="ovmap-key"><span>${esc(note)}</span><div class="ovt-scale">${[["d3", fpct(-2 * per[2], 0)], ["d2", ""], ["d1", ""], ["f0", "flat"], ["u1", ""], ["u2", ""], ["u3", fpct(2 * per[2], 0)]].map(([k, l]) => `<span class="ovt-sw ${k}">${l}</span>`).join("")}</div></div>`
+        : `<div class="wl-none">No ${wlHeat.size === "cap" ? "market cap" : "volume"} figures for these names yet. <button type="button" class="lnk" data-wl-hsize="eq">Use equal sizes</button></div>`}</div>`;
+  }
+  // The chart in the panel: candles, line or area on four timeframes, with volume and the levels the server works out.
+  const wlBars = {}; let wlChart = null;
+  const WL_TFS = [["15", "15 min"], ["60", "1 hour"], ["D", "Day"], ["W", "Week"]], WL_KINDS = [["candle", "Candles"], ["line", "Line"], ["area", "Area"]];
+  function wlChartBox(x, id) {
+    if (STATIC_MODE || !window.LightweightCharts) return "";
+    const seg = (cur, opts, attr) => opts.map(([k, l]) => `<button type="button" class="${k === cur ? "on" : ""}" ${attr}="${k}" aria-pressed="${k === cur}">${l}</button>`).join("");
+    return `<div class="wdc" data-wdc="${esc(x.t)}"><div class="wdc-h"><div class="pz-seg" role="group" aria-label="Timeframe">${seg(wlTf, WL_TFS, "data-wl-tf")}</div><div class="pz-seg" role="group" aria-label="Chart type">${seg(wlKind, WL_KINDS, "data-wl-kind")}</div></div>
+      <div class="wdc-plot" role="img" aria-label="${esc(x.t)} price chart"><div class="wdc-sk"></div></div><ul class="wdc-lv"></ul><p class="wdc-note">Yahoo prices, up to 15 minutes delayed.</p></div>`;
+  }
+  function wlChartKill() { if (wlChart) { try { wlChart.ro.disconnect(); wlChart.chart.remove(); } catch (e) { /* already gone */ } wlChart = null; } }
+  async function wlChartMount() {
+    wlChartKill(); if (currentView !== "watch") return;
+    const box = [...document.querySelectorAll("#app .wdc")].find((el) => el.clientWidth > 0); if (!box) return;
+    const t = box.getAttribute("data-wdc"), tf = wlTf, key = t + "|" + tf, plot = box.querySelector(".wdc-plot"), lv = box.querySelector(".wdc-lv");
+    let d = wlBars[key]; if (!d || Date.now() - d.at > 60000) {
+      try { const res = await api(`/api/oneview-chart/${encodeURIComponent(t)}?tf=${tf}`, { cache: "no-store" }); d = { at: Date.now(), j: res.ok ? await res.json() : { status: "error" } }; } catch (e) { d = { at: Date.now(), j: { status: "error" } }; }
+      wlBars[key] = d; }
+    if (!plot.isConnected || wlSel !== t || wlTf !== tf) return;                 /* the user moved on while it loaded */
+    const j = d.j; if (j.status !== "ok" || !(j.bars || []).length) { plot.innerHTML = `<div class="wdc-msg">${j.status === "no_data" ? `No ${esc((WL_TFS.find((x) => x[0] === tf) || [])[1] || "")} price history for ${esc(t)}.` : "The chart could not load just now. It will try again when you reopen this name."}</div>`; return; }
+    plot.innerHTML = "";
+    const LW = window.LightweightCharts, up = tok("rise-400"), dn = tok("fall-400");
+    const chart = LW.createChart(plot, { width: plot.clientWidth, height: plot.clientHeight, layout: { background: { color: "transparent" }, textColor: tok("zinc-400"), fontSize: 11 },
+      grid: { vertLines: { color: tokA("zinc-0", .03) }, horzLines: { color: tokA("zinc-0", .05) } }, rightPriceScale: { borderColor: tokA("zinc-0", .08) },
+      timeScale: { borderColor: tokA("zinc-0", .08), timeVisible: tf === "15" || tf === "60", secondsVisible: false, rightOffset: 3 }, crosshair: { mode: 0 } });
+    const last = j.bars[j.bars.length - 1], first = j.bars[0], col = last.c >= first.c ? up : dn;
+    const s = wlKind === "line" ? chart.addLineSeries({ color: col, lineWidth: 2, priceLineColor: tok("zinc-400") })
+      : wlKind === "area" ? chart.addAreaSeries({ lineColor: col, topColor: tokA(last.c >= first.c ? "rise-400" : "fall-400", .28), bottomColor: tokA(last.c >= first.c ? "rise-400" : "fall-400", 0), lineWidth: 2, priceLineColor: tok("zinc-400") })
+      : chart.addCandlestickSeries({ upColor: up, downColor: dn, borderVisible: false, wickUpColor: up, wickDownColor: dn, priceLineColor: tok("zinc-400") });
+    s.setData(wlKind === "candle" ? j.bars.map((b) => ({ time: b.t, open: b.o, high: b.h, low: b.l, close: b.c })) : j.bars.map((b) => ({ time: b.t, value: b.c })));
+    const vol = chart.addHistogramSeries({ priceFormat: { type: "volume" }, priceScaleId: "vol", lastValueVisible: false, priceLineVisible: false });
+    chart.priceScale("vol").applyOptions({ scaleMargins: { top: 0.84, bottom: 0 } });
+    vol.setData(j.bars.map((b) => ({ time: b.t, value: b.v, color: b.c >= b.o ? tokA("rise-400", .26) : tokA("fall-400", .26) })));
+    const lo = Math.min(...j.bars.slice(-120).map((b) => b.l)), hi = Math.max(...j.bars.slice(-120).map((b) => b.h));
+    const levels = (j.levels || []).filter((l) => isNum(l.price) && l.price > lo * 0.97 && l.price < hi * 1.03);
+    levels.forEach((l) => s.createPriceLine({ price: l.price, color: /high/i.test(l.name) ? tokA("fall-400", .7) : /low/i.test(l.name) ? tokA("rise-400", .7) : tokA("zinc-400", .8), lineWidth: 1, lineStyle: 2, axisLabelVisible: false, title: "" }));
+    chart.timeScale().setVisibleLogicalRange({ from: Math.max(0, j.bars.length - (tf === "15" ? 78 : tf === "60" ? 70 : tf === "D" ? 120 : 104)), to: j.bars.length + 2 });
+    lv.innerHTML = levels.slice().sort((a, b) => Math.abs(a.price - last.c) - Math.abs(b.price - last.c)).slice(0, 4).sort((a, b) => b.price - a.price).map((l) => `<li><i class="${/high/i.test(l.name) ? "r" : /low/i.test(l.name) ? "s" : ""}"></i><span>${esc(l.name)}</span><b class="num">${fnum(l.price)}</b><em class="num ${cls(l.price - last.c)}">${fpct((l.price / last.c - 1) * 100, 1)}</em></li>`).join("");
+    const nt = box.querySelector(".wdc-note"); if (nt) nt.textContent = `Yahoo prices, up to 15 minutes delayed. ${levels.length ? `Dashed lines are ${tf === "15" || tf === "60" ? "yesterday's and last week's high, low and close" : tf === "D" ? "last week's and last month's high and low" : "last month's and last year's high and low"}: prices where it turned before, not predictions.` : "No earlier high or low sits inside this view."}`;
+    const ro = new ResizeObserver(() => { if (plot.clientWidth) chart.applyOptions({ width: plot.clientWidth, height: plot.clientHeight }); }); ro.observe(plot);
+    wlChart = { chart, ro };
+  }
+  // What the report has on the name besides the reads: earnings, headlines with their source, and the user's own note.
+  function wlExtras(x) {
+    const s = x.s, nt = wlNotes[x.t] || {};
+    const er = x.m.earn != null ? `<div class="wd-earn ${x.m.earn <= 7 ? "warn" : ""}"><span>Next earnings</span><b>${x.m.earn === 0 ? "today" : "in " + x.m.earn + (x.m.earn === 1 ? " day" : " days")}</b>${x.m.earnDate ? `<em>${esc(ovDate(String(x.m.earnDate).slice(0, 10), true))}</em>` : ""}</div>` : "";
+    const hl = ((s && s.headlines) || []).filter((h) => h && h.headline).slice(0, 4);
+    const news = hl.length ? `<div class="wd-sec wd-news"><h5>Headlines</h5><ul>${hl.map((h) => `<li>${/^https?:\/\//.test(h.url || "") ? `<a href="${esc(h.url)}" target="_blank" rel="noopener">${esc(h.headline)}</a>` : `<span>${esc(h.headline)}</span>`}<em>${esc(h.source || "source not given")}${h.published ? " · " + esc(ovDate(String(h.published).slice(0, 10))) : ""}</em></li>`).join("")}</ul></div>` : "";
+    return `${er}${news}<div class="wd-sec wd-notes"><h5>Your notes</h5>
+      <label class="wd-lab" for="wdn-${esc(x.t)}">Note</label><textarea id="wdn-${esc(x.t)}" data-wl-note="${esc(x.t)}" rows="3" maxlength="600" placeholder="What you are watching for on ${esc(x.t)}">${esc(nt.note || "")}</textarea>
+      <label class="wd-lab" for="wdt-${esc(x.t)}">Tags</label><input id="wdt-${esc(x.t)}" type="text" data-wl-tags="${esc(x.t)}" maxlength="60" placeholder="AI, earnings play, long term" value="${esc(nt.tags || "")}">
+      <p class="wd-help">Notes and tags are kept in this browser only.</p></div>`;
+  }
+  function wlPanel(x, r, id) { return wlDetail(x, r, id); }
   function wlBody(r) {
     const { all, rows } = wlItems(r);
     if (!all.length) return `<div class="wl-empty"><b>Your watchlist is empty</b><p>Type a ticker or company in the box above. Stocks, ETFs and crypto all work.</p><div class="wl-sugg">${["NVDA", "AAPL", "TSLA", "SPY", "AMD", "META"].map((t) => `<button type="button" data-wl-add="${t}">+ ${t}</button>`).join("")}</div></div>`;
     if (!wlSel || !all.some((x) => x.t === wlSel)) wlSel = (rows[0] || all[0]).t;
     const sel = all.find((x) => x.t === wlSel);
-    const fcount = (k) => (k === "all" ? all.length : all.filter((x) => x.tone === k).length);
-    const filters = WL_FILTERS.map(([k, lbl]) => `<button type="button" class="${k === wlFilter ? "on" : ""}" data-wl-filter="${k}">${lbl}<i>${fcount(k)}</i></button>`).join("");
-    const sorts = lbx("wl-sort", "Sort", WL_SORTS, wlSort);
-    const list = rows.map((x) => wlRow(x) + (x.t === wlSel ? `<li class="wl-inline" aria-hidden="false">${wlDetail(x, r, "m")}</li>` : "")).join("");
-    return `${wlSummary(all)}
-      <div class="wl-split">
-        <div class="wl-left">
-          <div class="wl-tools"><div class="pz-seg">${filters}</div>${sorts}</div>
-          <div class="wl-colh"><span>Name</span><span>30 days</span><span>Price</span><span>Read · ${esc(HORIZONS.find((h) => h[0] === horizon)[1])}</span><span>Setup</span><span></span></div>
-          <ul class="wl-list" role="listbox" aria-label="Watchlist">${list || `<li class="wl-none">Nothing matches this filter.</li>`}</ul>
-        </div>
-        <aside class="wl-detail" aria-live="polite">${wlDetail(sel, r, "d")}</aside>
+    return `${wlSummary(all)}${wlInsights(all)}
+      <div class="wl-split">${wlLeftHtml(all, rows)}
+        <aside class="wl-detail" aria-live="polite">${wlPanel(sel, r, "d")}</aside>
       </div>`;
   }
+  function wlLeftHtml(all, rows) {
+    const fcount = (k) => all.filter(WL_TEST[k]).length;
+    const filters = WL_FILTERS.filter(([k]) => k === "all" || k === wlFilter || fcount(k) > 0).map(([k, lbl]) => `<button type="button" class="${k === wlFilter ? "on" : ""}" data-wl-filter="${k}" aria-pressed="${k === wlFilter}">${lbl}<i>${fcount(k)}</i></button>`).join("");
+    const cols = wlColIds();
+    const menu = !wlMenu ? "" : `<div class="wl-menu" role="dialog" aria-label="Columns"><div class="wlm-h"><b>Columns</b><button type="button" class="lnk" data-wl-menu>Done</button></div>
+      <div class="wlm-pre"><span>Presets</span>${WL_PRESETS.map(([n], i) => `<button type="button" data-wl-preset="${i}">${n}</button>`).join("")}<button type="button" data-wl-preset="all">Everything</button></div>
+      <ul>${[...cols, ...Object.keys(WL_COL).filter((id) => !cols.includes(id))].map((id) => { const c = WL_COL[id], on = cols.includes(id), i = cols.indexOf(id);
+        return `<li><label><input type="checkbox" data-wl-colv="${id}" ${on ? "checked" : ""}><span><b>${c.h}</b><i>${esc(c.tip)}</i></span></label>${on ? `<span class="wlm-mv"><button type="button" data-wl-mv="${id}" data-d="-1" ${i === 0 ? "disabled" : ""} aria-label="Move ${c.h} earlier" title="Move earlier">${ICON_UP}</button><button type="button" data-wl-mv="${id}" data-d="1" ${i === cols.length - 1 ? "disabled" : ""} aria-label="Move ${c.h} later" title="Move later">${ICON_DOWN}</button></span>` : ""}</li>`; }).join("")}</ul>
+      <p class="wd-help">You can also drag a column heading to move it. Your layout is kept in this browser.</p></div>`;
+    const dens = [["compact", "Compact"], ["standard", "Standard"], ["expanded", "Expanded"]].map(([k, l]) => `<button type="button" class="${k === wlDensity ? "on" : ""}" data-wl-dens="${k}" aria-pressed="${k === wlDensity}">${l}</button>`).join("");
+    return `<div class="wl-left">
+          <div class="wl-tools"><div class="pz-seg wl-filters">${filters}</div>
+            <div class="wl-tools-r"><input type="search" class="wl-find" data-wl-find placeholder="Find in this list" value="${esc(wlFind)}" aria-label="Find a name, company or tag in this list">
+              <div class="pz-seg" role="group" aria-label="View"><button type="button" class="${wlView === "table" ? "on" : ""}" data-wl-view="table" aria-pressed="${wlView === "table"}">Table</button><button type="button" class="${wlView === "heat" ? "on" : ""}" data-wl-view="heat" aria-pressed="${wlView === "heat"}">Heat map</button></div>
+              ${wlView === "table" ? `<div class="pz-seg wl-dens" role="group" aria-label="Row height">${dens}</div><div class="wl-menu-wrap"><button type="button" class="btn sm ghost" data-wl-menu aria-expanded="${wlMenu}">Columns</button>${menu}</div>` : ""}</div></div>
+          ${wlView === "heat" ? wlHeatView(rows) : wlGrid(rows)}
+        </div>`;
+  }
   function secWatchPage(r) {
-    const names = Object.keys(lists.lists);
+    const names = Object.keys(lists.lists); const ms = marketStateNow();
     const tabs = names.map((n) => `<button class="ltab ${n === lists.active ? "active" : ""}" data-list="${esc(n)}">${esc(n)}<span class="cnt">${lists.lists[n].length}</span></button>`).join("");
-    return `<section class="wl2">
+    const st = { pre: ["Pre-market", "pre"], open: ["Regular hours", "on"], post: ["After hours", "pre"], closed: ["Closed", "off"] }[ms] || ["Closed", "off"];
+    return `<section class="wl2 wl3">
       <div class="wl-bar">
-        <div class="wl-lists">${tabs}<button class="ltab ghost" data-newlist title="Create another list">+ New list</button><span class="wl-lists-actions"><button class="lnk" data-renamelist>Rename</button><button class="lnk" data-deletelist>Delete</button></span></div>
+        <div class="wl-cmd"><div class="wl-lists">${tabs}<button class="ltab ghost" data-newlist title="Create another list">+ New list</button></div>
+          <div class="wl-status"><span class="lv-chip ${st[1]}" title="US market session"><i></i>${st[0]}</span><span class="wl-stamp" data-qstamp>${quoteStamp()}</span></div></div>
         <div class="wl-newbar" id="list-new" hidden><input class="wl-newinput" placeholder="Name the list, then press Enter" maxlength="30"><button class="lnk" data-newcancel>cancel</button></div>
         <div class="wl-addrow"><div class="wl-add hud-search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg><input id="search" type="search" placeholder="Add a ticker or company" autocomplete="off" spellcheck="false" aria-label="Add a ticker to your watchlist"><kbd>/</kbd><div id="search-results" class="search-results" hidden></div></div>
-          <span class="wl-saved">${activeList().length} ${activeList().length === 1 ? "name" : "names"} · ${user ? "saved to your account" : "kept in this browser"}</span></div>
+          <span class="wl-saved">${activeList().length} of 40 names · ${user ? "saved to your account" : "kept in this browser"}</span>
+          <span class="wl-lists-actions"><button class="lnk" data-renamelist>Rename</button><button class="lnk" data-wl-dup>Duplicate</button><button class="lnk" data-deletelist>Delete</button></span></div>
       </div>
       <div class="wl2-body">${wlBody(r)}</div>
     </section>`;
@@ -1791,30 +2013,89 @@
   function rerenderWatch(focusSel) {
     if (currentView !== "watch" || !report) return;
     const b = $("#app .wl2-body"); if (!b) return;
-    const view = $("#app .view"); const y = view ? view.scrollTop : 0; const wy = window.scrollY;
-    b.innerHTML = wlBody(report);
-    if (view) view.scrollTop = y; window.scrollTo(0, wy);
-    if (focusSel) { const el = b.querySelector(".wl-row.on"); if (el) el.focus({ preventScroll: true }); }
+    const act = document.activeElement;                 /* a refresh that arrives while a note is being typed waits until the field is left */
+    if (act && act.matches && act.matches("[data-wl-note],[data-wl-tags]") && b.contains(act)) return;
+    if (act && act.matches && act.matches(".wlg-row")) focusSel = true;
+    const view = $("#app .view"); const y = view ? view.scrollTop : 0; const wy = window.scrollY; const gw = b.querySelector(".wlg-wrap"), gx = gw ? gw.scrollLeft : 0;
+    const fi = document.activeElement && document.activeElement.matches && document.activeElement.matches("[data-wl-find]") ? document.activeElement.selectionStart : null;
+    wlChartKill(); b.innerHTML = wlBody(report);
+    if (view) view.scrollTop = y; window.scrollTo(0, wy); const gw2 = b.querySelector(".wlg-wrap"); if (gw2) gw2.scrollLeft = gx;
+    if (fi != null) { const f = b.querySelector("[data-wl-find]"); if (f) { f.focus({ preventScroll: true }); f.setSelectionRange(fi, fi); } }
+    else if (focusSel) { const el = b.querySelector(".wlg-row.on"); if (el) el.focus({ preventScroll: true }); }
     if (matchMedia("(max-width: 900px)").matches && focusSel) { const il = b.querySelector(".wl-inline"); if (il) il.scrollIntoView({ block: "nearest", behavior: "smooth" }); }
+    wlChartMount();
   }
+  // Fresh quotes: the price cells are patched in place; the rest of the grid follows unless someone is typing, dragging or reading a menu.
+  function wlLive() {
+    if (currentView !== "watch" || !report || wlMenu || wlDrag) return; const a = document.activeElement;
+    if (a && a.matches && a.matches(".wl2 input, .wl2 textarea")) return;
+    const b = $("#app .wl2-body"), aside = b && b.querySelector(".wl-detail"); if (!aside || !aside.clientWidth) return;      /* on a phone the open panel sits inside the list: leave it alone */
+    wlFlash = {}; activeList().forEach((t) => { const q = Q.map[t]; if (!q || !isNum(q.last)) return; if (isNum(wlLastPx[t]) && q.last !== wlLastPx[t]) wlFlash[t] = q.last > wlLastPx[t] ? "up" : "down"; wlLastPx[t] = q.last; });
+    const { all, rows } = wlItems(report), tmp = document.createElement("div"), row = a && a.matches && a.matches(".wlg-row"), gw = b.querySelector(".wlg-wrap"), gx = gw ? gw.scrollLeft : 0;
+    tmp.innerHTML = wlSummary(all) + wlInsights(all) + wlLeftHtml(all, rows); wlFlash = {};
+    [".wl-sum", ".wl-ins", ".wl-left"].forEach((sel) => { const o = b.querySelector(sel), n = tmp.querySelector(sel); if (o && n) o.replaceWith(n); });
+    const gw2 = b.querySelector(".wlg-wrap"); if (gw2) gw2.scrollLeft = gx; if (row) { const el = b.querySelector(".wlg-row.on"); if (el) el.focus({ preventScroll: true }); }
+  }
+  function duplicateList() {
+    const names = Object.keys(lists.lists); if (names.length >= 12) { notice("You can keep up to 12 lists. Delete one before copying another.", true); return; }
+    let n = (lists.active + " copy").slice(0, 30), k = 2; while (lists.lists[n]) n = (lists.active.slice(0, 22) + " copy " + k++).slice(0, 30);
+    lists.lists[n] = lists.lists[lists.active].slice(); lists.active = n; saveLists(); renderAll();
+  }
+  let wlDrag = null, wlNoteTimer = null, wlInlineOpen = false;      /* on a phone the panel opens under a name only when it is tapped */
   document.addEventListener("click", (e) => {
     const root = e.target.closest(".wl2"); if (!root) return;
-    const rm = e.target.closest("[data-wl-remove]"); if (rm) { e.stopPropagation(); const t = rm.getAttribute("data-wl-remove"); if (t === wlSel) wlSel = null; removeTicker(t); return; }
+    const rm = e.target.closest("[data-wl-remove]"); if (rm) { e.stopPropagation(); const t = rm.getAttribute("data-wl-remove"); if (t === wlSel) wlSel = null; wlPins = wlPins.filter((p) => p !== t); saveWlUi(); removeTicker(t); return; }
+    const pin = e.target.closest("[data-wl-pin]"); if (pin) { e.stopPropagation(); const t = pin.getAttribute("data-wl-pin"); wlPins = wlPins.includes(t) ? wlPins.filter((p) => p !== t) : [...wlPins, t]; saveWlUi(); rerenderWatch(); return; }
     const op = e.target.closest("[data-wl-open]"); if (op) { openDetail(op.getAttribute("data-wl-open")); return; }
     const pg = e.target.closest("[data-wl-page]"); if (pg) { openTicker(pg.getAttribute("data-wl-page")); return; }
     const an = e.target.closest("[data-wl-analyze]"); if (an) { requestAnalysis(an.getAttribute("data-wl-analyze")); rerenderWatch(); return; }
     const hz = e.target.closest("[data-wl-hz]"); if (hz) { setHorizon(hz.getAttribute("data-wl-hz")); return; }
-    const fl = e.target.closest("[data-wl-filter]"); if (fl) { wlFilter = fl.getAttribute("data-wl-filter"); saveWlUi(); rerenderWatch(); return; }
+    const fl = e.target.closest("[data-wl-filter]"); if (fl) { wlFilter = fl.getAttribute("data-wl-filter"); if (wlFilter === "all") wlFind = ""; saveWlUi(); rerenderWatch(); return; }
     const add = e.target.closest("[data-wl-add]"); if (add) { addTicker(add.getAttribute("data-wl-add")); return; }
-    const sel = e.target.closest("[data-wl-sel]"); if (sel && !e.target.closest("a,.wl-inline")) { const t = sel.getAttribute("data-wl-sel"); if (t !== wlSel) { wlSel = t; rerenderWatch(true); } }
+    const so = e.target.closest("[data-wl-sort]"); if (so) { const c = so.getAttribute("data-wl-sort"), k = wlSorts.findIndex(([id]) => id === c), cur = k >= 0 ? wlSorts[k][1] : "", nx = cur === "" ? "desc" : cur === "desc" ? "asc" : "";
+      if (e.shiftKey) { if (k >= 0) { if (nx) wlSorts[k][1] = nx; else wlSorts.splice(k, 1); } else wlSorts.push([c, "desc"]); } else wlSorts = nx ? [[c, nx]] : [];
+      saveWlUi(); rerenderWatch(); return; }
+    if (e.target.closest("[data-wl-sort-clear]")) { wlSorts = []; saveWlUi(); rerenderWatch(); return; }
+    const vw = e.target.closest("[data-wl-view]"); if (vw) { wlView = vw.getAttribute("data-wl-view"); wlMenu = false; saveWlUi(); rerenderWatch(); return; }
+    const dn = e.target.closest("[data-wl-dens]"); if (dn) { wlDensity = dn.getAttribute("data-wl-dens"); saveWlUi(); rerenderWatch(); return; }
+    if (e.target.closest("[data-wl-menu]")) { wlMenu = !wlMenu; rerenderWatch(); const m = $(".wl-menu input"); if (m) m.focus({ preventScroll: true }); return; }
+    const mv = e.target.closest("[data-wl-mv]"); if (mv) { const id = mv.getAttribute("data-wl-mv"), d = +mv.getAttribute("data-d"), cols = wlColIds().slice(), i = cols.indexOf(id), j = i + d;
+      if (i >= 0 && j >= 0 && j < cols.length) { cols.splice(i, 1); cols.splice(j, 0, id); wlCols = cols; saveWlUi(); rerenderWatch(); const again = $(`[data-wl-mv="${id}"][data-d="${d}"]:not(:disabled)`) || $(`[data-wl-mv="${id}"]:not(:disabled)`); if (again) again.focus({ preventScroll: true }); } return; }
+    const pr = e.target.closest("[data-wl-preset]"); if (pr) { const k = pr.getAttribute("data-wl-preset"); wlCols = k === "all" ? Object.keys(WL_COL) : WL_PRESETS[+k][1].slice(); saveWlUi(); rerenderWatch(); const again = $(`[data-wl-preset="${k}"]`); if (again) again.focus({ preventScroll: true }); return; }
+    const hs = e.target.closest("[data-wl-hsize]"); if (hs) { wlHeat.size = hs.getAttribute("data-wl-hsize"); saveWlUi(); rerenderWatch(); return; }
+    const hp = e.target.closest("[data-wl-hper]"); if (hp) { wlHeat.period = hp.getAttribute("data-wl-hper"); saveWlUi(); rerenderWatch(); return; }
+    const tf = e.target.closest("[data-wl-tf]"); if (tf) { wlTf = tf.getAttribute("data-wl-tf"); saveWlUi(); rerenderWatch(); return; }
+    const kd = e.target.closest("[data-wl-kind]"); if (kd) { wlKind = kd.getAttribute("data-wl-kind"); saveWlUi(); rerenderWatch(); return; }
+    if (e.target.closest("[data-wl-dup]")) { duplicateList(); return; }
+    if (wlMenu && !e.target.closest(".wl-menu-wrap")) { wlMenu = false; rerenderWatch(); return; }
+    const sel = e.target.closest("[data-wl-sel]"); if (sel && !e.target.closest("a,.wl-inline,textarea,input")) { const t = sel.getAttribute("data-wl-sel"), aside = $("#app .wl-detail"), narrow = !aside || !aside.clientWidth;
+      if (narrow) { wlInlineOpen = t === wlSel ? !wlInlineOpen : true; wlSel = t; rerenderWatch(true); } else if (t !== wlSel) { wlSel = t; rerenderWatch(sel.matches(".wlg-row")); } }
   });
-  LBX_PICK["wl-sort"] = (v) => { wlSort = v; saveWlUi(); rerenderWatch(); };
+  document.addEventListener("change", (e) => { const c = e.target.closest && e.target.closest("[data-wl-colv]"); if (!c) return; const id = c.getAttribute("data-wl-colv"); let cols = wlColIds().slice();
+    if (c.checked) { if (!cols.includes(id)) cols.push(id); } else cols = cols.filter((x) => x !== id); wlCols = cols; saveWlUi(); rerenderWatch(); const again = $(`[data-wl-colv="${id}"]`); if (again) again.focus({ preventScroll: true }); });
+  document.addEventListener("input", (e) => {
+    const f = e.target.closest && e.target.closest("[data-wl-find]"); if (f) { wlFind = f.value; rerenderWatch(); return; }
+    const n = e.target.closest && (e.target.closest("[data-wl-note]") || e.target.closest("[data-wl-tags]")); if (!n) return;
+    const t = n.getAttribute("data-wl-note") || n.getAttribute("data-wl-tags"), o = wlNotes[t] || (wlNotes[t] = {}); o[n.hasAttribute("data-wl-note") ? "note" : "tags"] = n.value; if (!o.note && !o.tags) delete wlNotes[t];
+    clearTimeout(wlNoteTimer); wlNoteTimer = setTimeout(saveWlNotes, 400);
+  });
+  document.addEventListener("focusout", (e) => { if (e.target.closest && (e.target.closest("[data-wl-note]") || e.target.closest("[data-wl-tags]"))) { saveWlNotes(); setTimeout(() => { const a = document.activeElement; if (!(a && a.matches && a.matches(".wl2 input, .wl2 textarea"))) rerenderWatch(); }, 0); } });
+  // Drag a column heading onto another to move it there.
+  document.addEventListener("dragstart", (e) => { const h = e.target.closest && e.target.closest("[data-wl-col]"); if (!h) return; wlDrag = h.getAttribute("data-wl-col"); e.dataTransfer.effectAllowed = "move"; try { e.dataTransfer.setData("text/plain", wlDrag); } catch (er) { /* Safari */ } h.classList.add("drag"); });
+  document.addEventListener("dragover", (e) => { if (!wlDrag) return; const h = e.target.closest && e.target.closest("[data-wl-col]"); if (!h) return; e.preventDefault(); document.querySelectorAll(".wlg-h.over").forEach((el) => el.classList.remove("over")); if (h.getAttribute("data-wl-col") !== wlDrag) h.classList.add("over"); });
+  document.addEventListener("drop", (e) => { if (!wlDrag) return; const h = e.target.closest && e.target.closest("[data-wl-col]"); const from = wlDrag; wlDrag = null; if (!h) return; e.preventDefault(); const to = h.getAttribute("data-wl-col"); if (to === from) { rerenderWatch(); return; }
+    const cols = wlColIds().filter((c) => c !== from); cols.splice(cols.indexOf(to), 0, from); wlCols = cols; saveWlUi(); rerenderWatch(); });
+  document.addEventListener("dragend", () => { if (wlDrag) { wlDrag = null; document.querySelectorAll(".wlg-h.over,.wlg-h.drag").forEach((el) => el.classList.remove("over", "drag")); } });
   document.addEventListener("keydown", (e) => {
-    const row = e.target.closest && e.target.closest(".wl-row"); if (!row) return;
-    if (e.key === "Enter" || e.key === " ") { e.preventDefault(); row.click(); return; }
-    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
-      e.preventDefault(); const rows = [...document.querySelectorAll("#app .wl-row")]; const i = rows.indexOf(row); const nx = rows[i + (e.key === "ArrowDown" ? 1 : -1)];
-      if (nx) { wlSel = nx.getAttribute("data-wl-sel"); rerenderWatch(true); }
+    if (e.key === "Escape" && wlMenu && currentView === "watch") { wlMenu = false; rerenderWatch(); const b = $("[data-wl-menu]"); if (b) b.focus({ preventScroll: true }); return; }
+    if ((e.key === "Enter" || e.key === " ") && e.target.matches && e.target.matches(".wlg-hb[role=button]")) { e.preventDefault(); e.target.click(); return; }
+    const row = e.target.closest && e.target.closest(".wlg-row[data-wl-sel]"); if (!row || e.target !== row) return;
+    const t = row.getAttribute("data-wl-sel");
+    if (e.key === "Enter") { e.preventDefault(); openDetail(t); return; }
+    if (e.key === "p" || e.key === "P") { e.preventDefault(); wlPins = wlPins.includes(t) ? wlPins.filter((p) => p !== t) : [...wlPins, t]; saveWlUi(); rerenderWatch(true); return; }
+    if (["ArrowDown", "ArrowUp", "Home", "End"].includes(e.key)) {
+      e.preventDefault(); const rows = [...document.querySelectorAll("#app .wlg-row[data-wl-sel]")]; const i = rows.indexOf(row); const nx = e.key === "Home" ? rows[0] : e.key === "End" ? rows[rows.length - 1] : rows[i + (e.key === "ArrowDown" ? 1 : -1)];
+      if (nx && nx !== row) { wlSel = nx.getAttribute("data-wl-sel"); rerenderWatch(true); }
     }
   });
   function watchStrip(r) {
@@ -1905,7 +2186,7 @@
   async function pollDirection() {
     if (STATIC_MODE) return;
     try { const res = await api("/api/direction", { cache: "no-store" }); if (!res.ok) return; direction = await res.json();
-      if (currentView === "live" && report) { const lv = $("#app .lv"); if (lv) { const tmp = document.createElement("div"); tmp.innerHTML = secLive(report); lv.replaceWith(tmp.firstElementChild); wireStocks(); } }
+      lvSwap();
       if (onFeedView() && report) { const el = $('[data-brief-slot="direction"]'); if (el) { const tmp = document.createElement("div"); tmp.innerHTML = directionCard(); el.replaceWith(tmp.firstElementChild); wireStocks(); } } } catch (e) { /* server restarting */ }
   }
   const DIR = { higher: ["Higher into the close", "up"], lower: ["Lower into the close", "down"], sideways: ["Sideways into the close", "flat"] };
@@ -2222,7 +2503,7 @@
   const opBadge = (s) => { const o = s && s.options; if (!o || !o.ai) return ""; const rd = OP.read[o.ai.read.choice]; const cl = { up: "ok", up2: "ok", down: "bad", flat: "" }[rd[2]] || ""; return `<span class="tag ${cl}" title="${esc(rd[1])} Intensity ${OP.intensity[Math.round(o.ai.intensity.score)]}, put/call ${o.pc_volume ?? "n/a"}.">options: ${rd[0].toLowerCase()}${o.ai.intensity.score >= 2 ? " · heavy" : ""}</span>`; };
   // strike against the spot price, in words: out of the money, in the money or at the money
   const moneyness = (p) => (!isNum(p) ? "" : Math.abs(p) < 0.5 ? "at the money" : `${Math.abs(p).toFixed(0)}% ${p > 0 ? "OTM" : "ITM"}`);
-  function secOptions(r) {
+  function opProView(r) {
     const O = r.options; if (!O || !O.rows || !O.rows.length) return `<section><h2>Options flow</h2><div class="muted">No options data this build.</div></section>`;
     const cb = O.cboe || {}; const rt = cb.ratios || {};
     const tile = (l, v, sub) => `<div class="tile"><div class="tile-label">${l}</div><div class="tile-value">${v}</div><div class="tile-sub">${sub || ""}</div></div>`;
@@ -2243,14 +2524,211 @@
         <td>${(o.unusual || []).slice(0, 2).map((u) => `<div class="op-unu"><span class="${u.side === "call" ? "up" : "down"}">${fnum(u.strike, 0)}${u.side === "call" ? "C" : "P"}</span> ${u.dte}d · <b>${fcap(u.notional)}</b><div class="meta2">${fvol(u.volume)} vol vs ${fvol(u.oi)} OI (${u.vol_oi}×)</div></div>`).join("") || '<span class="muted">none</span>'}</td>
         <td>${rd ? `<span class="pill ${rd[2]}">${rd[0]}</span> ${convTag(a.read.confidence)}<div class="meta2">${OP.intensity[Math.round(a.intensity.score)]} · ${esc(rd[1])}</div>` : "n/a"}</td></tr>`; }).join("");
     const heavy = (O.heavy || []).slice(0, 12).map((u) => `<li><b>${esc(u.ticker)}</b> <span class="${u.side === "call" ? "up" : "down"}">${fnum(u.strike, 0)} ${u.side}</span> · ${esc(u.expiry)} (${u.dte}d) · ${fvol(u.volume)} contracts vs ${fvol(u.oi)} open (${u.vol_oi}×) · <b>${fcap(u.notional)}</b>${isNum(u.otm_pct) ? ` · ${fpct(u.otm_pct, 0)} from spot` : ""}</li>`).join("");
-    return `<section class="op-section"><h2>Options flow: where the bets are going <span class="muted">source: Yahoo option chains, 15-minute delayed, refreshed every 30 min · ${cb.as_of ? `Cboe daily totals as of ${esc(cb.as_of)} · ` : ""}"unusual" = today's contracts ≥ 3× the ones already open and ≥ $250k</span></h2>
-      ${explain("Calls are bets on up, puts on down or protection. Notional is contracts × price × 100, the dollars actually traded. When volume swamps open interest, the positions are new today, which is the closest public proxy for aggressive buying.")}
+    return `<section class="op-section"><h2>Every scanned name <span class="muted">source: Yahoo option chains, 15-minute delayed, refreshed every 30 min · ${cb.as_of ? `Cboe daily totals as of ${esc(cb.as_of)} · ` : ""}"unusual" = today's contracts ≥ 3× the ones already open and ≥ $250k</span></h2>
+      ${explain("Calls can gain when prices rise and puts when they fall, but either can also be a hedge or sold for income, so volume alone does not show what traders expect. Notional is contracts × price × 100, the dollars traded. When volume far exceeds open interest, many of the positions are likely new today.")}
       ${head}
-      <h3 style="margin-top:4px">Heaviest new positioning today</h3>
+      <h3 style="margin-top:4px">Contracts trading far above their open interest</h3>
       <div class="heavy-strip">${(O.heavy || []).slice(0, 10).map((u) => `<div class="hv ${u.side}"><div class="hv-t"><b>${esc(u.ticker)}</b> <span class="${u.side === "call" ? "up" : "down"}">${fnum(u.strike, 0)} ${u.side.toUpperCase()}</span></div><div class="hv-n">${fcap(u.notional)}</div><div class="meta2">${u.dte}d · ${fvol(u.volume)} contracts${u.vol_oi ? ` · ${u.vol_oi}× OI` : " · OI not posted"}${isNum(u.otm_pct) ? ` · ${moneyness(u.otm_pct)}` : ""}</div></div>`).join("") || '<div class="muted">nothing unusual</div>'}</div>
       <div class="tbl-wrap" style="margin-top:12px"><table class="tbl op-tbl"><thead><tr><th>Ticker</th><th>$ traded</th><th>Call / put vol</th><th>Call share</th><th>Top strikes</th><th>Unusual</th><th>Model read</th></tr></thead><tbody>${rows}</tbody></table></div>
     </section>`;
   }
+
+  // ======================= OPTIONS FLOW 3.0: what is happening in options, in plain words =======================
+  // What the data is: each contract's totals for the day (contracts traded, contracts already open, last price) for the
+  // names OneView scans, and Cboe's totals for the whole market. What it is not: a tape of individual trades. So the page
+  // never says who bought or sold, never calls call activity bullish, and measures how unusual activity is, not direction.
+  let opMode = "simple", opSel = null;
+  try { opMode = localStorage.getItem("mu-op-mode") === "pro" ? "pro" : "simple"; } catch (e) {}
+  const OP_CATS = [[90, "Exceptional", "hot"], [75, "Unusual", "hot"], [50, "Elevated", "warn"], [25, "Normal", "flat"], [0, "Quiet", "flat"]];
+  const opCat = (s) => OP_CATS.find(([lo]) => s >= lo) || OP_CATS[4];
+  const opDays = (d) => (!isNum(d) ? "n/a" : d <= 0 ? "today" : d === 1 ? "tomorrow" : `${d} days away`);
+  const opStrikeTxt = (c) => (!isNum(c.otm_pct) ? "" : Math.abs(c.otm_pct) < 1 ? "right at the share price" : `${fnum(Math.abs(c.otm_pct), 0)}% ${c.otm_pct > 0 ? "above" : "below"} the share price`);
+  const opName = (t) => { const s = stockFor(t), l = liteOf(t); return (s && s.name) || (l && l.name) || ""; };
+  const opEarn = (t) => { const s = stockFor(t), d = s && (s.fundamentals || {}).days_to_earnings; return isNum(d) && d >= 0 && d <= 14 ? d : null; };
+  // The Activity Score, 0 to 100: how far today's activity is from ordinary. Four measured parts, weights in OP_PARTS.
+  const OP_PARTS = [["Volume against open contracts", "Today's contracts traded as a share of all contracts already open. 5% scores 0, 150% scores 100."],
+    ["Money in unusual contracts", "The share of today's premium that sits in contracts trading at 3 times or more of what was open. 40% or more scores 100."],
+    ["Number of unusual contracts", "How many contracts crossed that line, up to six."],
+    ["Against its own recent days", "Today's volume against this name's average over earlier sessions. Half scores 0, four times scores 100."]];
+  function opItem(o, H) {
+    const cv = o.call_volume || 0, pv = o.put_volume || 0, vol = cv + pv, prem = o.total_notional || 0, un = o.unusual || [];
+    const unPrem = (o.unusual_call_notional || 0) + (o.unusual_put_notional || 0);
+    const h = H && H.names && H.names[o.ticker], ratio = h && h.n >= (H.min_days || 5) && h.avg_volume > 0 ? vol / h.avg_volume : null;
+    const A = isNum(o.volume_to_oi) && o.volume_to_oi > 0 ? clamp01((Math.log10(o.volume_to_oi) - Math.log10(0.05)) / (Math.log10(1.5) - Math.log10(0.05))) * 100 : 0;
+    const B = prem > 0 ? clamp01(unPrem / prem / 0.4) * 100 : 0, C = (Math.min(6, un.length) / 6) * 100, D = ratio != null ? clamp01((Math.log2(ratio) + 1) / 3) * 100 : null;
+    const w = D != null ? [0.3, 0.25, 0.15, 0.3] : [0.45, 0.35, 0.2, 0];
+    const score = Math.round(w[0] * A + w[1] * B + w[2] * C + w[3] * (D || 0));
+    const seen = new Set(); const contracts = [...un, ...(o.top_calls || []), ...(o.top_puts || [])].filter((c) => { const k = c.side + c.strike + c.expiry; if (seen.has(k)) return false; seen.add(k); return isNum(c.notional); }).sort((a, b) => b.notional - a.notional);
+    return { o, t: o.ticker, cv, pv, vol, prem, un, unPrem, ratio, score, cat: opCat(score), parts: [A, B, C, D], w, callShare: vol ? cv / vol : null, contracts };
+  }
+  const opScoreChip = (it) => `<span class="ops ${it.cat[2]}" title="Activity Score ${it.score} of 100: ${it.cat[1]}. It measures how unusual the activity is, not which way the price will go."><b class="num">${it.score}</b>${it.cat[1]}</span>`;
+  // One sentence on why a name is here, from its own numbers.
+  function opReason(it) {
+    const o = it.o, q = qp(it.t, stockFor(it.t) || liteOf(it.t) || {}), bits = [];
+    if (it.ratio != null) bits.push(`Options volume is ${it.ratio >= 1.15 ? fnum(it.ratio, 1) + " times its recent average" : it.ratio <= 0.85 ? "below its recent average" : "close to its recent average"}`);
+    else if (isNum(o.volume_to_oi)) bits.push(`Options volume ${ovDay()} equals ${fnum(o.volume_to_oi * 100, 0)}% of the contracts already open in its nearest expiries`);
+    if (it.un.length) bits.push(`${it.un.length} ${it.un.length === 1 ? "contract is" : "contracts are"} trading at 3 times or more of what was open`);
+    const tail = isNum(q.chg) ? ` The share price is ${Math.abs(q.chg) < 0.15 ? "flat" : (q.chg > 0 ? "up " : "down ") + fpct(Math.abs(q.chg), 1, false)} ${ovDay()}.` : "";
+    return (bits.length ? bits.join(", and ") + "." : "Activity is ordinary for this name.") + tail;
+  }
+  // Explain one contract: what happened, why it matters, what to watch. Facts only; intent is never claimed.
+  function opExplain(c, t) {
+    const call = c.side === "call", er = opEarn(t);
+    const what = `${fvol(c.volume)} contracts of the ${esc(t)} ${fnum(c.strike, c.strike % 1 ? 2 : 0)} ${c.side} option changed hands ${ovDay()}, worth about ${fcap(c.notional)} in total. It expires ${opDays(c.dte) === "today" || opDays(c.dte) === "tomorrow" ? opDays(c.dte) : "in " + c.dte + " days"}${opStrikeTxt(c) ? `, and its strike is ${opStrikeTxt(c)}` : ""}.`;
+    const why = isNum(c.vol_oi) && isNum(c.oi) ? `That is ${fnum(c.vol_oi, 1)} times the ${fvol(c.oi)} contracts that were open before, so much of this is likely new positions being opened. ` : `It is one of the busiest contracts in ${esc(t)} ${ovDay()}. `;
+    const means = call ? "A call can gain when the share price rises. This activity alone does not show whether traders are betting on a rise, selling the option for income, or hedging something else." : "A put can gain when the share price falls. Puts are also bought as protection and sold for income, so this activity alone does not show what traders expect.";
+    const watch = `Whether this contract stays busy in the next session, how ${esc(t)} trades around ${fnum(c.strike, c.strike % 1 ? 2 : 0)}, and ${er != null ? `the earnings report ${er === 0 ? "today" : "in " + er + (er === 1 ? " day" : " days")}` : `the expiry ${opDays(c.dte) === "today" || opDays(c.dte) === "tomorrow" ? opDays(c.dte) : "in " + c.dte + " days"}`}.`;
+    return { what, why: why + means, watch };
+  }
+  function opContractCard(c, t, withName) {
+    const ex = opExplain(c, t), call = c.side === "call";
+    return `<article class="opc ${call ? "call" : "put"}">
+      <div class="opc-h">${withName ? `<span class="opc-id"><b>${esc(t)}</b><i>${esc(opName(t))}</i></span>` : ""}<span class="opc-kind">${isNum(c.vol_oi) ? "Unusually busy contract" : "Busiest contract"}</span></div>
+      <dl class="opc-f"><div><dt>Value traded ${ovDay()}</dt><dd class="num">${fcap(c.notional)}</dd></div><div><dt>Contract type</dt><dd>${call ? "Call option" : "Put option"}</dd></div>
+        <div><dt>Expiration</dt><dd>${opDays(c.dte)}</dd></div><div><dt>Activity</dt><dd>${isNum(c.vol_oi) ? `${fnum(c.vol_oi, 1)}× what was open` : `${fvol(c.volume)} contracts`}</dd></div></dl>
+      <p class="opc-m"><b>What this means</b>${ex.why}</p>
+      <details class="opc-x"><summary>Explain this contract</summary><div><h5>What happened?</h5><p>${ex.what}</p><h5>Why does it matter?</h5><p>${ex.why}</p><h5>What should I watch next?</h5><p>${ex.watch}</p>
+        <p class="opc-t">Strike ${fnum(c.strike, c.strike % 1 ? 2 : 0)} · expires ${esc(c.expiry || "")} · ${fvol(c.volume)} traded${isNum(c.oi) ? " · " + fvol(c.oi) + " open before" : ""}${isNum(c.last) ? " · last price " + fnum(c.last) : ""}. These are the contract's totals for the day, not one single trade.</p></div></details>
+      ${withName ? `<button type="button" class="btn sm ghost" data-op-sel="${esc(t)}">View details</button>` : ""}</article>`;
+  }
+  function opMarket(O) {
+    const cb = O.cboe || {}, tot = ((cb["SUM OF ALL PRODUCTS"] || [])[0]) || {}, oi = ((cb["SUM OF ALL PRODUCTS"] || [])[1]) || {}, H = O.history || {}, hm = H.market || {}, ready = hm.n >= (H.min_days || 5) && hm.avg_total > 0;
+    const rel = ready && isNum(tot.total) ? tot.total / hm.avg_total : null;
+    const level = rel == null ? null : rel < 0.8 ? ["Quiet", "flat"] : rel < 1.2 ? ["Normal", "flat"] : rel < 1.6 ? ["Busy", "warn"] : ["Extremely busy", "hot"];
+    const share = isNum(tot.call) && isNum(tot.put) && tot.call + tot.put > 0 ? tot.call / (tot.call + tot.put) : null;
+    const bal = share == null ? null : share > 0.55 ? "More call activity" : share < 0.45 ? "More put activity" : "Balanced activity";
+    return { cb, tot, oi, H, hm, ready, rel, level, share, bal, when: cb.as_of ? ovDate(cb.as_of) : "" };
+  }
+  function opCards(O, M, items) {
+    const vs = (now, avg) => (M.ready && isNum(now) && avg > 0 ? `<span class="opk-vs ${now / avg >= 1.2 ? "warn" : ""}">${fpct((now / avg - 1) * 100, 0)} against the average of the last ${M.hm.n} sessions</span>` : `<span class="opk-vs">Comparison with normal appears after ${M.H.min_days || 5} sessions of history (${M.hm.n || 0} so far).</span>`);
+    const unTotal = items.reduce((a, it) => a + it.un.length, 0), unTop = items.filter((it) => it.un.length).sort((a, b) => b.unPrem - a.unPrem).slice(0, 3);
+    const watch = items.filter((it) => !(it.t in INDEX_ETFS)).sort((a, b) => b.score - a.score).slice(0, 5);
+    const card = (k, q, big, sub, say, extra) => `<article class="opk ${k}"><span class="ovx-q">${q}</span><div class="opk-a">${big}</div>${sub}<p class="opk-say">${say}</p>${extra || ""}</article>`;
+    return `<div class="opk-row">
+      ${card("act", "Are options traders unusually active?", M.level ? `<b class="${M.level[1]}">${M.level[0]}</b>` : `<b class="num">${isNum(M.tot.total) ? fvol(M.tot.total) : "n/a"}</b><span>contracts${M.when ? " on " + M.when : ""}</span>`, `${M.level ? `<span class="opk-n num">${isNum(M.tot.total) ? fvol(M.tot.total) : "n/a"} contracts${M.when ? " on " + M.when : ""}</span>` : ""}${vs(M.tot.total, M.hm.avg_total)}`, "All option contracts traded on Cboe's exchanges that day, the widest public count there is.")}
+      ${card("call", "How busy are calls?", `<b class="num">${isNum(M.tot.call) ? fvol(M.tot.call) : "n/a"}</b>`, vs(M.tot.call, M.hm.avg_call), "Calls are options that can benefit when prices rise, but call trading does not always mean investors expect prices to rise.")}
+      ${card("put", "How busy are puts?", `<b class="num">${isNum(M.tot.put) ? fvol(M.tot.put) : "n/a"}</b>`, vs(M.tot.put, M.hm.avg_put), "Puts can benefit when prices fall. They are used both to bet on a drop and to protect shares people already own.")}
+      ${card("unu", "Where is activity far above normal?", `<b class="num">${unTotal}</b><span>unusual ${unTotal === 1 ? "contract" : "contracts"}</span>`, unTop.length ? `<div class="opk-chips">${unTop.map((it) => `<button type="button" data-op-sel="${esc(it.t)}">${esc(it.t)}<i class="num">${it.un.length}</i></button>`).join("")}</div>` : "", `A contract counts as unusual when ${ovDay()}'s trading is 3 times or more of the contracts already open and worth $250K or more.`)}
+      ${card("watch", "Which stocks stand out?", "", `<ol class="opk-list">${watch.map((it) => `<li><button type="button" data-op-sel="${esc(it.t)}"><b>${esc(it.t)}</b><span>${esc(opName(it.t))}</span>${opScoreChip(it)}</button></li>`).join("")}</ol>`, "Ranked by Activity Score: how far each name's options activity is from ordinary. Index funds are left out.")}
+    </div>`;
+  }
+  function opBalance(O, M) {
+    if (M.share == null) return "";
+    const eq = ((M.cb["EQUITY OPTIONS"] || [])[0]) || {}, es = isNum(eq.call) && isNum(eq.put) && eq.call + eq.put > 0 ? eq.call / (eq.call + eq.put) : null;
+    const bar = (s, lab) => `<div class="opb-row"><span>${lab}</span><div class="opb-bar" role="img" aria-label="${lab}: calls ${Math.round(s * 100)} percent, puts ${Math.round((1 - s) * 100)} percent"><i class="c" style="width:${(s * 100).toFixed(1)}%"></i><i class="p" style="width:${((1 - s) * 100).toFixed(1)}%"></i><em style="left:50%"></em></div><b class="num">${Math.round(s * 100)}% calls · ${Math.round((1 - s) * 100)}% puts</b></div>`;
+    return `<section class="ovx opb"><div class="ovx-h"><h3>Calls against puts</h3><span class="ovx-hint">${M.when ? "Cboe totals for " + M.when : ""}</span></div>
+      <div class="opb-top"><b>${M.bal}</b><span>More call activity above 55% calls, more put activity below 45%.</span></div>
+      ${bar(M.share, "All options")}${es != null ? bar(es, "Options on single stocks") : ""}
+      <p class="opb-note">Call and put activity show where options are trading. They do not necessarily reveal whether traders are bullish or bearish.</p>
+      <p class="ovx-foot">OneView cannot see whether each trade was a purchase or a sale, so there is no buying-against-selling gauge here.</p></section>`;
+  }
+  function opSummary(O, M, items) {
+    const byPrem = items.slice().sort((a, b) => b.prem - a.prem), top = byPrem[0], odd = items.filter((it) => !(it.t in INDEX_ETFS)).sort((a, b) => b.score - a.score)[0];
+    const s1 = M.level ? `Options trading was ${{ Quiet: "quieter than usual", Normal: "about normal", Busy: "busier than usual", "Extremely busy": "far busier than usual" }[M.level[0]]}${M.when ? " on " + M.when : ""}: ${fvol(M.tot.total)} contracts.`
+      : isNum(M.tot.total) ? `${fvol(M.tot.total)} option contracts traded on Cboe's exchanges${M.when ? " on " + M.when : ""}. OneView has ${M.hm.n || 0} earlier ${M.hm.n === 1 ? "session" : "sessions"} on file, so it cannot yet say whether that is more or less than usual.` : "";
+    const s2 = byPrem.length ? `Among the ${items.length} names OneView scans, the most money is trading in ${byPrem.slice(0, 3).map((it) => it.t).join(", ").replace(/, ([^,]*)$/, " and $1")}.` : "";
+    const s3 = M.bal ? `${M.bal === "Balanced activity" ? "Call and put trading are roughly balanced" : M.bal === "More call activity" ? "Call trading is the larger side" : "Put trading is the larger side"} (${Math.round(M.share * 100)}% calls), which shows where options are trading, not which way prices will go.` : "";
+    const ers = items.map((it) => [it, opEarn(it.t)]).filter(([, d]) => d != null).sort((a, b) => a[1] - b[1])[0];
+    const ev = (report.calendar || []).find((c) => c.ff_impact === "High");
+    const quick = [
+      top ? `<button type="button" class="opq" data-op-sel="${esc(top.t)}"><span>Most active stock</span><b>${esc(top.t)}</b><i>${fcap(top.prem)} in options traded ${ovDay()}</i></button>` : "",
+      odd ? `<button type="button" class="opq" data-op-sel="${esc(odd.t)}"><span>Most unusual activity</span><b>${esc(odd.t)}</b><i>Activity Score ${odd.score} of 100, ${odd.cat[1].toLowerCase()}</i></button>` : "",
+      ers ? `<button type="button" class="opq" data-op-sel="${esc(ers[0].t)}"><span>Biggest upcoming event</span><b>${esc(ers[0].t)} earnings</b><i>${ers[1] === 0 ? "today" : "in " + ers[1] + (ers[1] === 1 ? " day" : " days")}</i></button>`
+        : ev ? `<div class="opq"><span>Biggest upcoming event</span><b>${esc(ev.title)}</b><i>${esc(ev.time_et || "")} ET, on today's economic calendar</i></div>` : `<div class="opq"><span>Biggest upcoming event</span><b>None found</b><i>No earnings within 14 days for these names and no major release on today's calendar.</i></div>`,
+    ].join("");
+    return `<section class="ovx op-sum"><span class="ov-k">Today's options market, in 30 seconds</span><p class="ops-lead">${[s1, s2, s3].filter(Boolean).join(" ")}</p><div class="opq-row">${quick}</div></section>`;
+  }
+  function opStockCard(it) {
+    const s = stockFor(it.t), rec = s || liteOf(it.t) || {}, closes = s ? (s.ohlc || []).slice(-30).map((c) => c.c) : [], top = it.contracts[0];
+    return `<article class="opn ${opSel === it.t ? "on" : ""}">
+      <div class="opn-h"><span class="opc-id"><b>${esc(it.t)}</b><i>${esc(opName(it.t))}</i></span>${opScoreChip(it)}</div>
+      <div class="opn-px">${priceHtml(it.t, rec)}${closes.length > 1 ? areaSpark(closes, cls(closes[closes.length - 1] - closes[0]), "op" + it.t.replace(/[^A-Za-z0-9]/g, "")) : ""}</div>
+      <p class="opn-why">${opReason(it)}</p>
+      ${top ? `<p class="opn-top"><span>Busiest contract</span>${fnum(top.strike, top.strike % 1 ? 2 : 0)} ${top.side}, expires ${opDays(top.dte) === "today" || opDays(top.dte) === "tomorrow" ? opDays(top.dte) : "in " + top.dte + " days"}, ${fcap(top.notional)} traded</p>` : ""}
+      <button type="button" class="btn sm" data-op-sel="${esc(it.t)}" aria-expanded="${opSel === it.t}">See what's happening</button></article>`;
+  }
+  // "Why is this stock getting attention?": the verified facts, what is only possible, and what is not known.
+  function opWhy(it, O) {
+    const o = it.o, t = it.t, s = stockFor(t), rec = s || liteOf(t) || {}, q = qp(t, rec), T = (s && s.technicals) || (liteOf(t) || {}).technicals || {}, er = opEarn(t);
+    const rvol = [q.rvol, s && s.rel_volume, (liteOf(t) || {}).rel_volume].find(isNum);
+    const facts = [
+      `${fvol(it.vol)} option contracts traded ${ovDay()}, worth about ${fcap(it.prem)}.`,
+      isNum(o.volume_to_oi) ? `That volume equals ${fnum(o.volume_to_oi * 100, 0)}% of all the contracts already open in the expiries OneView reads.` : "",
+      it.ratio != null ? `It is ${fnum(it.ratio, 1)} times this name's average over earlier sessions.` : "",
+      it.un.length ? `${it.un.length} ${it.un.length === 1 ? "contract is" : "contracts are"} trading at 3 times or more of what was open, ${fcap(it.unPrem)} in total.` : "No single contract is trading far above what was already open.",
+      it.callShare != null ? `Calls are ${Math.round(it.callShare * 100)}% of the contracts traded and puts ${Math.round((1 - it.callShare) * 100)}%.` : "",
+      isNum(q.chg) ? `The share price is ${Math.abs(q.chg) < 0.15 ? "flat" : (q.chg > 0 ? "up " : "down ") + fpct(Math.abs(q.chg), 1, false)} ${ovDay()}${isNum(rvol) ? `, on ${fnum(rvol, 1)} times its usual share volume` : ""}.` : "",
+      isNum(o.atm_iv) ? `Options are pricing in swings of about ${fnum(o.atm_iv * 100, 0)}% a year (implied volatility: the size of move the market expects, not its direction).` : "",
+      er != null ? `Earnings are due ${er === 0 ? "today" : "in " + er + (er === 1 ? " day" : " days")}.` : "",
+    ].filter(Boolean);
+    const maybe = er != null ? "Options trading often rises before an earnings report because traders position for a bigger move. Which direction they expect is not known."
+      : it.un.length ? "Heavy trading in new contracts can be a directional bet, a hedge, or a seller collecting income. The data does not say which." : "";
+    const hl = ((s && s.headlines) || []).filter((h) => h && h.headline).slice(0, 3);
+    const closes = s ? (s.ohlc || []).slice(-30) : []; let chart = "";
+    if (closes.length > 2) { const n = closes.length, pts = closes.map((b, i) => ({ x: i / (n - 1), c: b.c, t: b.t })); const tc = (o.top_calls || [])[0], tp = (o.top_puts || [])[0];
+      chart = ovcRender({ pts, first: pts[0].c, rel: `since ${ovDate(pts[0].t)}`, xl: [[0, ovDate(pts[0].t)], [0.5, ovDate(pts[Math.floor(n / 2)].t)]], keyFirst: `${esc(t)} share price, last 30 sessions`,
+        lines: [tc ? ["cl", tc.strike, "Busiest call strike", "The strike price of the most traded call"] : null, tp ? ["pt", tp.strike, "Busiest put strike", "The strike price of the most traded put"] : null].filter(Boolean),
+        aria: `${t} share price over the last 30 sessions, from ${fnum(pts[0].c)} to ${fnum(pts[n - 1].c)}. Use the left and right arrow keys to read each day.` }); }
+    const parts = OP_PARTS.map(([l, tip], i) => (it.parts[i] == null ? `<li title="${esc(tip)}"><span>${l}</span><span class="ovb"></span><b>needs history</b></li>` : `<li title="${esc(tip)}"><span>${l}</span><span class="ovb"><i class="${it.parts[i] >= 75 ? "warn" : "flat"}" style="width:${Math.max(3, it.parts[i]).toFixed(0)}%"></i></span><b class="num">${Math.round(it.parts[i])}</b></li>`)).join("");
+    return `<section class="ovx op-why" data-op-why tabindex="-1" aria-label="Why ${esc(t)} is getting attention">
+      <div class="opw-h"><div><span class="ov-k">Why is this stock getting attention?</span><h3>${esc(t)} <i>${esc(opName(t))}</i></h3></div><div class="opw-r">${priceHtml(t, rec)}${opScoreChip(it)}<button type="button" class="btn sm ghost" data-op-close>Close</button></div></div>
+      <div class="opw-grid">
+        <div class="opw-col"><h4>What the data shows</h4><ul class="opw-facts">${facts.map((f) => `<li>${f}</li>`).join("")}</ul>
+          <h4>What it could mean</h4><p class="opw-maybe">${maybe ? `<em>Possible, not confirmed.</em> ${maybe}` : "No reliable reason is known from the data OneView has."}</p>
+          ${hl.length ? `<h4>Recent headlines</h4><ul class="opw-news">${hl.map((h) => `<li>${/^https?:\/\//.test(h.url || "") ? `<a href="${esc(h.url)}" target="_blank" rel="noopener">${esc(h.headline)}</a>` : esc(h.headline)}<em>${esc(h.source || "source not given")}</em></li>`).join("")}</ul>` : ""}</div>
+        <div class="opw-col">${chart || `<p class="ov-empty">This build has no price history for ${esc(t)}, so there is no chart here.</p>`}
+          <p class="ovx-foot">The dotted lines are the strike prices of the busiest call and put, drawn against the share price. OneView has no time for each trade, so it cannot mark when the activity happened, and nothing here means the options moved the price.</p>
+          <h4>How the score of ${it.score} is made</h4><ul class="ovb-list wide opw-parts">${parts}</ul>
+          <p class="ovx-foot">${it.parts[3] == null ? "Until five earlier sessions are on file the score uses the first three parts only." : "All four parts are in use."} The cut-offs are OneView's own and will be tuned as history builds. The score says how unusual the activity is. It says nothing about where the price goes.</p></div>
+      </div>
+      <h4>The busiest contracts in ${esc(t)}</h4><div class="opc-row">${it.contracts.slice(0, 4).map((c) => opContractCard(c, t, false)).join("") || `<p class="ov-empty">No contract data for ${esc(t)} in this build.</p>`}</div>
+    </section>`;
+  }
+  const OP_LEARN = [["What is a call option?", "A contract that gives its buyer the right to buy an asset at a set price, before or at expiration depending on the contract."],
+    ["What is a put option?", "A contract that gives its buyer the right to sell an asset at a set price."],
+    ["What is options premium?", "The price paid for a contract. The value traded is that price times the contract multiplier (100 shares for US stock options) times the number of contracts."],
+    ["What is unusual options activity?", "Trading that is far from what is normally seen. Here: a contract trading at 3 times or more of the contracts already open, worth $250K or more."],
+    ["What is open interest?", "The number of contracts that exist and have not been closed. Volume far above it suggests new positions."],
+    ["What is implied volatility?", "The size of price swing the options market is pricing in, as a yearly percentage. It says how big, never which way."]];
+  function secOptions(r) {
+    const O = r.options; if (!O || !O.rows || !O.rows.length) return `<section class="op3 ov2 ov3"><div class="ovx"><h3>Options flow</h3><p class="ov-empty">There is no options data in this build. It is collected with the regular refresh, so it should appear at the next one.</p></div></section>`;
+    const H = O.history || {}, M = opMarket(O), items = O.rows.filter((o) => o.ok !== false).map((o) => opItem(o, H));
+    const ranked = items.filter((it) => !(it.t in INDEX_ETFS)).sort((a, b) => b.score - a.score); if (opSel && !items.some((it) => it.t === opSel)) opSel = null;
+    const selIt = opSel ? items.find((it) => it.t === opSel) : null;
+    const seg = [["simple", "Simple"], ["pro", "Pro"]].map(([k, l]) => `<button type="button" class="${k === opMode ? "on" : ""}" data-op-mode="${k}" aria-pressed="${k === opMode}">${l}</button>`).join("");
+    const head = `<div class="ov-head"><div><span class="ov-hi">Yahoo option chains, 15-minute delayed, refreshed every 30 minutes · report ${esc(r.generated_at.slice(11, 16))} ET${M.when ? " · Cboe totals for " + M.when : ""}</span><h2>Options flow</h2></div>
+      <div class="ov-meta"><div class="pz-seg" role="group" aria-label="How much detail">${seg}</div></div></div>`;
+    if (opMode === "pro") return `<section class="op3 ov2 ov3">${head}
+      <section class="ovx op-pro-note"><h3>Pro view</h3><p class="ovx-p">The same data as the simple view, as tables: money traded, call and put volume, the top strikes, contracts trading far above their open interest, and OneView's rule-based read.</p>
+        <p class="ovx-foot">Not available, because OneView has no trade-by-trade feed: a live tape, whether trades hit the bid or the ask, sweeps and blocks, the Greeks, and alerts. Implied volatility is shown per name; open interest is the previous session's.</p></section>
+      ${opProView(r)}</section>`;
+    const heavy = (O.heavy || []).slice(0, 6);
+    return `<section class="op3 ov2 ov3">${head}
+      ${opSummary(O, M, items)}
+      ${opCards(O, M, items)}
+      ${opBalance(O, M)}
+      <div class="op-sec"><div class="ovx-h"><h3>Where is the action today?</h3><span class="ovx-hint">the ${Math.min(8, ranked.length)} highest Activity Scores of ${items.length} names scanned. Index funds such as SPY and QQQ are left out: their very short-dated contracts look unusual every day.</span></div>
+        <div class="opn-row">${ranked.slice(0, 8).map(opStockCard).join("")}</div></div>
+      ${selIt ? opWhy(selIt, O) : ""}
+      ${heavy.length ? `<div class="op-sec"><div class="ovx-h"><h3>The most money in unusual contracts</h3><span class="ovx-hint">each card is one contract's total for the day, not a single trade</span></div><div class="opc-row">${heavy.map((u) => opContractCard(u, u.ticker, true)).join("")}</div></div>` : ""}
+      <section class="ovx op-score"><div class="ovx-h"><h3>How the Activity Score works</h3><span class="ovx-hint">0 to 100</span></div>
+        <div class="opsc">${[...OP_CATS].reverse().map(([lo, n, k], i, a) => `<div class="${k}"><b>${n}</b><span class="num">${lo} to ${i < a.length - 1 ? a[i + 1][0] - 1 : 100}</span></div>`).join("")}</div>
+        <p class="ovx-p">The score adds up four measured parts: volume against the contracts already open, the share of money in unusual contracts, how many contracts are unusual, and (once five sessions are on file) volume against the name's own recent days. It measures how unusual the activity is. It does not measure the chance that a stock rises or falls.</p></section>
+      <details class="ov-detail op-learn"><summary><span><b>New to options?</b><i>six short definitions</i></span><em aria-hidden="true"></em></summary><div class="ov-detail-in"><dl class="opl">${OP_LEARN.map(([q, a]) => `<div><dt>${q}</dt><dd>${a}</dd></div>`).join("")}</dl></div></details>
+      <p class="op-foot">Alerts for options activity are not available yet: they need a checker that runs on every refresh and a way to deliver the message, which OneView does not have for options. Everything here is information, not advice.</p>
+    </section>`;
+  }
+  function opRerender(focusWhy) {
+    if (currentView !== "smart" || !report) return; const el = $("#app .op3"); if (!el) return; ovcHide();
+    const tmp = document.createElement("div"); tmp.innerHTML = secOptions(report); const n = tmp.firstElementChild; n.classList.add("no-anim"); el.replaceWith(n);
+    if (focusWhy) { const w = $("[data-op-why]"); if (w) { w.focus({ preventScroll: true }); w.scrollIntoView({ block: "nearest", behavior: "smooth" }); } }
+  }
+  document.addEventListener("click", (e) => {
+    const root = e.target.closest(".op3"); if (!root) return;
+    const md = e.target.closest("[data-op-mode]"); if (md) { opMode = md.getAttribute("data-op-mode"); try { localStorage.setItem("mu-op-mode", opMode); } catch (er) { /* private window */ } opRerender(); const again = $(`[data-op-mode="${opMode}"]`); if (again) again.focus({ preventScroll: true }); return; }
+    const sl = e.target.closest("[data-op-sel]"); if (sl) { const t = sl.getAttribute("data-op-sel"); opSel = opSel === t && sl.matches(".opn .btn") ? null : t; opRerender(!!opSel); return; }
+    if (e.target.closest("[data-op-close]")) { const t = opSel; opSel = null; opRerender(); const b = $(`.opn [data-op-sel="${t}"]`); if (b) b.focus({ preventScroll: true }); }
+  });
 
   // ---------------------------------------------------------------- smart money
   const SM = {
@@ -3089,7 +3567,7 @@
       const res = await api("/api/scan/live", { cache: "no-store" });
       if (res.status === 202) return;
       const j = await res.json(); liveScan = j; liveScan.received = Date.now();
-      applyLiveQuotes(j); refreshQuotes(); ovLive();
+      applyLiveQuotes(j); refreshQuotes(); ovLive(); wlLive();
       if (currentView === "scan" && subTab.scan === "scanner") { const sec = $(".sc-section"); if (sec) { const tmp = document.createElement("div"); tmp.innerHTML = secScan(report); sec.replaceWith(tmp.firstElementChild); wireStocks(); } }
       if (currentView === "home") { const bm = $(".bigmoney"); if (bm) { const tmp = document.createElement("div"); tmp.innerHTML = secBigMoney(report); bm.replaceWith(tmp.firstElementChild); wireStocks(); } }
     } catch (e) { /* server restarting */ }
@@ -3195,7 +3673,7 @@
   };
   const MENU = [
     { k: "home" },
-    { dayZone: true, ownerAccess: true },
+    { k: "dayzone", zone: true },          // shown to whoever dzOpen() allows
     { g: "live", label: "Live", icon: '<svg viewBox="0 0 24 24"><path d="M3 12h4l2.5-6 4 12 2.5-6H21"/></svg>', items: [["live", "The session as it happens: 15-minute reads, SPY and QQQ, runners"], ["liveview", "Briefings, big money, the President's posts, the crowd, the bets"]] },
     { k: "watch" },
     { g: "markets", label: "Markets", icon: NAV_ICON.markets, items: [["macro", "The bigger picture: trend, rates, rotation"], ["theme", "Ten US themes, split into sectors"], ["stock", "Every analysed name in one table"], ["scan", "Unusual volume and low-float movers"], ["earnings", "Who reports this week, and how it landed"]] },
@@ -3237,7 +3715,7 @@
     const isAdmin = user && user.role === "admin";
     navTray().innerHTML = "";
     closeNavPop();
-    $("#nav").innerHTML = MENU.filter((m) => !(m.admin || m.ownerAccess) || isAdmin).map((m) => {
+    $("#nav").innerHTML = MENU.filter((m) => (m.zone ? dzOpen() : !(m.admin || m.ownerAccess) || isAdmin)).map((m) => {
       if (m.dayZone) return '<button type="button" class="side-item v-dayzone" data-day-zone title="Day Trader Zone" aria-label="Day Trader Zone"><span class="nav-ico">' + ICONS.charts + '</span><span class="side-label">Day Trader Zone</span></button>';
       if (m.k) { const [k, l] = label(m.k); const on = currentView === k;
         return `<button class="side-item v-${k} ${on ? "active" : ""}" data-view="${k}" title="${l}" aria-label="${l}" aria-current="${on ? "page" : "false"}"><span class="nav-ico">${ICONS[k]}</span><span class="side-label">${l}${k === "watch" && lists ? ` <span class="cnt">${activeList().length}</span>` : ""}</span></button>`; }
@@ -3835,6 +4313,7 @@
   function renderAll() {
     const r = report;
     if (currentView === "charts" && lastRenderedView === "charts" && $("#tvw") && $("#tvw").dataset.key === chartKey()) { renderNav(); refreshChartsPanel(); return; }   // keep the live chart; refresh the panel only
+    if (currentView === "dayzone" && lastRenderedView === "dayzone" && $("#app .dz")) { renderNav(); return; }   // the zone refreshes itself (rerenderDz); a report poll must not rebuild its chart
     // same view re-render: do not jump to the top. Whatever scrolls (window, main, or a wrapper) keeps its place.
     const scrollers = []; for (let el = $("#app"); el; el = el.parentElement) { if (el.scrollTop > 0) scrollers.push([el, el.scrollTop]); }
     const viewEl = $("#app .view");   // the view pane is the real scroller and is rebuilt on every render
@@ -3864,6 +4343,8 @@
     $("#footer").innerHTML = `<div class="foot">Prices: Yahoo Finance, 15-minute delayed · change is versus the prior close · report built ${r.generated_at.slice(11, 16)} ET${r.ai_enabled ? "" : " · model reads off this build"} · OneView is information, not advice.</div>`;
     mountCharts();
     if (currentView === "charts") mountTv();
+    if (currentView === "watch") wlChartMount(); else wlChartKill();
+    if (currentView === "dayzone") dzMount(); else dzKill();
     wireStocks();
     if (currentView === "home" || currentView === "liveview") jumpToBrief();
   }
@@ -4333,62 +4814,71 @@
     const raw = (hi - lo || 1) / n, mag = Math.pow(10, Math.floor(Math.log10(raw))); const step = [1, 2, 2.5, 5, 10].map((m) => m * mag).find((s) => s >= raw) || raw;
     const out = []; for (let v = Math.ceil(lo / step) * step; v <= hi + 1e-9; v += step) out.push(v); return out;
   }
-  function ovcChart(r) {
-    const x = idxOf(r, ovSym) || idxOf(r, (ovSym = "SPY")); if (!x) return "";
-    const pts = ovcSeries(x); const rl = (OV_RANGES.find((g) => g[0] === ovRange) || OV_RANGES[1])[2];
-    if (pts.length < 2) { ovcData = null; return `<div class="ovc" data-ovc><p class="ov-empty">No price history for this index yet. It fills in on the next refresh.</p></div>`; }
-    const L = levelsFor(r, ovSym); const cs = pts.map((p) => p.c);
-    let lo = Math.min(...cs), hi = Math.max(...cs); const span0 = hi - lo || hi * 0.01;
-    const lv = L ? [["r", L.R, "Ceiling"], ["s", L.S, "Floor"]].filter(([, v]) => isNum(v) && v > lo - span0 * 0.5 && v < hi + span0 * 0.5) : [];
+  // One chart renderer for the Overview and the Intraday page. cfg.pts: [{x: 0..1, c, a?, lab?, note?}], cfg.lines: [[class, value, word, title]].
+  function ovcRender(cfg) {
+    const pts = cfg.pts, cs = pts.map((p) => p.c); let lo = Math.min(...cs), hi = Math.max(...cs); const span0 = hi - lo || hi * 0.01;
+    const lv = (cfg.lines || []).filter(([, v]) => isNum(v) && v > lo - span0 * 0.5 && v < hi + span0 * 0.5);
     lv.forEach(([, v]) => { lo = Math.min(lo, v); hi = Math.max(hi, v); });
     const pad = (hi - lo) * 0.09 || 1; lo -= pad; hi += pad;
-    const W = 1000, H = 300, n = pts.length; const X = (i) => (i / (n - 1)) * W, Y = (v) => H - ((v - lo) / (hi - lo)) * H, yp = (v) => (Y(v) / H) * 100;
-    const path = pts.map((p, i) => `${i ? "L" : "M"}${X(i).toFixed(1)} ${Y(p.c).toFixed(1)}`).join("");
-    let avgPath = "", pen = false; pts.forEach((p, i) => { const ok = isNum(p.a) && p.a > lo && p.a < hi; if (ok) avgPath += `${pen ? "L" : "M"}${X(i).toFixed(1)} ${Y(p.a).toFixed(1)}`; pen = ok; });
-    const first = pts[0].c, last = pts[n - 1].c, chg = (last / first - 1) * 100, dir = cls(chg); const nd = hi < 100 ? 2 : 0;
-    /* axis tags never touch: the live price wins, then the two levels, then the round numbers */
+    const W = 1000, H = 300, n = pts.length; const X = (p) => p.x * W, Y = (v) => H - ((v - lo) / (hi - lo)) * H, yp = (v) => (Y(v) / H) * 100;
+    const path = pts.map((p, i) => `${i ? "L" : "M"}${X(p).toFixed(1)} ${Y(p.c).toFixed(1)}`).join("");
+    let avgPath = "", pen = false; pts.forEach((p) => { const ok = isNum(p.a) && p.a > lo && p.a < hi; if (ok) avgPath += `${pen ? "L" : "M"}${X(p).toFixed(1)} ${Y(p.a).toFixed(1)}`; pen = ok; });
+    const last = pts[n - 1], dir = cfg.dir || cls((last.c / cfg.first - 1) * 100); const nd = hi < 100 || hi - lo < 8 ? 2 : 0;
+    /* axis tags never touch: the latest price wins, then the lines, then the round numbers */
     const placed = []; const room = (v) => placed.every((u) => Math.abs(yp(u) - yp(v)) > 7.5) && yp(v) > 3 && yp(v) < 97;
     const tag = (v, k, txt) => { if (!room(v)) return ""; placed.push(v); return `<span class="ovc-tag ${k}" style="top:${yp(v).toFixed(2)}%">${txt}</span>`; };
-    const tags = tag(last, "now " + dir, fnum(last)) + lv.map(([k, v]) => tag(v, k, fnum(v))).join("") + ovTicks(lo, hi, 4).map((v) => tag(v, "tick", fnum(v, nd))).join("");
-    const xl = [];
-    if (ovRange === "1M") { const step = Math.max(1, Math.round(n / 5)); for (let i = 0; i < n - 2; i += step) xl.push([i, ovDate(pts[i].t)]); }
-    else { let pm = pts[0].t.slice(0, 7); pts.forEach((p, i) => { const m = p.t.slice(0, 7); if (m !== pm) { pm = m; if (i / (n - 1) < 0.96) xl.push([i, new Intl.DateTimeFormat("en-US", { month: "short", timeZone: "UTC" }).format(new Date(p.t + "T12:00:00Z"))]); } }); }
-    ovcData = { pts, lo, hi, first, sym: ovSym };
-    const hiC = Math.max(...cs), loC = Math.min(...cs); const nm = (OV_IDX.find((g) => g[0] === ovSym) || OV_IDX[0])[1].replace("&amp;", "&");
-    const aria = `${nm}, last ${rl}: from ${fnum(first)} to ${fnum(last)}, ${chg >= 0 ? "up" : "down"} ${fnum(Math.abs(chg), 1)} percent. High ${fnum(hiC)}, low ${fnum(loC)}. Use the left and right arrow keys to read each day.`;
+    const ticks = ovTicks(lo, hi, 4);
+    const tags = tag(last.c, "now " + dir, fnum(last.c)) + lv.map(([k, v]) => tag(v, k, fnum(v))).join("") + ticks.map((v) => tag(v, "tick", fnum(v, nd))).join("");
+    ovcData = { pts, lo, hi, first: cfg.first, rel: cfg.rel };
     return `<div class="ovc ${dir}" data-ovc>
-      <div class="ovc-plot" data-ovc-plot tabindex="0" role="img" aria-label="${esc(aria)}">
+      <div class="ovc-plot" data-ovc-plot tabindex="0" role="img" aria-label="${esc(cfg.aria)}">
         <svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">
           <defs><linearGradient id="ovcg" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="currentColor" stop-opacity=".24"/><stop offset="1" stop-color="currentColor" stop-opacity="0"/></linearGradient></defs>
-          ${ovTicks(lo, hi, 4).map((v) => `<line class="ovc-grid" x1="0" x2="${W}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}"/>`).join("")}
+          ${ticks.map((v) => `<line class="ovc-grid" x1="0" x2="${W}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}"/>`).join("")}
           ${lv.map(([k, v]) => `<line class="ovc-lvl ${k}" x1="0" x2="${W}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}"/>`).join("")}
-          <path class="ovc-area" d="${path}L${W} ${H}L0 ${H}Z" fill="url(#ovcg)"/>
+          <path class="ovc-area" d="${path}L${X(last).toFixed(1)} ${H}L${X(pts[0]).toFixed(1)} ${H}Z" fill="url(#ovcg)"/>
           ${avgPath ? `<path class="ovc-avg" d="${avgPath}"/>` : ""}
           <path class="ovc-line" d="${path}"/>
         </svg>
-        <i class="ovc-end" style="top:${yp(last).toFixed(2)}%"></i>
+        <i class="ovc-end" style="left:${(last.x * 100).toFixed(2)}%;top:${yp(last.c).toFixed(2)}%"></i>
         <i class="ovc-cross" hidden></i><i class="ovc-dot" hidden></i><div class="ovc-tip" hidden></div>
       </div>
       <div class="ovc-yax" aria-hidden="true">${tags}</div>
-      <div class="ovc-xax" aria-hidden="true">${xl.map(([i, t]) => `<span style="left:${((i / (n - 1)) * 100).toFixed(2)}%">${t}</span>`).join("")}</div>
+      ${cfg.strip || ""}
+      <div class="ovc-xax" aria-hidden="true">${(cfg.xl || []).map(([x, t]) => `<span style="left:${(x * 100).toFixed(2)}%">${t}</span>`).join("")}</div>
       <ul class="ovc-key">
-        <li><i class="k-line"></i>Price, last ${rl}</li>
-        ${avgPath ? `<li><i class="k-avg"></i>50-day average</li>` : ""}
-        ${lv.map(([k, v, w]) => `<li title="${k === "r" ? "A price where sellers stepped in before" : "A price where buyers stepped in before"}"><i class="k-lvl ${k}"></i>${w} <b class="num">${fnum(v)}</b></li>`).join("")}
+        <li><i class="k-line"></i>${cfg.keyFirst}</li>
+        ${avgPath ? `<li><i class="k-avg"></i>${cfg.avgLabel || "50-day average"}</li>` : ""}
+        ${lv.map(([k, v, w, t]) => `<li title="${esc(t || "")}"><i class="k-lvl ${k}"></i>${w} <b class="num">${fnum(v)}</b></li>`).join("")}
       </ul></div>`;
+  }
+  function ovcChart(r) {
+    const x = idxOf(r, ovSym) || idxOf(r, (ovSym = "SPY")); if (!x) return "";
+    const raw = ovcSeries(x); const rl = (OV_RANGES.find((g) => g[0] === ovRange) || OV_RANGES[1])[2];
+    if (raw.length < 2) { ovcData = null; return `<div class="ovc" data-ovc><p class="ov-empty">No price history for this index yet. It fills in on the next refresh.</p></div>`; }
+    const n = raw.length, pts = raw.map((p, i) => ({ ...p, x: i / (n - 1) })); const L = levelsFor(r, ovSym);
+    const lines = L ? [["r", L.R, "Ceiling", "A price where sellers stepped in before"], ["s", L.S, "Floor", "A price where buyers stepped in before"]] : [];
+    const first = pts[0].c, last = pts[n - 1].c, chg = (last / first - 1) * 100, cs = pts.map((p) => p.c);
+    const xl = [];
+    if (ovRange === "1M") { const step = Math.max(1, Math.round(n / 5)); for (let i = 0; i < n - 2; i += step) xl.push([pts[i].x, ovDate(pts[i].t)]); }
+    else { let pm = pts[0].t.slice(0, 7); pts.forEach((p) => { const m = p.t.slice(0, 7); if (m !== pm) { pm = m; if (p.x < 0.96) xl.push([p.x, new Intl.DateTimeFormat("en-US", { month: "short", timeZone: "UTC" }).format(new Date(p.t + "T12:00:00Z"))]); } }); }
+    const nm = (OV_IDX.find((g) => g[0] === ovSym) || OV_IDX[0])[1].replace("&amp;", "&");
+    const aria = `${nm}, last ${rl}: from ${fnum(first)} to ${fnum(last)}, ${chg >= 0 ? "up" : "down"} ${fnum(Math.abs(chg), 1)} percent. High ${fnum(Math.max(...cs))}, low ${fnum(Math.min(...cs))}. Use the left and right arrow keys to read each day.`;
+    return ovcRender({ pts, lines, first, rel: `since ${ovDate(pts[0].t)}`, xl, keyFirst: `Price, last ${rl}`, aria });
   }
   function ovcShow(plot, i) {
     const d = ovcData; if (!d || !plot) return; const n = d.pts.length; i = Math.max(0, Math.min(n - 1, i)); const p = d.pts[i];
-    const xp = (i / (n - 1)) * 100, yp = (1 - (p.c - d.lo) / (d.hi - d.lo)) * 100;
+    const xp = p.x * 100, yp = (1 - (p.c - d.lo) / (d.hi - d.lo)) * 100;
     const cross = plot.querySelector(".ovc-cross"), dot = plot.querySelector(".ovc-dot"), tip = plot.querySelector(".ovc-tip"); if (!cross || !dot || !tip) return;
     cross.hidden = dot.hidden = tip.hidden = false; cross.style.left = dot.style.left = tip.style.left = xp + "%"; dot.style.top = yp + "%";
     const ch = (p.c / d.first - 1) * 100;
-    tip.innerHTML = `<b>${p.live ? "Latest price" : ovDate(p.t, true)}</b><span class="num">${fnum(p.c)}</span><em class="num ${cls(ch)}">${fpct(ch, 1)} since ${ovDate(d.pts[0].t)}</em>`;
+    tip.innerHTML = `<b>${p.lab || (p.live ? "Latest price" : ovDate(p.t, true))}</b><span class="num">${fnum(p.c)}</span><em class="num ${cls(ch)}">${fpct(ch, isNum(ch) && Math.abs(ch) < 1 ? 2 : 1)} ${d.rel}</em>${p.note ? `<i>${p.note}</i>` : ""}`;
     tip.classList.toggle("flip", xp > 58); plot.dataset.i = i; ovcOn = true;
   }
   function ovcHide() { if (!ovcOn) return; ovcOn = false; document.querySelectorAll(".ovc-cross,.ovc-dot,.ovc-tip").forEach((el) => { el.hidden = true; }); }
   const ovcAt = (e) => { const plot = e.target && e.target.closest ? e.target.closest("[data-ovc-plot]") : null; if (!plot || !ovcData) { ovcHide(); return; }
-    const b = plot.getBoundingClientRect(); ovcShow(plot, Math.round(((e.clientX - b.left) / b.width) * (ovcData.pts.length - 1))); };
+    const b = plot.getBoundingClientRect(), fx = (e.clientX - b.left) / b.width; let best = 0, gap = Infinity;
+    ovcData.pts.forEach((p, i) => { const g = Math.abs(p.x - fx); if (g < gap) { gap = g; best = i; } }); ovcShow(plot, best); };
   document.addEventListener("pointermove", ovcAt, { passive: true });
   document.addEventListener("pointerdown", ovcAt, { passive: true });
   document.addEventListener("keydown", (e) => { const plot = e.target && e.target.matches && e.target.matches("[data-ovc-plot]") ? e.target : null; if (!plot || !ovcData) return;
@@ -4556,12 +5046,345 @@
     const p = e.target.closest("[data-pulse-period]"); if (p) { pulsePeriod = p.getAttribute("data-pulse-period"); refreshPulse("sectors"); }
   });
 
+  // ======================= DAY TRADER ZONE (secDayZone, .dz): one name read for 30-minute, 1-hour and 4-hour trades =======================
+  // Server: dayzone.py via /api/dayzone/{sym} and /api/dayzone-market. Arithmetic on Yahoo 5-minute bars: no model calls.
+  // Five tabs so nothing needs a long scroll: the trade plan, the chart, volume and levels, the market behind the name, timing and risk.
+  // Clicks re-render the .dz section alone (rerenderDz), never renderAll, so the chart and the scroll position survive.
+  const DZ_H = [["30", "30 min"], ["60", "1 hour"], ["240", "4 hours"]], DZ_HN = { 30: "30 minutes", 60: "1 hour", 240: "4 hours" };
+  const DZ_TABS = [["plan", "Trade plan"], ["chart", "Chart"], ["levels", "Volume and levels"], ["market", "Market"], ["timing", "Timing and risk"]];
+  const DZ_SET = { 30: ["5", "5-minute candles, two sessions"], 60: ["15", "15-minute candles, five sessions"], 240: ["60", "1-hour candles, twenty sessions"] };
+  const DZ_TREND = { up: ["Up", "up", ICON_UP], down: ["Down", "down", ICON_DOWN], side: ["Sideways", "flat", ICON_FLAT], none: ["Too little history", "flat", ICON_FLAT] };
+  const DZ_ROLE = [["big", "Bigger picture", "Which way the larger move is going. Trades with it have the wind behind them."], ["trade", "Your trade", "The chart that matches how long you hold."], ["time", "Timing", "The small chart: used only to pick the moment."]];
+  const DZ_CHK = { trend: "Trend", bigger: "Bigger picture", vwap: "Today's average", room: "Room to move", volume: "Volume", clock: "Time left", stretch: "Not stretched", market: "Market agrees", events: "No data release due" };
+  const DZ_GROUP = [["today", "This session", "Made today. The freshest levels: everyone watching the name sees the same ones."],
+    ["pre", "Before the open", "The high and low set before 9:30. Price often tests them in the first hour."],
+    ["prior", "The session before", "Where the last full session topped, bottomed and closed. The most watched levels of all."],
+    ["week", "Last week", "Bigger levels that matter most for trades held for hours."],
+    ["pivot", "Pivot points", "Worked out from the last session's high, low and close. Many trading programs use the same sums, so price often reacts there."],
+    ["volume", "Busiest prices", "Where the most shares changed hands. Price tends to slow down inside a busy zone and move fast outside it."],
+    ["options", "Option levels", "Where the most option contracts sit. Dealers hedging those contracts can hold price near these lines."]];
+  // Who sees the zone. DZ_MEMBERS = true shows it to every signed-in member (opened 2026-12-05); false makes it the
+  // owner's again, plus a local preview on this machine only (address 127.0.0.1 with the mu-dz-preview flag set).
+  const DZ_MEMBERS = true;
+  let dzLocal = false; try { dzLocal = /^(127\.0\.0\.1|localhost)$/.test(location.hostname) && localStorage.getItem("mu-dz-preview") === "1"; } catch (e) {}
+  const dzOpen = () => DZ_MEMBERS || dzLocal || !!(user && user.role === "admin");
+  let dzSym = "SPY", dzH = "60", dzTab = "plan", dzMkt = null, dzChart = null, dzWhy = false, dzMktBusy = false;
+  try { const s = JSON.parse(localStorage.getItem("mu-dz") || "{}"); if (/^[A-Z][A-Z0-9.-]{0,11}$/.test(s.sym || "")) dzSym = s.sym; if (DZ_H.some((x) => x[0] === s.h)) dzH = s.h; } catch (e) {}
+  const dzRisk = { acct: "10000", pct: "1", entry: "", stop: "", target: "" };
+  try { const s = JSON.parse(localStorage.getItem("mu-dz-risk") || "{}"); if (s.acct) dzRisk.acct = String(s.acct); if (s.pct) dzRisk.pct = String(s.pct); } catch (e) {}
+  const dzData = {}, dzBusy = new Set();
+  const dzSave = () => { try { localStorage.setItem("mu-dz", JSON.stringify({ sym: dzSym, h: dzH })); localStorage.setItem("mu-dz-risk", JSON.stringify({ acct: dzRisk.acct, pct: dzRisk.pct })); } catch (e) {} };
+  const dzOk = () => { const hit = dzData[dzSym]; return hit && hit.j.status === "ok" ? hit.j : null; };
+  const dzPx = (v) => (isNum(v) ? fnum(v, v < 10 ? 3 : 2) : "n/a");
+  const dzUsd = (v) => (isNum(v) ? "$" + fnum(v, v < 10 ? 3 : 2) : "n/a");
+  const dzClk = (m) => { const h = Math.floor(m / 60); return `${((h + 11) % 12) + 1}:${String(m % 60).padStart(2, "0")} ${h < 12 ? "am" : "pm"}`; };
+  const dzHM = (s) => { const [h, m] = String(s || "").split(":").map(Number); return isNum(h) && isNum(m) ? dzClk(h * 60 + m) : ""; };
+  const dzSpan = (min) => (min >= 60 ? `${Math.floor(min / 60)} h${min % 60 ? " " + (min % 60) + " min" : ""}` : `${min} min`);
+  const dzDay = (iso) => { try { return new Date(iso + "T12:00:00").toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric" }); } catch (e) { return iso; } };
+  async function loadDz(sym, force) {
+    if (STATIC_MODE || dzBusy.has(sym)) return; const hit = dzData[sym]; if (!force && hit && Date.now() - hit.at < 45000) return;
+    dzBusy.add(sym); let j;
+    try { const res = await api(`/api/dayzone/${encodeURIComponent(sym)}`, { cache: "no-store" });
+      if (res.status === 401) { dzBusy.delete(sym); setTimeout(() => loadDz(sym, force), 4000); return; }
+      j = await res.json(); } catch (e) { j = { status: "error" }; }
+    if (j.status === "error" && hit && hit.j.status === "ok") { hit.at = Date.now() - 30000; hit.stale = true; }   // keep the last good read on screen and try again soon
+    else dzData[sym] = { at: Date.now(), j };
+    dzBusy.delete(sym); if (currentView === "dayzone" && dzSym === sym) rerenderDz();
+  }
+  async function loadDzMkt(force) {
+    if (STATIC_MODE || dzMktBusy || (!force && dzMkt && Date.now() - dzMkt.at < 110000)) return; dzMktBusy = true;
+    try { const res = await api("/api/dayzone-market", { cache: "no-store" }); const j = res.ok ? await res.json() : { status: "error" }; if (j.status === "ok" || !dzMkt) dzMkt = { at: Date.now(), j }; else dzMkt.at = Date.now() - 60000; }
+    catch (e) { if (!dzMkt) dzMkt = { at: Date.now() - 60000, j: { status: "error" } }; }
+    dzMktBusy = false; if (currentView === "dayzone" && dzTab === "market") rerenderDz();
+  }
+  function dzTick() {
+    if (currentView !== "dayzone" || document.hidden) return; const hit = dzData[dzSym]; const live = hit && hit.j.state === "live";
+    if (!hit || Date.now() - hit.at > (live ? 60000 : 300000)) loadDz(dzSym, true);
+    if (dzTab === "market" && (!dzMkt || Date.now() - dzMkt.at > 120000)) loadDzMkt(true);
+  }
+  function dzGo(sym) {
+    sym = String(sym || "").trim().toUpperCase().replace(/[^A-Z0-9.-]/g, "").slice(0, 12); if (!sym || sym === dzSym) return;
+    dzSym = sym; dzRisk.entry = dzRisk.stop = dzRisk.target = ""; dzSave(); rerenderDz();
+  }
+  function rerenderDz() {
+    const el = $("#app .dz"); if (!el || currentView !== "dayzone") return;
+    const act = document.activeElement, fk = act && act.getAttribute && act.getAttribute("data-dz-risk"), pos = fk ? act.selectionStart : null;
+    const tmp = document.createElement("div"); tmp.innerHTML = secDayZone(); el.replaceWith(tmp.firstElementChild); dzMount();
+    if (fk) { const inp = $(`#app [data-dz-risk="${fk}"]`); if (inp) { inp.focus({ preventScroll: true }); try { inp.setSelectionRange(pos, pos); } catch (e) {} } }
+  }
+  function dzKill() { if (dzChart) { try { dzChart.ro.disconnect(); dzChart.chart.remove(); } catch (e) { /* already gone */ } dzChart = null; } }
+  const dzClock = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", hour: "numeric", minute: "2-digit" });
+  const dzDate = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", month: "short", day: "numeric" });
+  function dzMount() {
+    dzKill(); if (currentView !== "dayzone" || dzTab !== "chart") return;
+    const plot = $("#app .dz-plot"), d = dzOk(), LW = window.LightweightCharts; if (!plot || !d) return;
+    const set = DZ_SET[dzH][0], bars = d.candles[set] || [];
+    if (!LW || !bars.length) { plot.innerHTML = `<div class="dz-msg">${LW ? "No candles to draw yet." : "The chart library did not load."}</div>`; return; }
+    plot.innerHTML = "";
+    const up = tok("rise-400"), dn = tok("fall-400"), clk = (t) => dzClock.format(new Date(t * 1000)), dte = (t) => dzDate.format(new Date(t * 1000));
+    const chart = LW.createChart(plot, { width: plot.clientWidth, height: plot.clientHeight, layout: { background: { color: "transparent" }, textColor: tok("zinc-400"), fontSize: 11 },
+      grid: { vertLines: { color: tokA("zinc-0", .03) }, horzLines: { color: tokA("zinc-0", .05) } }, rightPriceScale: { borderColor: tokA("zinc-0", .08) },
+      localization: { timeFormatter: (t) => dte(t) + ", " + clk(t) + " ET" },
+      timeScale: { borderColor: tokA("zinc-0", .08), timeVisible: true, secondsVisible: false, rightOffset: 4, tickMarkFormatter: (t, type) => (type < 3 ? dte(t) : clk(t)) }, crosshair: { mode: 0 } });
+    const s = chart.addCandlestickSeries({ upColor: up, downColor: dn, borderVisible: false, wickUpColor: up, wickDownColor: dn, priceLineColor: tok("zinc-400") });
+    s.setData(bars.map((b) => ({ time: b[0], open: b[1], high: b[2], low: b[3], close: b[4] })));
+    const vol = chart.addHistogramSeries({ priceFormat: { type: "volume" }, priceScaleId: "vol", lastValueVisible: false, priceLineVisible: false });
+    chart.priceScale("vol").applyOptions({ scaleMargins: { top: 0.86, bottom: 0 } });
+    vol.setData(bars.map((b) => ({ time: b[0], value: b[5], color: b[4] >= b[1] ? tokA("rise-400", .26) : tokA("fall-400", .26) })));
+    if (set !== "60" && (d.vwap_line || []).length) {                 // the day's average price, on the candles of that session only
+      const step = set === "5" ? 300 : 900, first = d.vwap_line[0].t, pts = [];
+      bars.filter((b) => b[0] >= first).forEach((b) => { const inside = d.vwap_line.filter((v) => v.t >= b[0] && v.t < b[0] + step); if (inside.length) pts.push({ time: b[0], value: inside[inside.length - 1].v }); });
+      if (pts.length) chart.addLineSeries({ color: tok("caution-400"), lineWidth: 1, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false }).setData(pts);
+    }
+    const shown = set === "5" ? bars.slice(-90) : bars, lo = Math.min(...shown.map((b) => b[3])), hi = Math.max(...shown.map((b) => b[2])), pad = (hi - lo) * 0.25;
+    d.levels.filter((l) => l.price > lo - pad && l.price < hi + pad && !l.keys.includes("vwap")).sort((a, b) => Math.abs(a.dist_pct) - Math.abs(b.dist_pct)).slice(0, 6)
+      .forEach((l) => { const nm = l.name.split(" + ")[0]; s.createPriceLine({ price: l.price, color: l.price >= d.last ? tokA("fall-400", .7) : tokA("rise-400", .7), lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title: nm.length > 24 ? nm.slice(0, 23) + "…" : nm }); });
+    const mv = d.plans[dzH].move;
+    if (mv && d.state !== "closed") [1, -1].forEach((k) => s.createPriceLine({ price: d.last * (1 + k * mv.typical_pct / 100), color: tokA("zinc-200", .55), lineWidth: 1, lineStyle: 1, axisLabelVisible: true, title: k > 0 ? "usual reach" : "" }));
+    if (set === "5") chart.timeScale().setVisibleLogicalRange({ from: Math.max(0, bars.length - 90), to: bars.length + 4 }); else chart.timeScale().fitContent();
+    const ro = new ResizeObserver(() => { if (plot.clientWidth) chart.applyOptions({ width: plot.clientWidth, height: plot.clientHeight }); }); ro.observe(plot);
+    dzChart = { chart, ro };
+  }
+  // ---- the top: which name, how long you hold, which tab ----
+  function dzBar() {
+    const names = [...new Set(["SPY", "QQQ", ...activeList()])].filter((t) => /^[A-Z][A-Z0-9.]{0,9}$/.test(t)).slice(0, 14); if (!names.includes(dzSym)) names.unshift(dzSym);
+    const hit = dzData[dzSym], d = dzOk();
+    const stamp = dzBusy.has(dzSym) ? "Reading the bars…" : d ? (d.state === "live" ? `Bars to ${dzHM(d.as_of)} ET · refreshes every minute` : `${d.session_name}'s session`) + (hit.stale ? " · last good read" : "") : "";
+    return `<div class="dz-bar">
+        <div class="dz-pick"><div class="chs-chips">${names.map((t) => `<button type="button" class="chs-chip ${t === dzSym ? "on" : ""}" data-dz-sym="${esc(t)}">${esc(t)}</button>`).join("")}</div>
+          <form class="chs-find" data-dz-find><input name="t" placeholder="Any ticker" maxlength="12" aria-label="Any US stock or ETF ticker" autocomplete="off"><button type="submit">Go</button></form></div>
+        <div class="dz-hold"><span id="dz-hold-l">I hold a trade for</span><div class="pz-seg" role="group" aria-labelledby="dz-hold-l">${DZ_H.map(([k, l]) => `<button type="button" class="${k === dzH ? "on" : ""}" data-dz-h="${k}" aria-pressed="${k === dzH}">${l}</button>`).join("")}</div></div>
+      </div>
+      <div class="dz-nav"><div class="dz-tabs" role="tablist" aria-label="Day Trader Zone">${DZ_TABS.map(([k, l], i) => `<button type="button" role="tab" class="${k === dzTab ? "on" : ""}" data-dz-tab="${k}" aria-selected="${k === dzTab}"><i>${i + 1}</i>${l}</button>`).join("")}</div>
+        <div class="dz-stamp"><span>${esc(stamp)}</span><button type="button" class="lnk" data-dz-refresh ${dzBusy.has(dzSym) ? "disabled" : ""}>Refresh</button></div></div>`;
+  }
+  function dzHero(d) {
+    const p = d.plans[dzH], tone = p.lean === "up" ? "up" : p.lean === "down" ? "down" : "flat", st = stockFor(dzSym);
+    const nm = (st && st.name) || INDEX_ETFS[dzSym] || (dzSym === "ES" ? "S&P 500 futures" : dzSym === "NQ" ? "Nasdaq-100 futures" : "");
+    const when = d.state === "live" ? "Live session" : d.state === "pre" ? "Before the open" : "Market closed";
+    const chips = p.checks.map((c) => `<span class="dz-ck ${c.ok === true ? "ok" : c.ok === false ? "no" : "na"}" title="${esc(c.text)}">${c.ok === true ? ICO.check : c.ok === false ? ICO.x : ""}${DZ_CHK[c.k] || c.k}</span>`).join("");
+    const frac = p.of ? p.score / p.of : 0, R = 21, CIR = 2 * Math.PI * R;
+    return `<div class="dz-hero ${tone} ${dzTab === "plan" ? "" : "mini"}">
+        <div class="dz-id"><div class="dz-sym"><b>${esc(dzSym)}</b>${nm ? `<i>${esc(nm)}</i>` : ""}</div>
+          <div class="dz-quote"><span class="num">${dzPx(d.last)}</span><em class="num ${cls(d.chg_pct)}">${arrow(d.chg_pct)}${fpct(d.chg_pct)}</em></div>
+          <span class="dz-state ${d.state}"><i></i>${when}${d.state === "live" ? "" : ` · ${esc(d.session_name)} shown`}</span></div>
+        <div class="dz-read"><span class="dz-eyebrow">${esc(DZ_HN[dzH])} trade</span><h3>${ICO_LEAN(tone)}${esc(p.head)}</h3><p>${esc(p.say)}</p></div>
+        <div class="dz-score" title="Checks that line up out of those that could be read"><svg viewBox="0 0 52 52" aria-hidden="true"><circle cx="26" cy="26" r="${R}" class="bg"/><circle cx="26" cy="26" r="${R}" class="fg" stroke-dasharray="${(CIR * frac).toFixed(1)} ${CIR.toFixed(1)}" transform="rotate(-90 26 26)"/></svg><b class="num">${p.score}<i>/${p.of}</i></b><span>line up</span></div>
+        <details class="dz-why" ${dzWhy ? "open" : ""}><summary data-dz-why><span class="dz-cks">${chips}</span><em>${dzWhy ? "Hide the detail" : "What each check means"}</em></summary>
+          <ul>${p.checks.map((c) => `<li class="${c.ok === true ? "ok" : c.ok === false ? "no" : "na"}">${c.ok === true ? ICO.check : c.ok === false ? ICO.x : "<i></i>"}<b>${DZ_CHK[c.k] || c.k}</b><span>${esc(c.text)}</span></li>`).join("")}</ul></details>
+      </div>`;
+  }
+  const ICO_LEAN = (tone) => `<span class="dz-arrow ${tone}">${tone === "up" ? ICON_UP : tone === "down" ? ICON_DOWN : ICON_FLAT}</span>`;
+  // ---- tab 1: the trade plan ----
+  function dzStepTime(d) {
+    const live = d.state === "live", ev = (d.events || []).filter((e) => e.impact === "High" || e.impact === "Medium");
+    const nextEv = live ? ev.find((e) => e.minute >= d.minute) : ev[0];
+    const evTxt = nextEv ? `${esc(nextEv.title)} · ${dzClk(nextEv.minute)}${live ? ` (in ${dzSpan(nextEv.minute - d.minute)})` : ""}` : live ? "Nothing more listed today" : `None listed yet for ${esc(dzDay(d.events_day).split(",")[0])}`;
+    const used = isNum(d.range_used) ? Math.round(d.range_used * 100) : null;
+    const usedSay = used == null ? "" : used >= 100 ? "A full day's move is already done: follow-through gets harder." : used >= 70 ? "Most of a normal day's move is done." : used <= 35 ? "Little of a normal day's move is used: there is room." : "About half of a normal day's move is used.";
+    const head = live ? d.phase : d.state === "pre" ? "Before the open" : "Market closed";
+    const note = live ? d.phase_note : d.state === "pre" ? `Regular trading starts at 9:30 am ET. The numbers below are from ${d.session_name}; the levels are the ones today will have to deal with.` : `Nothing trades until the next open. Use this to plan: the numbers are from ${d.session_name} and the levels are for the next session.`;
+    const leftOk = live && d.minutes_left >= +dzH;
+    return `<article class="dz-step"><header><i>1</i><h4>Is it a good time?</h4></header>
+        <div class="dz-big">${esc(head)}</div><p class="dz-say">${esc(note)}</p>
+        <dl class="dz-facts">
+          ${live ? `<div><dt>Time left today</dt><dd class="${leftOk ? "" : "warn"}">${dzSpan(d.minutes_left)}<small>${leftOk ? `enough for ${DZ_HN[dzH]}` : `less than ${DZ_HN[dzH]}`}</small></dd></div>` : d.state === "pre" && isNum(d.gap_pct) ? `<div><dt>Before the open</dt><dd class="${cls(d.gap_pct)}">${fpct(d.gap_pct)}<small>against ${esc(d.session_name)}'s close</small></dd></div>` : ""}
+          <div><dt>${term("atr", "Day's range")} used${live ? "" : ` on ${esc(d.session_name)}`}</dt><dd>${used == null ? "n/a" : used + "%"}<small>of a normal day (${fnum(d.adr_pct, 1)}%)</small></dd><div class="dz-meter"><i style="width:${Math.min(100, used || 0)}%" class="${used >= 100 ? "full" : ""}"></i></div></div>
+          <div><dt>${term("relvol", "Volume")}${live ? " so far" : ` on ${esc(d.session_name)}`}</dt><dd class="${isNum(d.rvol) && d.rvol >= 1.5 ? "up" : ""}">${isNum(d.rvol) ? d.rvol.toFixed(1) + "×" : "n/a"}<small>${isNum(d.rvol) ? (d.rvol >= 1.5 ? "far busier than normal" : d.rvol >= 1 ? "busier than normal" : "quieter than normal") : "no volume data"}</small></dd></div>
+          <div><dt>Next data release</dt><dd class="txt">${evTxt}</dd></div>
+        </dl>${usedSay ? `<p class="dz-tip">${usedSay}</p>` : ""}</article>`;
+  }
+  function dzTrendChip(r) { const t = DZ_TREND[r.trend] || DZ_TREND.none; return `<em class="dz-tr ${t[1]}">${t[2]}${t[0]}</em>`; }
+  function dzStepWay(d) {
+    const p = d.plans[dzH], rows = DZ_ROLE.map(([k, l, tip]) => { const r = d.reads[p.charts[k]] || { trend: "none", name: "" };
+      const where = isNum(r.dist_pct) ? `${Math.abs(r.dist_pct).toFixed(2)}% ${r.dist_pct >= 0 ? "above" : "below"} its average` : "";
+      return `<li class="${k}" title="${esc(tip)}"><span>${l}</span><b>${esc(r.name)} chart</b>${dzTrendChip(r)}<i>${where}</i></li>`; });
+    const dirs = DZ_ROLE.map(([k]) => (d.reads[p.charts[k]] || {}).trend), n = (x) => dirs.filter((y) => y === x).length;
+    const sum = n("up") === 3 ? ["All three charts point up.", "up"] : n("down") === 3 ? ["All three charts point down.", "down"] : n("up") === 2 ? ["Two of three point up; one does not agree.", "up"] : n("down") === 2 ? ["Two of three point down; one does not agree.", "down"] : ["The charts disagree: no clear direction.", "flat"];
+    const all = ["5", "15", "30", "60", "240", "D"].map((tf) => { const r = d.reads[tf] || {}; return `<span><b>${esc((r.name || tf).replace("-minute", " min").replace("-hour", " hour"))}</b>${dzTrendChip(r)}${isNum(r.rsi) ? `<small title="${esc(G.rsi)}">RSI ${r.rsi}</small>` : ""}</span>`; }).join("");
+    return `<article class="dz-step"><header><i>2</i><h4>Which way is it leaning?</h4></header>
+        <div class="dz-big ${sum[1]}">${sum[0]}</div>
+        <ol class="dz-way">${rows.join("")}</ol>
+        <details class="dz-more"><summary>All six charts</summary><div class="dz-six">${all}</div><p class="dz-tip">Up means price is above its 20-candle average and that average is rising. Down is the mirror. Anything else is sideways.</p></details></article>`;
+  }
+  const dzReach = (l, mv) => (!mv || !isNum(l.dist_pct) ? ["", ""] : Math.abs(l.dist_pct) <= mv.typical_pct ? ["in reach", "ok"] : Math.abs(l.dist_pct) <= mv.big_pct ? ["a stretch", "mid"] : ["far", "far"]);
+  function dzStepFar(d) {
+    const p = d.plans[dzH], mv = p.move, tf = p.charts.time, noise = d.noise[tf] != null ? d.noise[tf] : d.noise["60"];
+    if (!mv) return `<article class="dz-step"><header><i>3</i><h4>How far can it go?</h4></header><p class="dz-say">There are too few earlier sessions for ${esc(dzSym)} to measure a usual move.</p></article>`;
+    const usd = (pct) => dzUsd(d.last * pct / 100), short = mv.minutes < +dzH;
+    const lvl = (l, word) => { if (!l) return `<div><dt>${word}</dt><dd class="txt">Nothing mapped</dd></div>`; const [tag, c] = dzReach(l, mv); return `<div><dt>${word}</dt><dd class="txt">${esc(l.name)} · <span class="num">${dzPx(l.price)}</span><small class="num">${fpct(l.dist_pct)}${tag ? ` · <u class="dz-rc ${c}">${tag}</u>` : ""}</small></dd></div>`; };
+    return `<article class="dz-step"><header><i>3</i><h4>How far can it go?</h4></header>
+        <div class="dz-big"><span class="num">±${usd(mv.typical_pct)}</span> <small>the usual move in ${short ? "the " + dzSpan(mv.minutes) + " left" : DZ_HN[dzH]} (${mv.typical_pct.toFixed(2)}%)</small></div>
+        <dl class="dz-facts">
+          <div><dt>A big move, about 1 time in 5</dt><dd class="num">±${usd(mv.big_pct)}<small>${mv.big_pct.toFixed(2)}%</small></dd></div>
+          ${d.implied && isNum(d.implied[dzH]) ? `<div><dt>What option prices expect</dt><dd class="num">±${usd(d.implied[dzH])}<small>${d.implied[dzH].toFixed(2)}% · from the ${esc(d.implied.gauge)} at ${fnum(d.implied.level, 1)}</small></dd></div>` : ""}
+          <div><dt>One normal ${esc(TF_SHORT(tf))} candle</dt><dd class="num">${dzUsd(noise)}<small>anything closer is ordinary wiggle</small></dd></div>
+          ${lvl(p.next_up, "Next ceiling")}${lvl(p.next_down, "Next floor")}
+        </dl><p class="dz-tip">Measured on ${esc(dzSym)}'s last ${mv.n} sessions from ${d.state === "live" ? dzClk(Math.max(570, d.minute)) : "the open"}. A usual move, not a forecast.</p></article>`;
+  }
+  const TF_SHORT = (tf) => ({ 5: "5-minute", 15: "15-minute", 30: "30-minute", 60: "1-hour", 240: "4-hour", D: "daily" }[tf] || tf);
+  function dzLadder(d, n) {
+    const mv = d.plans[dzH].move, above = d.levels.filter((l) => l.dist_pct > 0.02), below = d.levels.filter((l) => l.dist_pct < -0.02), at = d.levels.filter((l) => Math.abs(l.dist_pct) <= 0.02);
+    const row = (l) => { const [tag, c] = dzReach(l, mv); return `<li class="g-${l.group}"><i></i><span>${esc(l.name)}</span><b class="num">${dzPx(l.price)}</b><em class="num ${cls(l.dist_pct)}">${fpct(l.dist_pct)}</em><u class="dz-rc ${c}">${tag}</u></li>`; };
+    const more = above.length + below.length - Math.min(n, above.length) - Math.min(n, below.length);
+    return `<ul class="dz-ladder">${above.slice(-n).map(row).join("") || '<li class="none">No level mapped above</li>'}
+        <li class="px"><i></i><span>${esc(dzSym)} now${at.length ? ` · at ${esc(at.map((l) => l.name).join(", "))}` : ""}</span><b class="num">${dzPx(d.last)}</b><em></em><u></u></li>
+        ${below.slice(0, n).map(row).join("") || '<li class="none">No level mapped below</li>'}</ul>
+      ${more > 0 ? `<button type="button" class="lnk dz-all" data-dz-tab="levels">See all ${d.levels.length} levels</button>` : ""}`;
+  }
+  function dzPlan(d) { return `<div class="dz-steps">${dzStepTime(d)}${dzStepWay(d)}${dzStepFar(d)}</div>`; }
+  // ---- tab 2: the chart with its levels ----
+  function dzChartTab(d) {
+    const mv = d.plans[dzH].move;
+    return `<div class="dz-main">
+        <article class="dz-card dz-chartc"><header><h4>${esc(dzSym)} · ${DZ_SET[dzH][1]}</h4><div class="dz-key"><span><i class="k-vw"></i>Today's average price</span><span><i class="k-up"></i>Ceilings</span><span><i class="k-dn"></i>Floors</span>${mv && d.state !== "closed" ? '<span><i class="k-rc"></i>Usual reach</span>' : ""}</div></header>
+          <div class="dz-plot" role="img" aria-label="${esc(dzSym)} candles with its levels"><div class="wdc-sk"></div></div></article>
+        <article class="dz-card"><header><h4>Levels around price</h4><span class="dz-sub">nearest first · ${DZ_HN[dzH]} reach</span></header>${dzLadder(d, 5)}
+          <p class="dz-tip">In reach: inside the usual move for your trade length. A stretch: needs a big move. Far: beyond even a big move.</p></article>
+      </div>`;
+  }
+  // ---- tab 3: volume and levels ----
+  function dzLevels(d) {
+    const pf = d.profile, live = d.state === "live", last = live ? d.last : null;
+    let prof = '<p class="dz-say">No volume was reported for this session, so the busiest prices cannot be drawn.</p>';
+    if (pf && pf.bins.length) { const max = Math.max(...pf.bins.map((b) => b[1])) || 1, bins = [...pf.bins].reverse(), ref = d.last;
+      prof = `<div class="dz-prof" role="img" aria-label="Volume by price">${bins.map((b, i) => { const top = b[0] + pf.step, inVa = b[0] >= pf.val - 1e-9 && top <= pf.vah + 1e-9, isPoc = pf.poc >= b[0] && pf.poc < top, here = ref >= b[0] && ref < top;
+        return `<div class="${inVa ? "va" : ""} ${isPoc ? "poc" : ""} ${here ? "here" : ""}"><span class="num">${i % 3 === 0 || isPoc || here ? dzPx(b[0]) : ""}</span><i style="width:${(b[1] / max * 100).toFixed(1)}%"></i>${isPoc ? "<em>busiest price</em>" : here ? `<em>${live ? "price now" : "the close"}</em>` : ""}</div>`; }).join("")}</div>
+        <dl class="dz-facts three"><div><dt>Busiest price</dt><dd class="num">${dzPx(pf.poc)}</dd></div><div><dt>Busy zone</dt><dd class="num">${dzPx(pf.val)} to ${dzPx(pf.vah)}</dd></div><div><dt>Price is</dt><dd class="txt">${d.last > pf.vah ? "above the busy zone" : d.last < pf.val ? "below the busy zone" : "inside the busy zone"}</dd></div></dl>`; }
+    const sd = d.vwap_sd, z = isNum(d.vwap) && sd > 0 ? (d.last - d.vwap) / sd : null, zc = z == null ? 50 : Math.max(2, Math.min(98, 50 + z * 20));
+    const bands = isNum(d.vwap) ? `<div class="dz-band"><div class="dz-band-track"><i style="left:${zc}%"></i></div><div class="dz-band-ax num"><span>${dzPx(d.vwap - 2 * sd)}</span><span>${dzPx(d.vwap - sd)}</span><span><b>${dzPx(d.vwap)}</b></span><span>${dzPx(d.vwap + sd)}</span><span>${dzPx(d.vwap + 2 * sd)}</span></div><div class="dz-band-ax lab"><span>far below</span><span>below</span><span>average</span><span>above</span><span>far above</span></div></div>
+        <p class="dz-say">${z == null ? "" : Math.abs(z) < 0.5 ? `Price ${live ? "is" : "closed"} close to the day's average: neither side is in charge.` : `Price ${live ? "is" : "closed"} ${Math.abs(z).toFixed(1)} normal swings ${z > 0 ? "above" : "below"} the day's average${Math.abs(z) >= 2 ? ": that is stretched, and stretched prices often drift back toward the average." : z > 0 ? ": buyers have been ahead." : ": sellers have been ahead."}`}</p>` : '<p class="dz-say">The day\'s average price needs volume, which this name does not report.</p>';
+    const o = d.options, opt = !o ? "" : `<article class="dz-card"><header><h4>Option levels</h4><span class="dz-sub">from ${esc(o.from || "")} options</span></header>
+        <div class="dz-big ${o.regime === "positive" ? "up" : "warn"}">${o.regime === "positive" ? "Calm side" : "Jumpy side"}</div>
+        <p class="dz-say">${o.regime === "positive" ? "Dealers' hedging tends to work against moves here, so swings are usually smaller." : "Dealers' hedging tends to add to moves here, so swings are usually bigger."}</p>
+        <dl class="dz-facts"><div><dt>Options ceiling</dt><dd class="num">${dzPx(o.call_wall)}</dd></div><div><dt>Options floor</dt><dd class="num">${dzPx(o.put_wall)}</dd></div><div><dt>Calm / jumpy line</dt><dd class="num">${dzPx(o.flip)}</dd></div><div><dt>Magnet</dt><dd class="num">${dzPx(o.magnet)}</dd></div>
+          ${isNum(o.pc) ? `<div><dt>Puts traded per call</dt><dd class="num">${o.pc.toFixed(2)}<small>${esc(o.pc_mood || "")}</small></dd></div>` : ""}</dl></article>`;
+    const mv = d.plans[dzH].move;
+    const groups = DZ_GROUP.map(([g, title, tip]) => { const rows = d.levels.filter((l) => l.group === g); if (!rows.length) return "";
+      return `<tbody><tr class="gh"><th colspan="4"><b>${title}</b><span>${tip}</span></th></tr>${rows.map((l) => { const [tag, c] = dzReach(l, mv); return `<tr><td>${esc(l.name)}</td><td class="num">${dzPx(l.price)}</td><td class="num ${cls(l.dist_pct)}">${fpct(l.dist_pct)}</td><td><u class="dz-rc ${c}">${tag}</u></td></tr>`; }).join("")}</tbody>`; }).join("");
+    return `<div class="dz-two">
+        <div class="dz-col"><article class="dz-card"><header><h4>Where the trading happened</h4><span class="dz-sub">${live ? "today so far" : esc(d.session_name) + "'s session"} · shares by price</span></header>${prof}
+            <p class="dz-tip">Estimated from 5-minute bars. The shaded band holds about 70% of the shares traded.</p></article>
+          <article class="dz-card"><header><h4>Stretch from the day's average</h4><span class="dz-sub">VWAP and its bands</span></header>${bands}</article></div>
+        <div class="dz-col">${opt}<article class="dz-card"><header><h4>Every level, and why it matters</h4><span class="dz-sub">distance from ${dzPx(d.last)} · ${DZ_HN[dzH]} reach</span></header>
+            <div class="dz-tblw tall"><table class="dz-tbl"><thead><tr><th>Level</th><th>Price</th><th>Away</th><th>Reach</th></tr></thead>${groups}</table></div></article></div>
+      </div>`;
+  }
+  // ---- tab 4: the market behind the name ----
+  function dzMarket(d) {
+    const M = dzMkt && dzMkt.j.status === "ok" ? dzMkt.j : null;
+    if (!M) return `<div class="dz-two"><article class="dz-card"><p class="dz-say">${dzMkt ? "The market backdrop could not load just now. It will try again shortly." : "Reading the four index funds and the eleven sectors…"}</p><div class="wdc-sk dz-sk"></div></article></div>`;
+    const tfs = [["30", "30 min"], ["60", "1 hour"], ["240", "4 hours"], ["D", "Day"]], closed = M.state !== "open";
+    const idx = M.indexes.map((x) => `<tr><td><button type="button" class="lnk" data-dz-sym="${esc(x.symbol)}">${esc(x.symbol)}</button><small>${esc(x.name)}</small></td><td class="num">${dzPx(x.last)}</td><td class="num ${cls(x.chg_pct)}">${fpct(x.chg_pct)}</td>${tfs.map(([k]) => `<td>${dzTrendChip({ trend: x.trend[k] })}</td>`).join("")}<td class="${x.above_vwap ? "up" : "down"}">${x.above_vwap ? "above" : "below"}</td></tr>`).join("");
+    const downs = M.indexes.filter((x) => x.trend[dzH] === "down").length, ups = M.indexes.filter((x) => x.trend[dzH] === "up").length;
+    const idxSay = ups >= 3 ? `On the ${TF_SHORT(dzH)} chart most index funds point up: the market is a tailwind for trades up.` : downs >= 3 ? `On the ${TF_SHORT(dzH)} chart most index funds point down: the market is a tailwind for trades down.` : `On the ${TF_SHORT(dzH)} chart the index funds do not agree: the market gives no help either way.`;
+    const max = Math.max(0.2, ...M.sectors.map((s) => Math.abs(s.chg_pct || 0)));
+    const sec = M.sectors.map((s) => `<li><span>${esc(s.name)}</span><div class="dz-sbar ${cls(s.chg_pct)}"><i style="width:${(Math.abs(s.chg_pct || 0) / max * 50).toFixed(1)}%"></i></div><b class="num ${cls(s.chg_pct)}">${fpct(s.chg_pct)}</b></li>`).join("");
+    const nS = M.sectors.length, vx = M.vix && M.vix.VIX, vday = vx ? vx.last / Math.sqrt(252) : null;
+    const MOOD = { calm: "Calm", normal: "Normal", nervous: "Nervous", stressed: "Stressed" };
+    const ev = (M.events || []).filter((e) => e.country === "USD" || e.impact === "High");
+    const evs = ev.length ? `<ul class="dz-ev">${ev.map((e) => `<li class="${e.impact === "High" ? "hi" : ""}"><time class="num">${dzClk(e.minute)}</time><span>${esc(e.title)}${e.country && e.country !== "USD" ? ` <small>${esc(e.country)}</small>` : ""}</span><em>${e.impact === "High" ? "Big" : e.impact === "Medium" ? "Medium" : "Small"}</em><small>${e.forecast ? "expected " + esc(e.forecast) : ""}${e.previous ? (e.forecast ? " · " : "") + "last " + esc(e.previous) : ""}</small></li>`).join("")}</ul>` : `<p class="dz-say">No US data releases are listed for ${esc(dzDay(M.events_day))} yet.</p>`;
+    const S = (!STATIC_MODE && liveScan && liveScan.rows) ? liveScan : report && report.scan;
+    const movers = ((S && S.rows) || []).filter((x) => x.qualifies !== false && /^[A-Z][A-Z0-9.]{0,9}$/.test(x.ticker)).slice(0, 10).map((x) => { const q = qp(x.ticker, x); return `<button type="button" class="dz-mv" data-dz-sym="${esc(x.ticker)}"><b>${esc(x.ticker)}</b><em class="num ${cls(q.chg)}">${fpct(q.chg, 1)}</em></button>`; }).join("");
+    const rs = d && isNum(d.vs_market) ? `<article class="dz-card"><header><h4>${esc(dzSym)} against the S&P 500</h4><span class="dz-sub">${closed ? esc(d.session_name) : "today"}</span></header>
+        <div class="dz-big ${cls(d.vs_market)}"><span class="num">${fpct(d.vs_market)}</span> <small>${d.vs_market > 0.15 ? "stronger than the market" : d.vs_market < -0.15 ? "weaker than the market" : "moving with the market"}</small></div>
+        <p class="dz-say">${esc(dzSym)} ${fpct(d.chg_pct)} against the S&P 500 fund ${fpct(d.chg_pct - d.vs_market)}. Names that hold up while the market falls, or lag while it rises, are the ones traders single out.</p></article>` : "";
+    return `<div class="dz-two">
+        <div class="dz-col"><article class="dz-card"><header><h4>The four index funds</h4><span class="dz-sub">${closed ? "as of the last close" : "bars to " + esc(dzHM(M.at)) + " ET"}</span></header>
+            <div class="dz-tblw"><table class="dz-tbl idx"><thead><tr><th>Fund</th><th>Price</th><th>Day</th>${tfs.map(([k, l]) => `<th class="${k === dzH ? "sel" : ""}">${l}</th>`).join("")}<th title="Against the day's average price">Day's average</th></tr></thead><tbody>${idx}</tbody></table></div>
+            <p class="dz-say">${idxSay}</p></article>
+          ${rs}
+          <article class="dz-card"><header><h4>Data releases</h4><span class="dz-sub">${esc(dzDay(M.events_day))} · New York time</span></header>${evs}
+            <p class="dz-tip">Prices can jump the second a big number comes out. Many day traders stand aside for the minutes around it.</p></article></div>
+        <div class="dz-col"><article class="dz-card"><header><h4>The eleven sectors</h4><span class="dz-sub">${M.sectors_up} of ${nS} up · ${M.sectors_above_vwap} of ${nS} above their day's average</span></header>
+            ${nS ? `<ul class="dz-sec">${sec}</ul><p class="dz-say">${M.sectors_up >= 8 ? "Almost every sector is up: a broad move, the kind that tends to last." : M.sectors_up <= 3 ? "Almost every sector is down: broad selling." : "A split market: money is moving between sectors, not into or out of stocks as a whole."}</p>` : '<p class="dz-say">Sector data could not load just now.</p>'}</article>
+          ${vx ? `<article class="dz-card"><header><h4>Fear gauge</h4><span class="dz-sub">${term("vix", "VIX")}</span></header>
+            <div class="dz-big ${M.vix.mood === "calm" || M.vix.mood === "normal" ? "" : "warn"}"><span class="num">${fnum(vx.last, 1)}</span> <small>${MOOD[M.vix.mood] || ""}${isNum(vx.prev) ? ` · ${vx.last >= vx.prev ? "up" : "down"} from ${fnum(vx.prev, 1)}` : ""}</small></div>
+            <p class="dz-say">Option prices expect the S&P 500 to move about ${fnum(vday, 1)}% in a day. ${vx.last >= 20 ? "Above 20, swings are bigger and stops get hit more easily." : "Under 20, days are usually orderly."}</p></article>` : ""}
+          ${movers ? `<article class="dz-card"><header><h4>Moving on unusual volume</h4><span class="dz-sub">from the scanner · tap to read one here</span></header><div class="dz-mvs">${movers}</div></article>` : ""}</div>
+      </div>`;
+  }
+  // ---- tab 5: timing and risk ----
+  function dzRiskCalc(d) {
+    const p = d.plans[dzH], up = p.lean !== "down", stopL = up ? p.next_down : p.next_up, tgtL = up ? p.next_up : p.next_down;
+    const def = { entry: d.last, stop: stopL ? stopL.price : null, target: tgtL ? tgtL.price : null };
+    const val = (k) => { const v = parseFloat(dzRisk[k]); return isNum(v) && v > 0 ? v : def[k]; };
+    const entry = val("entry"), stop = val("stop"), target = val("target"), acct = parseFloat(dzRisk.acct), pct = parseFloat(dzRisk.pct);
+    const out = []; let res = "";
+    if (!isNum(entry) || !isNum(stop) || !(acct > 0) || !(pct > 0)) res = '<p class="dz-say">Fill in the account size, the share of it you accept losing, the entry and the exit-if-wrong price.</p>';
+    else if (Math.abs(entry - stop) < 1e-9) res = '<p class="dz-say">The entry and the exit-if-wrong price are the same.</p>';
+    else { const long = stop < entry, rps = Math.abs(entry - stop), budget = acct * pct / 100, shares = Math.floor(budget / rps), cost = shares * entry, reward = isNum(target) ? (long ? target - entry : entry - target) : null, rr = reward != null ? reward / rps : null;
+      const tf = p.charts.time, noise = d.noise[tf] != null ? d.noise[tf] : d.noise["60"], mv = p.move;
+      if (isNum(noise) && rps < noise) out.push(`The exit is ${dzUsd(rps)} from the entry: closer than one normal ${TF_SHORT(tf)} candle (${dzUsd(noise)}). Ordinary wiggle can reach it.`);
+      if (reward != null && reward <= 0) out.push(`The target is on the wrong side of the entry for a trade ${long ? "up" : "down"}.`);
+      if (rr != null && rr > 0 && rr < 1.5) out.push(`The possible gain is ${rr.toFixed(1)} times the possible loss. Below about 2, a trader has to be right most of the time just to break even.`);
+      if (mv && reward != null && reward > 0 && reward / entry * 100 > mv.big_pct) out.push(`The target is ${(reward / entry * 100).toFixed(2)}% away: more than a big ${DZ_HN[dzH]} move for ${esc(dzSym)} (${mv.big_pct.toFixed(2)}%).`);
+      if (cost > acct) out.push(`${shares.toLocaleString("en-US")} shares cost ${dzUsd(cost)}, more than the account. Without borrowing, the most it can hold is ${Math.floor(acct / entry).toLocaleString("en-US")} shares.`);
+      res = `<dl class="dz-facts three"><div><dt>Trade direction</dt><dd class="txt ${long ? "up" : "down"}">${long ? "Up (buy first)" : "Down (sell first)"}</dd></div>
+          <div><dt>Shares</dt><dd class="num">${shares.toLocaleString("en-US")}<small>${dzUsd(cost)} at the entry</small></dd></div>
+          <div><dt>Most you lose</dt><dd class="num down">${dzUsd(shares * rps)}<small>${dzUsd(rps)} a share</small></dd></div>
+          <div><dt>Gain at the target</dt><dd class="num ${reward > 0 ? "up" : ""}">${reward != null && reward > 0 ? dzUsd(shares * reward) : "n/a"}<small>${reward != null && reward > 0 ? dzUsd(reward) + " a share" : ""}</small></dd></div>
+          <div><dt>Gain for each $1 risked</dt><dd class="num ${rr >= 2 ? "up" : rr != null && rr < 1 ? "down" : ""}">${rr != null && rr > 0 ? "$" + rr.toFixed(1) : "n/a"}</dd></div>
+          <div><dt>Budget for this trade</dt><dd class="num">${dzUsd(budget)}<small>${fnum(pct, pct % 1 ? 1 : 0)}% of the account</small></dd></div></dl>
+        ${out.length ? `<ul class="dz-warns">${out.map((x) => `<li>${x}</li>`).join("")}</ul>` : ""}`; }
+    const inp = (k, lab, ph, pre) => `<label><span>${lab}</span><div>${pre === "$" ? "<i>$</i>" : ""}<input type="text" inputmode="decimal" data-dz-risk="${k}" value="${esc(dzRisk[k])}" placeholder="${isNum(ph) ? dzPx(ph) : ""}" autocomplete="off" maxlength="12">${pre === "%" ? "<i>%</i>" : ""}</div></label>`;
+    return `<article class="dz-card dz-risk"><header><h4>Size a trade</h4><span class="dz-sub">a calculator, not a signal</span></header>
+        <div class="dz-form">${inp("acct", "Account size", null, "$")}${inp("pct", "Share you accept losing", null, "%")}${inp("entry", "Entry price", def.entry, "$")}${inp("stop", "Exit if wrong", def.stop, "$")}${inp("target", "Target", def.target, "$")}</div>
+        <div id="dz-risk-out">${res}</div>
+        <p class="dz-tip">Blank boxes use the price now and the nearest levels${stopL ? ` (${esc(stopL.name)} and ${tgtL ? esc(tgtL.name) : "no level beyond"})` : ""}. Type your own numbers to replace them. Your account size stays in this browser.</p></article>`;
+  }
+  function dzTiming(d) {
+    const ck = d.clock || [], max = Math.max(0.01, ...ck.map((c) => c.move || 0)), live = d.state === "live", nowB = live ? Math.floor((Math.min(959, d.minute) - 570) / 30) * 30 + 570 : -1;
+    const bars = ck.map((c) => `<div class="${c.m === nowB ? "now" : ""}" title="${dzClk(c.m)} to ${dzClk(c.m + 30)}: usual move ${fnum(c.move, 2)}%${isNum(c.vol) ? ", " + fnum(c.vol, 0) + "% of the day's volume" : ""}"><em class="num">${fnum(c.move, 2)}</em><i style="height:${Math.max(4, c.move / max * 100).toFixed(1)}%"></i><span>${c.m % 60 === 0 ? dzClk(c.m).replace(":00", "") : c.m === 570 ? "9:30" : ""}</span></div>`).join("");
+    const top = ck.length ? ck.reduce((a, b) => (b.move > a.move ? b : a)) : null, low = ck.length ? ck.reduce((a, b) => (b.move < a.move ? b : a)) : null, first = ck[0];
+    const ckSay = top && low ? `${esc(dzSym)} usually moves most between ${dzClk(top.m)} and ${dzClk(top.m + 30)} (${fnum(top.move, 2)}%) and least between ${dzClk(low.m)} and ${dzClk(low.m + 30)} (${fnum(low.move, 2)}%).${first && isNum(first.vol) ? ` The first half hour carries about ${fnum(first.vol, 0)}% of the day's volume.` : ""}` : "";
+    const hist = DZ_H.map(([k, l]) => { const mv = d.plans[k].move; if (!mv) return ""; const w = (x) => (x / mv.n * 100).toFixed(1);
+      return `<li class="${k === dzH ? "sel" : ""}"><b>${l}</b><div class="dz-udb" role="img" aria-label="${mv.up} up, ${mv.flat} flat, ${mv.down} down"><i class="u" style="width:${w(mv.up)}%"></i><i class="f" style="width:${w(mv.flat)}%"></i><i class="d" style="width:${w(mv.down)}%"></i></div><span class="num"><u class="up">${mv.up} up</u> · ${mv.flat} flat · <u class="down">${mv.down} down</u></span><em class="num">usual ±${mv.typical_pct.toFixed(2)}% · big ±${mv.big_pct.toFixed(2)}%</em></li>`; }).join("");
+    const from = live ? dzClk(Math.max(570, d.minute)) : "the open";
+    const sess = [["Opening rush", 570, 600], ["Morning trend", 600, 690], ["Midday lull", 690, 810], ["Afternoon build", 810, 900], ["Power hour", 900, 960]].map(([n, a, b]) => `<span class="${live && d.minute >= a && d.minute < b ? "now" : ""}" style="flex:${b - a}"><b>${n}</b><i>${dzClk(a).replace(" am", "").replace(" pm", "")}</i></span>`).join("");
+    return `<div class="dz-two">
+        <div class="dz-col"><article class="dz-card"><header><h4>When ${esc(dzSym)} moves</h4><span class="dz-sub">usual move per half hour, % · last ${d.sessions_used} sessions</span></header>
+            <div class="dz-clock">${bars}</div><div class="dz-sess">${sess}</div><p class="dz-say">${ckSay}</p></article>
+          <article class="dz-card"><header><h4>From ${esc(from)}, in earlier sessions</h4><span class="dz-sub">how ${esc(dzSym)} finished each window</span></header>
+            <ul class="dz-hist">${hist}</ul><p class="dz-tip">A count of what happened, not odds for today. When up and down are close to even, the clock alone tells you nothing about direction.</p></article></div>
+        <div class="dz-col">${dzRiskCalc(d)}</div>
+      </div>`;
+  }
+  function secDayZone() {
+    const hit = dzData[dzSym], d = dzOk();
+    if (!hit) loadDz(dzSym); if (dzTab === "market" && !dzMkt) loadDzMkt();
+    let body;
+    if (STATIC_MODE) body = '<div class="dz-empty"><b>Sign in to open the Day Trader Zone</b><p>It reads live 5-minute bars, which the saved copy of the site does not carry.</p></div>';
+    else if (!hit) body = `<div class="dz-steps">${[1, 2, 3].map(() => '<article class="dz-step"><div class="wdc-sk dz-sk"></div></article>').join("")}</div><div class="dz-empty"><p>Reading ${esc(dzSym)}'s last 60 days of 5-minute bars…</p></div>`;
+    else if (!d) body = `<div class="dz-empty"><b>${hit.j.status === "error" ? `${esc(dzSym)} could not load just now` : `No 5-minute history for ${esc(dzSym)}`}</b><p>${hit.j.status === "error" ? "The price feed did not answer. It will try again when you press Refresh." : "The zone reads US stocks and ETFs, such as SPY, QQQ or NVDA. For the S&P 500 or Nasdaq-100 futures type ES or NQ."}</p><div class="wl-sugg">${["SPY", "QQQ", "NVDA", "TSLA", "AAPL", "ES"].map((t) => `<button type="button" data-dz-sym="${t}">${t}</button>`).join("")}</div></div>`;
+    else body = dzHero(d) + (dzTab === "chart" ? dzChartTab(d) : dzTab === "levels" ? dzLevels(d) : dzTab === "market" ? dzMarket(d) : dzTab === "timing" ? dzTiming(d) : dzPlan(d));
+    const foot = dzTab === "plan" ? "Read in this order: is it a good time, which way is it leaning, how far can it go. Prices: Yahoo Finance 5-minute bars, regular session only; some names run up to 15 minutes behind. Usual moves are measured on each name's own earlier sessions. This describes the market; it does not tell anyone to buy or sell. Information, not advice."
+      : "Yahoo Finance 5-minute bars, regular session only. This describes the market; it does not tell anyone to buy or sell. Information, not advice.";
+    return `<section class="dz" data-dz>${dzBar()}${body}<p class="dz-foot">${foot}</p></section>`;
+  }
+  document.addEventListener("click", (e) => {
+    if (currentView !== "dayzone") return;
+    const s = e.target.closest("[data-dz-sym]"); if (s) { dzGo(s.getAttribute("data-dz-sym")); return; }
+    const h = e.target.closest("[data-dz-h]"); if (h) { dzH = h.getAttribute("data-dz-h"); dzRisk.stop = dzRisk.target = ""; dzSave(); rerenderDz(); return; }
+    const t = e.target.closest("[data-dz-tab]"); if (t) { dzTab = t.getAttribute("data-dz-tab"); rerenderDz(); const v = $("#app .view"); if (v) v.scrollTop = 0; return; }
+    if (e.target.closest("[data-dz-refresh]")) { loadDz(dzSym, true); if (dzTab === "market") loadDzMkt(true); rerenderDz(); return; }
+    if (e.target.closest("[data-dz-why]")) { dzWhy = !dzWhy; const em = e.target.closest("summary").querySelector("em"); if (em) em.textContent = dzWhy ? "Hide the detail" : "What each check means"; }
+  });
+  document.addEventListener("submit", (e) => { const fm = e.target.closest("[data-dz-find]"); if (!fm) return; e.preventDefault(); dzGo(fm.querySelector("input").value); });
+  document.addEventListener("input", (e) => {
+    const inp = e.target.closest && e.target.closest("[data-dz-risk]"); if (!inp) return;
+    dzRisk[inp.getAttribute("data-dz-risk")] = inp.value.replace(/[^0-9.]/g, ""); dzSave();
+    const d = dzOk(), out = $("#dz-risk-out"); if (!d || !out) return;
+    const tmp = document.createElement("div"); tmp.innerHTML = dzRiskCalc(d); const fresh = tmp.querySelector("#dz-risk-out"); if (fresh) out.innerHTML = fresh.innerHTML;
+  });
+
   function viewHtml(r) {
     switch (currentView) {
       case "home": return `<div class="view home"><div class="col-main">${secOverview(r)}</div>${secToday(r)}</div>`;
       case "live": return `<div class="view home live"><div class="col-main">${secLive(r)}</div>${secToday(r)}</div>`;
       case "liveview": return `<div class="view home liveview"><div class="col-main">${secLiveViewHead(r)}${secBrief(r)}<div class="home-hero">${secBigMoney(r)}${secVoices(r)}</div>${secCrowd(r)}${secPros(r)}${secOdds(r)}<div class="home-top">${moodPanel(r)}${verdictPanel(r)}</div>${secRunners(r)}${secMeaning(r)}</div>${secToday(r)}</div>`;
       case "charts": if (!(user && user.role === "admin")) { currentView = "home"; return viewHtml(r); } return `<div class="view one chs-view">${secCharts()}</div>`;
+      case "dayzone": if (!dzOpen()) { currentView = "home"; return viewHtml(r); } return `<div class="view one dz-view">${secDayZone()}</div>`;
       case "map": setTimeout(() => { mountMap(); if (!mapData && !mapBusy && mapSym) loadMap(mapSym); }, 0); return `<div class="view one cm-view">${secMap()}</div>`;
       case "record": if (!(user && user.role === "admin")) { currentView = "home"; return viewHtml(r); } return `<div class="view one">${secRecord()}</div>`;
       case "earnings": return `<div class="view one ea-view">${secEarningsCal()}</div>`;
@@ -4959,6 +5782,7 @@
   function switchView(k) {
     if (!VIEWS.some((v) => v[0] === k)) return;
     if (ADMIN_VIEWS.includes(k) && !(user && user.role === "admin")) return;
+    if (k === "dayzone" && !dzOpen()) return;
     if (k === "record") loadRecord();
     if (k === "check") loadCheck();
     if (k === "desk") { loadDesk(); if (!deskScan && user && user.role === "admin") loadDeskScan(false); }
@@ -5191,6 +6015,7 @@
     setInterval(pollDirection, 60000);
     setInterval(() => { if (currentView === "check") loadCheck(); }, 60000);
     setInterval(() => { if (currentView === "desk") loadDesk(); }, 300000);
+    setInterval(dzTick, 20000);
     setTimeout(pollDirection, 3000);
     setInterval(pollCrowd, 300000);
     setInterval(pollOdds, 600000);

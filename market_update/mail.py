@@ -151,9 +151,10 @@ def logo_img(width: int = 150) -> str:
     return f'<img src="cid:{LOGO_CID}" width="{width}" alt="OneView" style="display:block;width:{width}px;height:auto;border:0;outline:none">'
 
 
-def send(to: str, subject: str, text: str, html: str | None = None, unsubscribe_url: str | None = None) -> str:
+def send(to: str, subject: str, text: str, html: str | None = None, unsubscribe_url: str | None = None, reply_to: str | None = None) -> str:
     """Send one message. Returns the transport used; raises on failure or when unconfigured.
-    `unsubscribe_url` adds the List-Unsubscribe headers that Gmail and Outlook use for inbox placement."""
+    `unsubscribe_url` adds the List-Unsubscribe headers that Gmail and Outlook use for inbox placement.
+    `reply_to` sends replies to another mailbox than the sender's."""
     p = provider()
     name, addr = _from()
     extra = {"List-Unsubscribe": f"<{unsubscribe_url}>", "List-Unsubscribe-Post": "List-Unsubscribe=One-Click"} if unsubscribe_url else {}
@@ -167,20 +168,22 @@ def send(to: str, subject: str, text: str, html: str | None = None, unsubscribe_
     if p == "resend":
         r = requests.post("https://api.resend.com/emails", timeout=20,
                           headers={"Authorization": f"Bearer {os.environ['MU_RESEND_API_KEY']}", "Content-Type": "application/json"},
-                          json={"from": sender, "to": [to], "subject": subject, "text": text, "html": html or text, "headers": extra})
+                          json={"from": sender, "to": [to], "subject": subject, "text": text, "html": html or text, "headers": extra, **({"reply_to": reply_to} if reply_to else {})})
         if r.status_code >= 300:
             raise RuntimeError(f"Resend {r.status_code}: {r.text[:200]}")
         return p
     if p == "sendgrid":
         r = requests.post("https://api.sendgrid.com/v3/mail/send", timeout=20,
                           headers={"Authorization": f"Bearer {os.environ['MU_SENDGRID_API_KEY']}", "Content-Type": "application/json"},
-                          json={"personalizations": [{"to": [{"email": to}]}], "from": {"email": addr, "name": name}, "subject": subject, "headers": extra,
+                          json={"personalizations": [{"to": [{"email": to}]}], "from": {"email": addr, "name": name}, "subject": subject, "headers": extra, **({"reply_to": {"email": reply_to}} if reply_to else {}),
                                 "content": [{"type": "text/plain", "value": text}] + ([{"type": "text/html", "value": html}] if html else [])})
         if r.status_code >= 300:
             raise RuntimeError(f"SendGrid {r.status_code}: {r.text[:200]}")
         return p
     msg = EmailMessage()
     msg["Subject"], msg["From"], msg["To"] = subject, sender, to
+    if reply_to:
+        msg["Reply-To"] = reply_to
     for k, v in extra.items():
         msg[k] = v
     msg.set_content(text)

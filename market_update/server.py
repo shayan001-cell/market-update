@@ -851,10 +851,11 @@ async def api_report() -> JSONResponse:
 
 
 @app.get("/api/status")
-async def api_status() -> dict[str, Any]:
+async def api_status(request: Request) -> dict[str, Any]:
     r = state["report"]
     now = time.time()
     return {
+        "local": _on_this_mac(request),          # this machine's own browser, not a visitor through the public address
         "building": state["building"],
         "build_id": r["build_id"] if r else None,
         "generated_at": r["generated_at"] if r else None,
@@ -1126,6 +1127,25 @@ def _client_ip(request: Request) -> str:
 
 _instant_hits: dict[str, list[float]] = {}
 INSTANT_PER_IP_HOUR = 12
+_PROXY_HEADERS = ("x-forwarded-for", "x-forwarded-host", "x-forwarded-proto", "x-real-ip", "forwarded", "via", "cf-connecting-ip",
+                  "cf-ray", "cdn-loop", "tailscale-user-login", "tailscale-funnel-request")
+
+
+def _on_this_mac(request: Request) -> bool:
+    """True only for a browser on this machine talking straight to the server (http://127.0.0.1:8000).
+
+    Both public routes, the Tailscale Funnel and the Cloudflare tunnel, also reach the server from 127.0.0.1, but
+    they always add forwarding headers that a visitor cannot remove. Any of those headers, a public host name, or a
+    page from another site making the request means it did not come from this machine's own OneView page."""
+    if (request.client.host if request.client else "") not in ("127.0.0.1", "::1"):
+        return False
+    h = request.headers
+    if any(h.get(k) for k in _PROXY_HEADERS):
+        return False
+    if (h.get("host") or "").rsplit(":", 1)[0].lower() not in ("127.0.0.1", "localhost"):
+        return False
+    origin = h.get("origin")
+    return not origin or re.fullmatch(r"http://(127\.0\.0\.1|localhost)(:\d+)?", origin) is not None
 
 
 @app.post("/api/auth/request")
@@ -1137,6 +1157,19 @@ async def auth_request(request: Request, payload: dict[str, Any] = Body(...)) ->
         raise HTTPException(status_code=400, detail="tick the box to confirm OneView is for information and entertainment only")
     db.record_agreement(email, config.TERMS_VERSION, _client_ip(request), request.headers.get("user-agent", ""))
     owner = email in config.ADMIN_EMAILS
+    if owner and _on_this_mac(request):
+        # The owner at this machine's own keyboard: no emailed link (the mail service has been refusing them).
+        # From the public address the link is still required, so nobody outside can become admin this way.
+        db.ensure_user(email)
+        db.touch_login(email)
+        ua = request.headers.get("user-agent", "")
+        db.log_activity(email, "login", f"owner on this machine · {ua[:80]}")
+        log.info("owner sign-in on this machine (no email link)")
+        cookie = _sign(f"{email}|{time.time() + SESSION_DAYS * 86400}")
+        db.open_session(cookie, email, SESSION_DAYS * 86400, ua, verified=True)
+        resp = JSONResponse({"status": "instant", "token": cookie, "email": email}, headers={"Cache-Control": "no-store"})
+        resp.set_cookie(SESSION_COOKIE, cookie, max_age=SESSION_DAYS * 86400, httponly=True, samesite="lax")
+        return resp
     if owner or not instant_login_on():
         issued = await _issue_link(request, email)
         if owner and issued["status"] != "sent":
@@ -2850,6 +2883,35 @@ async def api_day_trader_zone(sym: str, request: Request, tf: str = "5") -> JSON
     except Exception as e:  # noqa: BLE001
         log.warning("day trader zone %s %s: %s", sym, tf, e)
         return JSONResponse({"status": "error"}, status_code=502)
+    return JSONResponse(out, headers={"Cache-Control": "no-store"})
+
+
+@app.get("/api/dayzone-market")
+async def api_dayzone_market(request: Request) -> JSONResponse:
+    """The backdrop for the Day Trader Zone: index funds on four charts, the sectors, the VIX and the day's data releases."""
+    if not _session_email(request):
+        raise HTTPException(status_code=401, detail="sign in first")
+    from . import dayzone
+    try:
+        out = await asyncio.to_thread(dayzone.market, state.get("gamma"))
+    except Exception as e:  # noqa: BLE001
+        log.warning("day zone market: %s", e)
+        return JSONResponse({"status": "error"}, status_code=502)
+    return JSONResponse(out, headers={"Cache-Control": "no-store"})
+
+
+@app.get("/api/dayzone/{sym}")
+async def api_dayzone(sym: str, request: Request) -> JSONResponse:
+    """One name read for 30-minute, 1-hour and 4-hour trades: session, four charts, levels, usual moves, checklist."""
+    if not _session_email(request):
+        raise HTTPException(status_code=401, detail="sign in first")
+    from . import dayzone
+    sym = re.sub(r"[^A-Z0-9.\-]", "", sym.upper())[:12]
+    try:
+        out = await asyncio.to_thread(dayzone.read, sym, state.get("gamma"))
+    except Exception as e:  # noqa: BLE001
+        log.warning("day zone %s: %s", sym, e)
+        return JSONResponse({"status": "error", "symbol": sym}, status_code=502)
     return JSONResponse(out, headers={"Cache-Control": "no-store"})
 
 
