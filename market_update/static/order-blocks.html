@@ -65,7 +65,7 @@
   .cnt.bear .v{color:var(--ob-dn-neon);text-shadow:0 0 16px rgba(255,77,99,.4);}
   .cnt .tri{font-size:12px;} .cnt.bull .tri{color:var(--ob-up-neon);} .cnt.bear .tri{color:var(--ob-dn-neon);}
   /* ---- main grid ---- */
-  main{flex:1;min-height:0;overflow:hidden;display:grid;grid-template-columns:218px 1fr minmax(300px, 0.9fr);gap:0;}
+  main{flex:1;min-height:0;overflow:hidden;display:grid;grid-template-columns:196px 1fr minmax(404px, 1.12fr);gap:0;}
   @media(max-width:1080px){main{grid-template-columns:1fr;}
     .mid{min-height:260px;order:-1;} .sectors-panel{order:0;} }
   .panel{padding:14px 16px;}
@@ -90,7 +90,9 @@
   .node .pair .u{color:var(--ob-up-neon);} .node .pair .d{color:var(--ob-dn-neon);}
   .midlabel{position:absolute;left:14px;bottom:10px;font-family:"Geist Mono",monospace;font-size:11px;
     color:var(--ob-dim);letter-spacing:1px;}
-  .axis{position:absolute;left:10px;top:14px;display:flex;flex-direction:column;gap:2px;font-family:"Geist Mono",monospace;
+  .node,.axis,.midlabel{display:none;}   /* axes + node are drawn on the canvas now */
+  .rcard.hot{box-shadow:0 0 0 1px rgba(140,175,205,.55),0 0 18px rgba(140,175,205,.3);}
+  .axis{position:absolute;left:10px;top:14px;display:none;flex-direction:column;gap:2px;font-family:"Geist Mono",monospace;
     font-size:11px;color:var(--ob-dim);}
   /* ---- right cards ---- */
   .cards-panel{border-left:1px solid var(--ob-line);min-height:0;overflow-y:auto;overflow-x:hidden;padding:0 14px 14px;
@@ -169,6 +171,51 @@
   .tcard.buy .mb i{background:linear-gradient(90deg,var(--ob-up),var(--ob-up-neon));}
   .tcard.sell .mb i{background:linear-gradient(90deg,var(--ob-dn),var(--ob-dn-neon));}
   .bcol .empty{font-size:12px;color:var(--ob-dim);padding:6px 2px;}
+  /* ---- flow-by-sector groups ---- */
+  .secgrp{border-radius:10px;background:linear-gradient(180deg, rgba(18,26,35,.88), rgba(10,15,21,.92));
+    border:1px solid rgba(90,130,165,.24);margin-bottom:9px;overflow:hidden;transition:border-color .15s,box-shadow .2s;}
+  .secgrp.pos{border-left:3px solid var(--ob-up);} .secgrp.neg{border-left:3px solid var(--ob-dn);}
+  .secgrp.hot{border-color:rgba(140,175,205,.65);box-shadow:0 0 0 1px rgba(140,175,205,.25),0 8px 24px rgba(0,0,0,.4);}
+  .sgh{display:flex;align-items:center;justify-content:space-between;padding:8px 11px;
+    background:linear-gradient(to right, rgba(255,255,255,.05), transparent);border-bottom:1px solid rgba(90,130,165,.2);}
+  .sgh .sgn{font-family:Sora,sans-serif;font-weight:700;font-size:14px;color:#f2f6fb;}
+  .sgh .sgf{font-family:"Geist Mono",monospace;font-size:13px;font-weight:600;}
+  .secgrp.pos .sgf{color:var(--ob-up-neon);} .secgrp.neg .sgf{color:var(--ob-dn-neon);}
+  .sgl{padding:8px 10px;display:flex;flex-direction:column;gap:6px;}
+  .sgl .empty{font-size:12px;color:var(--ob-dim);padding:4px 2px;}
+  /* ---- ranked movers grid (order-block style) ---- */
+  .ranksec{position:relative;border-radius:6px;padding:14px 12px;margin-bottom:12px;background:rgba(5,9,13,.5);}
+  .ranksec.bull{box-shadow:inset 0 0 0 1px rgba(43,189,126,.22);}
+  .ranksec.bear{box-shadow:inset 0 0 0 1px rgba(240,97,109,.22);}
+  .br{position:absolute;width:13px;height:13px;pointer-events:none;}
+  .ranksec.bull .br{border-color:var(--ob-up-neon);} .ranksec.bear .br{border-color:var(--ob-dn-neon);}
+  .br.tl{top:5px;left:5px;border-top:2px solid;border-left:2px solid;}
+  .br.tr{top:5px;right:5px;border-top:2px solid;border-right:2px solid;}
+  .br.bl{bottom:5px;left:5px;border-bottom:2px solid;border-left:2px solid;}
+  .br.brr{bottom:5px;right:5px;border-bottom:2px solid;border-right:2px solid;}
+  .rcols{display:grid;grid-template-columns:0.8fr 0.85fr 1fr 1.3fr;gap:7px;align-items:start;}
+  .rcol{display:flex;flex-direction:column;gap:7px;min-width:0;}
+  .rcard{position:relative;display:block;width:100%;text-align:left;cursor:pointer;border-radius:6px;overflow:hidden;
+    padding:7px 8px;background:#060b10;border:1px solid var(--ob-line);font-family:inherit;color:inherit;
+    transition:transform .1s,border-color .15s,box-shadow .15s;}
+  .rcard.bull{border-color:rgba(43,189,126,.3);} .rcard.bear{border-color:rgba(240,97,109,.3);}
+  .rcard:hover{transform:translateY(-1px);}
+  .rcard.bull:hover{border-color:var(--ob-up-neon);box-shadow:0 0 14px rgba(57,245,166,.2);}
+  .rcard.bear:hover{border-color:var(--ob-dn-neon);box-shadow:0 0 14px rgba(255,77,99,.2);}
+  .rcard .rk{position:absolute;top:5px;right:6px;font-family:"Geist Mono",monospace;font-size:11px;color:var(--ob-dim);}
+  .rcard .rtop{display:flex;flex-direction:column;gap:1px;padding-right:18px;}
+  .rcard .rsym{font-family:Sora,sans-serif;font-weight:700;font-size:13px;color:#eef3f8;line-height:1.05;}
+  .rcard .rpc{font-family:"Geist Mono",monospace;font-size:12px;}
+  .rcard.bull .rpc{color:var(--ob-up-neon);} .rcard.bear .rpc{color:var(--ob-dn-neon);}
+  .rcard .rstars{font-size:11px;letter-spacing:1px;margin-top:3px;}
+  .rcard.bull .rstars{color:var(--ob-up-neon);} .rcard.bear .rstars{color:var(--ob-dn-neon);}
+  .rcard .rbars{display:flex;flex-direction:column;gap:1px;margin-top:6px;}
+  .rcard .rbars i{display:block;height:2px;border-radius:1px;min-width:3px;}
+  .rcard.bull .rbars i{background:linear-gradient(90deg,rgba(43,189,126,.45),var(--ob-up-neon));}
+  .rcard.bear .rbars i{background:linear-gradient(90deg,rgba(240,97,109,.45),var(--ob-dn-neon));}
+  .rcard .rpx{display:block;margin-top:6px;font-family:"Geist Mono",monospace;font-size:11px;color:#c7d2df;
+    background:rgba(255,255,255,.045);border:1px solid var(--ob-line);border-radius:4px;padding:2px 6px;text-align:right;}
+  .rcard.t0{padding:9px 10px;} .rcard.t0 .rsym{font-size:16px;} .rcard.t0 .rpc{font-size:13px;}
   #obtip{position:fixed;z-index:40;pointer-events:none;min-width:152px;padding:9px 11px;border-radius:10px;
     background:linear-gradient(180deg,rgba(12,18,25,.98),rgba(7,11,16,.98));border:1px solid rgba(120,160,195,.3);
     box-shadow:0 12px 34px rgba(0,0,0,.6);}
@@ -216,6 +263,12 @@
   .nw .nws{display:block;font-family:"Geist Mono",monospace;font-size:11px;color:var(--ob-dim);margin-top:2px;}
   .nw:hover .nwt{color:var(--ob-up-neon);}
   .nonews{font-size:12px;color:var(--ob-muted);line-height:1.38;}
+  .play{margin:14px 0;border-radius:12px;border:1px solid var(--ob-line);background:#04070b;padding:14px 16px;}
+  .play .ph2{font-family:Sora,sans-serif;font-weight:700;font-size:13px;margin-bottom:9px;}
+  .play ol.plist{margin:0;padding-left:18px;} .play ol.plist li{font-size:13px;color:#cdd8e6;margin:5px 0;line-height:1.4;}
+  .play .pstatus{margin-top:11px;font-size:13px;color:#eef3f8;background:rgba(120,160,195,.08);border:1px solid var(--ob-line);border-radius:8px;padding:9px 11px;}
+  .play .pcaveat{margin-top:10px;font-size:11.5px;color:var(--ob-muted);line-height:1.4;}
+  .play b{color:#fff;}
   .ie{display:none;}
   footer.ie2{font-size:10.5px;color:var(--ob-dim);text-align:center;padding:9px 20px;border-top:1px solid var(--ob-line);background:rgba(6,10,15,.5);}
   @media(prefers-reduced-motion:reduce){.scan::after{animation:none;display:none;}}
@@ -263,8 +316,8 @@
     </section>
 
     <section class="panel cards-panel" id="cardsPanel" hidden>
-      <div class="cardhead">Buyers &amp; sellers by sector<span class="ln"></span></div>
-      <div id="sectorList"></div>
+      <div class="cardhead">Flow by sector &rarr; top movers<span class="ln"></span></div>
+      <div id="sectorFlow"></div>
     </section>
   </main>
 
@@ -284,7 +337,7 @@ const reduce = matchMedia("(prefers-reduced-motion:reduce)").matches;
 function seed(str){let h=2166136261;for(let i=0;i<str.length;i++){h^=str.charCodeAt(i);h=Math.imul(h,16777619);}return()=>{h+=0x6D2B79F5;let t=Math.imul(h^h>>>15,1|h);t=(t+Math.imul(t^t>>>7,61|t))^t;return((t^t>>>14)>>>0)/4294967296;};}
 
 /* ========== background flow field ========== */
-let STRANDS = [], NODE = {u:0,d:0}, HOVER=null, tip=null;
+let STRANDS = [], NODE = {u:0,d:0}, HOVER=null, tip=null, PATHMAX=1;
 const BULL_MAX=9, BEAR_MAX=6;
 const fx = $("fx"), fctx = fx.getContext("2d");
 let W=0,H=0,DPR=Math.min(2,devicePixelRatio||1);
@@ -296,12 +349,11 @@ let FLOW={x0:0,x1:0,y0:0,y1:0};
 addEventListener("resize", sizeFx);
 
 function buildStrands(d){
-  const secs=(d.sectors||[]);
-  const maxF=Math.max(0.01,...secs.map(s=>Math.abs(s.flow||0)));
-  const mk=(arr,side)=>arr.map((x,i,a)=>({d:x, side, strength:clamp(Math.abs(x.flow||0)/maxF,0.1,1),
-    spread:(i+0.5)/Math.max(1,a.length), phase:Math.random()*6.28, amp:5+Math.random()*9,
-    speed:(0.4+Math.random()*0.7)*(reduce?0:1), part:Math.random()}));
-  STRANDS=[...mk(secs.filter(s=>(s.flow||0)>=0),"bull"), ...mk(secs.filter(s=>(s.flow||0)<0),"bear")];
+  const ps=(d.paths||[]).filter(p=>p.pts&&p.pts.length>1);
+  let mx=0.01; ps.forEach(p=>p.pts.forEach(v=>{const a=Math.abs(v);if(a>mx)mx=a;}));
+  PATHMAX=mx;
+  STRANDS=ps.map(p=>({symbol:p.symbol, sector:p.sector, side:p.side,
+    final:(p.final!=null?p.final:p.pts[p.pts.length-1]), raw:p.pts}));
   NODE={u:d.breadth?d.breadth.bullish:0, d:d.breadth?d.breadth.bearish:0};
 }
 function ease(t){return t<.5?2*t*t:1-Math.pow(-2*t+2,2)/2;}
@@ -320,59 +372,79 @@ function strandY(s,t){
 function drawFx(time){
   fctx.clearRect(0,0,W,H);
   const F=FLOW;
-  // faint grid
+  const axL=32, axB=20, padT=10, nodeW=58;
+  const px0=F.x0+axL, px1=F.x1-nodeW, py0=F.y0+padT, py1=F.y1-axB, midY=(py0+py1)/2, plotH=(py1-py0);
+  const nodeX=F.x1-nodeW*0.5;
+  const yv=(v)=>midY-(v/PATHMAX)*(plotH*0.46);
+  // vertical grid
   fctx.lineWidth=1; fctx.strokeStyle="rgba(96,140,170,.05)";
-  for(let gx=F.x0;gx<=F.x1;gx+=46){fctx.beginPath();fctx.moveTo(gx,F.y0);fctx.lineTo(gx,F.y1);fctx.stroke();}
-  for(let gy=F.y0;gy<=F.y1;gy+=46){fctx.beginPath();fctx.moveTo(F.x0,gy);fctx.lineTo(F.x1,gy);fctx.stroke();}
-  // zero line
-  const mid=(F.y0+F.y1)/2;
-  fctx.strokeStyle="rgba(150,170,195,.16)";fctx.beginPath();fctx.moveTo(F.x0,mid);fctx.lineTo(F.x1,mid);fctx.stroke();
-  const T=time*0.001;
+  for(let gx=px0;gx<=px1+1;gx+=48){fctx.beginPath();fctx.moveTo(gx,py0);fctx.lineTo(gx,py1);fctx.stroke();}
+  // value ticks + labels (ADR units)
+  fctx.font="10px 'Geist Mono',monospace"; fctx.textAlign="left";
+  [1,0.5,0,-0.5,-1].forEach(fr=>{const v=fr*PATHMAX, y=yv(v);
+    fctx.strokeStyle=fr===0?"rgba(150,170,195,.2)":"rgba(120,150,180,.07)";
+    fctx.beginPath();fctx.moveTo(px0,y);fctx.lineTo(px1,y);fctx.stroke();
+    fctx.fillStyle="rgba(130,145,165,.6)";fctx.fillText((v>=0?"+":"")+v.toFixed(1),F.x0+2,y+3);});
+  // time axis
+  const times=["9:30","11:00","12:30","14:00","16:00"];
+  fctx.fillStyle="rgba(130,145,165,.55)";
+  times.forEach((lb,i)=>{const x=px0+(px1-px0)*(i/(times.length-1));fctx.fillText(lb,x-(i===0?0:i===times.length-1?26:13),py1+14);});
   for(const s of STRANDS){
-    const up=s.side==="bull", neon=up?"57,245,166":"255,77,99";
-    const N=42; let pts=[];
-    for(let i=0;i<=N;i++){const t=i/N;
-      const x=F.x0+(F.x1-F.x0)*t;
-      const tn=0.46, env=t<tn?Math.sin(t/tn*Math.PI):Math.sin((t-tn)/(1-tn)*Math.PI);
-      const wobble=Math.sin(t*6 - T*s.speed*2.2 + s.phase)*s.amp*env*0.6;   // taper to 0 at the node so every strand hooks cleanly through it
-      pts.push([x, strandY(s,t)+wobble]);
-    }
+    const col=s.side==="bullish"?"57,245,166":s.side==="bearish"?"255,77,99":"120,140,165";
+    const n=s.raw.length; let pts=[];
+    for(let i=0;i<n;i++)pts.push([px0+(px1-px0)*(i/(n-1)), yv(s.raw[i])]);
+    pts.push([nodeX, midY]);                               // converge into the node
     s._pts=pts;
-    const hot=HOVER&&s.d.sector===HOVER, dim=HOVER&&!hot;
-    const a=hot?0.95:(dim?(0.05+s.strength*0.07):(0.10+s.strength*0.28));
-    fctx.lineWidth=hot?2.6:1.1+s.strength*1.5;
-    fctx.strokeStyle=`rgba(${neon},${a})`;
-    fctx.shadowColor=`rgba(${neon},${hot?0.95:0.5})`; fctx.shadowBlur=hot?18:6+s.strength*8;
+    const hot=HOVER&&s.symbol===HOVER, dim=HOVER&&!hot;
+    const str=Math.min(1,Math.abs(s.final)/PATHMAX);
+    const a=hot?0.98:(dim?0.06:(0.13+str*0.32));
+    fctx.lineWidth=hot?2.4:0.8+str*1.1;
+    fctx.strokeStyle=`rgba(${col},${a})`;
+    fctx.shadowColor=`rgba(${col},${hot?0.9:0.3})`; fctx.shadowBlur=hot?12:3;
     fctx.beginPath();fctx.moveTo(pts[0][0],pts[0][1]);
     for(let i=1;i<pts.length-1;i++){const mx=(pts[i][0]+pts[i+1][0])/2,my=(pts[i][1]+pts[i+1][1])/2;fctx.quadraticCurveTo(pts[i][0],pts[i][1],mx,my);}
     fctx.lineTo(pts[pts.length-1][0],pts[pts.length-1][1]);
-    fctx.stroke();
-    s.part=(s.part + (reduce?0:0.0016+s.speed*0.0016))%1;
-    const pi=Math.floor(s.part*N), p=pts[pi];
-    if(p){fctx.beginPath();fctx.arc(p[0],p[1],(hot?3.2:1.6+s.strength*1.8),0,6.28);
-      fctx.fillStyle=`rgba(${neon},${dim?0.3:0.95})`;fctx.fill();}
-    if(hot){const e=pts[pts.length-1];fctx.beginPath();fctx.arc(e[0],e[1],4,0,6.28);fctx.fillStyle=`rgba(${neon},1)`;fctx.fill();}
-    fctx.shadowBlur=0;
+    fctx.stroke(); fctx.shadowBlur=0;
+    if(hot){const e=pts[n-1];fctx.beginPath();fctx.arc(e[0],e[1],3.5,0,6.28);fctx.fillStyle=`rgba(${col},1)`;fctx.fill();}
   }
-  // node glow
-  const nx=F.x0+(F.x1-F.x0)*0.46, ny=mid;
-  const g=fctx.createRadialGradient(nx,ny,0,nx,ny,46);
-  g.addColorStop(0,"rgba(150,210,220,.22)");g.addColorStop(1,"rgba(150,210,220,0)");
-  fctx.fillStyle=g;fctx.beginPath();fctx.arc(nx,ny,46,0,6.28);fctx.fill();
+  // end-of-day marker
+  fctx.strokeStyle="rgba(180,200,220,.22)";fctx.lineWidth=1.4;fctx.beginPath();fctx.moveTo(px1,py0);fctx.lineTo(px1,py1);fctx.stroke();
+  // convergence node + counts
+  const g=fctx.createRadialGradient(nodeX,midY,0,nodeX,midY,42);
+  g.addColorStop(0,"rgba(150,210,220,.24)");g.addColorStop(1,"rgba(150,210,220,0)");
+  fctx.fillStyle=g;fctx.beginPath();fctx.arc(nodeX,midY,42,0,6.28);fctx.fill();
+  fctx.textAlign="center";
+  fctx.fillStyle="rgba(210,222,236,.9)";fctx.font="700 11px Sora,sans-serif";fctx.fillText("FLOW",nodeX,midY-40);
+  fctx.font="12px 'Geist Mono',monospace";
+  fctx.fillStyle="rgba(57,245,166,.95)";fctx.fillText("\u25B2 "+NODE.u,nodeX,midY-24);
+  fctx.fillStyle="rgba(255,77,99,.95)";fctx.fillText("\u25BC "+NODE.d,nodeX,midY+34);
+  fctx.textAlign="left";
+  // flow connectors: node -> each sector group (the wires carry on into each sector)
+  const _panel=document.getElementById("cardsPanel"), _pr=_panel&&_panel.getBoundingClientRect();
+  if(_pr){const T2=time*0.002;
+    document.querySelectorAll(".secgrp").forEach((gel)=>{const r=gel.getBoundingClientRect(); if(r.height<=0)return;
+      const ty=r.top+r.height/2; if(ty<_pr.top-6||ty>_pr.bottom+6)return;
+      const tx=_pr.left, pos=gel.classList.contains("pos"), col=pos?"57,245,166":"255,77,99", hot=gel.classList.contains("hot");
+      fctx.strokeStyle=`rgba(${col},${hot?0.75:0.2})`; fctx.lineWidth=hot?1.8:1;
+      fctx.setLineDash([5,6]); fctx.lineDashOffset=-T2*22;
+      const cx=(nodeX+tx)/2; fctx.beginPath(); fctx.moveTo(nodeX,midY); fctx.bezierCurveTo(cx,midY,cx,ty,tx,ty); fctx.stroke();
+      if(hot){fctx.beginPath();fctx.arc(tx,ty,3,0,6.28);fctx.fillStyle=`rgba(${col},1)`;fctx.fill();}
+      fctx.setLineDash([]);});
+  }
 }
 function segDist(px,py,x1,y1,x2,y2){const dx=x2-x1,dy=y2-y1,l=dx*dx+dy*dy||1;let t=((px-x1)*dx+(py-y1)*dy)/l;t=clamp(t,0,1);return Math.hypot(px-(x1+t*dx),py-(y1+t*dy));}
 function nearestStrand(mx,my){let best=null,bd=13;for(const s of STRANDS){const p=s._pts;if(!p)continue;for(let i=1;i<p.length;i++){const d=segDist(mx,my,p[i-1][0],p[i-1][1],p[i][0],p[i][1]);if(d<bd){bd=d;best=s;}}}return best;}
-function cardFor(name){return name?document.querySelector('.secblk[data-sector="'+(window.CSS&&CSS.escape?CSS.escape(name):name)+'"]'):null;}
-function setHover(sym,pos){if(HOVER&&HOVER!==sym){const pc=cardFor(HOVER);if(pc)pc.classList.remove("hot");}
+function cardFor(sym){return sym?document.querySelector('.tcard[data-sym="'+(window.CSS&&CSS.escape?CSS.escape(sym):sym)+'"]'):null;}
+function secGrpFor(sym){const s=STRANDS.find(z=>z.symbol===sym);return s&&s.sector?document.querySelector('.secgrp[data-sector="'+(window.CSS&&CSS.escape?CSS.escape(s.sector):s.sector)+'"]'):null;}
+function setHover(sym,pos){if(HOVER&&HOVER!==sym){const pc=cardFor(HOVER);if(pc)pc.classList.remove("hot");const pg=secGrpFor(HOVER);if(pg)pg.classList.remove("hot");}
   HOVER=sym||null;
-  if(HOVER){const c=cardFor(HOVER);if(c)c.classList.add("hot");}
-  if(HOVER&&pos)showTip(STRANDS.find(z=>z.d.sector===HOVER),pos);else hideTip();}
-function showTip(s,pos){if(!s){hideTip();return;}const x=s.d,bull=s.side==="bull",cls=bull?"u":"d";
-  const names=(arr)=>(arr&&arr.length?arr.slice(0,3).map(z=>esc(z.symbol)).join(", "):"\u2014");
-  tip.innerHTML='<div class="h"><b>'+esc(x.sector)+'</b><span class="sd '+cls+'">'+(bull?"Buying \u25B2":"Selling \u25BC")+'</span></div>'
-    +'<div class="r"><span>Sector flow</span><b class="'+cls+'">'+sgn(x.flow)+fmt(x.flow,2)+'</b></div>'
-    +'<div class="r"><span>Buying</span><b class="u">'+names(x.buy)+'</b></div>'
-    +'<div class="r"><span>Selling</span><b class="d">'+names(x.sell)+'</b></div>';
+  if(HOVER){const c=cardFor(HOVER);if(c)c.classList.add("hot");const g=secGrpFor(HOVER);if(g)g.classList.add("hot");}
+  if(HOVER&&pos)showTip(STRANDS.find(z=>z.symbol===HOVER),pos);else hideTip();}
+function showTip(s,pos){if(!s){hideTip();return;}const bull=s.side==="bullish",cls=bull?"u":"d";
+  const sw=s.side==="bullish"?"Buying \u25B2":s.side==="bearish"?"Selling \u25BC":"Flat";
+  tip.innerHTML='<div class="h"><b>'+esc(s.symbol)+'</b><span class="sd '+cls+'">'+sw+'</span></div>'
+    +'<div class="r"><span>'+esc(s.sector||"")+'</span><b class="'+cls+'">'+(s.final>=0?"+":"")+fmt(s.final,2)+'</b></div>'
+    +'<div class="r"><span>Travel vs ADR</span><b>'+fmt(Math.abs(s.final),2)+'\u00d7</b></div>';
   tip.hidden=false;const tw=tip.offsetWidth,th=tip.offsetHeight;
   let lx=pos.x+16,ly=pos.y+16;if(lx+tw>innerWidth-8)lx=pos.x-tw-16;if(ly+th>innerHeight-8)ly=pos.y-th-16;
   tip.style.left=Math.max(8,lx)+"px";tip.style.top=Math.max(8,ly)+"px";}
@@ -428,10 +500,7 @@ function render(d){
       <div class="sbar"><i style="width:${w}%"></i></div></div>`;}).join("");
 
   // cards
-  $("sectorList").innerHTML=(d.sectors||[]).map(sectorBlock).join("");
-  document.querySelectorAll(".secblk").forEach(el=>{
-    el.addEventListener("mouseenter",()=>setHover(el.dataset.sector,null));
-    el.addEventListener("mouseleave",()=>setHover(null));});
+  $("sectorFlow").innerHTML=(d.sectors||[]).map(secFlowGroup).join("");
   document.querySelectorAll(".tcard").forEach(el=>el.addEventListener("click",(e)=>{e.stopPropagation();openSheet(el.dataset.sym);}));
 
   buildStrands(d); sizeFx();
@@ -451,6 +520,41 @@ function card(x,side){
     <div class="foot"><span class="stars">${x.isPick?"<b>"+"★".repeat(stars)+"</b>"+"·".repeat(3-stars):"str "+fmt(x.strength,2)}</span>
       <span class="px">$${fmt(x.last)}</span></div>
   </button>`;
+}
+function tcard(x, side){
+  const cv=x.conv||0, lv=cv>=0.66?3:cv>=0.42?2:1;
+  const bar=clamp((x.strength||0)/1.6,0,1)*100;
+  return `<button class="tcard ${side}" data-sym="${esc(x.symbol)}" title="conviction ${Math.round(cv*100)}/100">
+    <div class="tcr"><span class="tk">${esc(x.symbol)}</span><span class="tp">${sgn(x.changePct)}${fmt(x.changePct)}%</span></div>
+    <div class="tcr2"><span class="cv cv${lv}"><i></i><i></i><i></i></span><span class="mb"><i style="width:${bar.toFixed(0)}%"></i></span></div>
+  </button>`;
+}
+function secFlowGroup(s){
+  const pos=(s.flow||0)>=0, side=pos?"buy":"sell";
+  const list=(pos?s.buy:s.sell)||[];
+  const cards=list.slice(0,5).map(x=>tcard(x,side)).join("") || '<div class="empty">none today</div>';
+  return `<div class="secgrp ${pos?'pos':'neg'}" data-sector="${esc(s.sector)}">
+    <div class="sgh"><span class="sgn">${esc(s.sector)}</span><span class="sgf">${sgn(s.flow)}${fmt(s.flow,2)}</span></div>
+    <div class="sgl">${cards}</div></div>`;
+}
+function rankCard(x, tier, side){
+  const nb = tier===0?16:tier===1?10:tier===2?7:5;
+  const sp = (x.spark&&x.spark.length)?x.spark:Array(nb).fill(0.3);
+  const bars = sp.slice(0,nb).map(v=>`<i style="width:${Math.max(10,Math.round(v*100))}%"></i>`).join("");
+  const cv = (x.conviction&&x.conviction.score)||0;
+  const n = Math.max(1, Math.round(cv*4));
+  const stars = tier===0 ? `<div class="rstars">${"\u2605".repeat(n)}${"\u2606".repeat(4-n)}</div>` : "";
+  const px = (tier<=1 && x.last!=null) ? `<span class="rpx">${Number(x.last).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2})}</span>` : "";
+  return `<button class="rcard ${side} t${tier}" data-sym="${esc(x.symbol)}" title="conviction ${Math.round(cv*100)}/100">
+    <span class="rk">${String(x.rank??"").padStart(2,"0")}</span>
+    <div class="rtop"><span class="rsym">${esc(x.symbol)}</span><span class="rpc">${sgn(x.changePct)}${fmt(x.changePct)}%</span></div>
+    ${stars}<div class="rbars">${bars}</div>${px}</button>`;
+}
+function rankGrid(arr, side){
+  const tiers=[[],[],[],[]];
+  (arr||[]).forEach(x=>{const r=x.rank||99; const t=r<=3?0:r<=7?1:r<=12?2:3; tiers[t].push(x);});
+  const cols=[3,2,1,0].map(ti=>`<div class="rcol">`+tiers[ti].map(x=>rankCard(x,ti,side)).join("")+`</div>`).join("");
+  return `<span class="br tl"></span><span class="br tr"></span><span class="br bl"></span><span class="br brr"></span><div class="rcols">${cols}</div>`;
 }
 function sectorBlock(s){
   const cls=(s.flow||0)>=0?"pos":"neg";
@@ -483,6 +587,29 @@ function readoutHtml(d){
     <div class="why"><div class="whh">Why it\u2019s moving</div>${why}</div>
   </div>`;
 }
+function playbookHtml(d){
+  const b=d.block, bull=d.side!=="bearish";
+  if(!b) return `<div class="play"><div class="ph2">Playbook</div><div class="pcaveat">No clean order-block zone right now — there's no defined level to lean on, so watch for one to form. Information &amp; education only.</div></div>`;
+  const inZone = d.last!=null && b.zone_lo!=null && d.last>=b.zone_lo && d.last<=b.zone_hi;
+  const distPct = (b.zone && d.last!=null) ? (d.last-b.zone)/b.zone*100 : null;
+  let status="";
+  if(inZone) status=`Price is <b>in the zone now</b> — this is the retest the method waits for.`;
+  else if(distPct!=null){const a=Math.abs(distPct).toFixed(1), above=distPct>=0;
+    status = Math.abs(distPct)<=1.5
+      ? `Price is <b>${a}% ${above?"above":"below"}</b> the zone — close to a retest; watch it.`
+      : `Price is <b>${a}% ${above?"above":"below"}</b> the zone — ${bull?"wait for a pullback into it":"wait for a bounce into it"} before it's actionable.`;}
+  const inval=fmt(b.invalidation), t1=fmt(bull?b.r1:b.s1), t2=fmt(bull?b.r2:b.s2), rr=b.rr!=null?fmt(b.rr,1):"—";
+  return `<div class="play">
+    <div class="ph2">How the method uses this zone</div>
+    <ol class="plist">
+      <li>Wait for price to return to the <b>${bull?"demand":"supply"} zone</b> (${fmt(b.zone_lo)}–${fmt(b.zone_hi)}).</li>
+      <li>Take the ${bull?"long":"short"} only on <b>confirmation</b> at the zone (a shift back ${bull?"up":"down"}); aggressive traders enter on the touch.</li>
+      <li>Invalidation if it closes ${bull?"below":"above"} <b>${inval}</b>. Targets ${t1}, then ${t2} (reward:risk \u2248 ${rr}).</li>
+    </ol>
+    <div class="pstatus">${status}</div>
+    <div class="pcaveat">Order-block setups backtest poorly across many markets \u2014 treat this as a map of levels, not a signal. Information &amp; education only; not advice.</div>
+  </div>`;
+}
 async function openSheet(sym){
   const d=await fetch("/api/order-blocks/"+encodeURIComponent(sym),{credentials:"same-origin"}).then(r=>r.ok?r.json():null).catch(()=>null);
   if(!d||d.status)return;
@@ -498,6 +625,7 @@ async function openSheet(sym){
     ${readoutHtml(d)}
     <canvas class="chart" id="chart" width="1280" height="520"></canvas>
     <div class="levels">${lv.map(([k,v,c])=>`<div class="lv"><div class="k">${esc(k)}</div><div class="v ${c}">${v}</div></div>`).join("")}</div>
+    ${playbookHtml(d)}
     <div class="note">5-minute candles for the session so far. The shaded band is the order-block zone; dashed lines are the invalidation and targets; the dotted line is VWAP. Illustrative, not a recommendation.</div>`;
   $("overlay").classList.add("on");
   draw($("chart"),d);
@@ -527,9 +655,9 @@ addEventListener("keydown",(e)=>{if(e.key==="Escape")$("overlay").classList.remo
 
 tip=document.createElement("div");tip.id="obtip";tip.hidden=true;document.body.appendChild(tip);
 (function(){const mid=$("mid");
-  mid.addEventListener("pointermove",(e)=>{const s=nearestStrand(e.clientX,e.clientY);setHover(s?s.d.sector:null,s?{x:e.clientX,y:e.clientY}:null);mid.style.cursor=s?"pointer":"";});
+  mid.addEventListener("pointermove",(e)=>{const s=nearestStrand(e.clientX,e.clientY);setHover(s?s.symbol:null,s?{x:e.clientX,y:e.clientY}:null);mid.style.cursor=s?"pointer":"";});
   mid.addEventListener("pointerleave",()=>setHover(null));
-  mid.addEventListener("click",(e)=>{const s=nearestStrand(e.clientX,e.clientY);if(s){const el=cardFor(s.d.sector);if(el){el.scrollIntoView({behavior:"smooth",block:"nearest"});el.classList.add("hot");setTimeout(()=>{if(HOVER!==s.d.sector)el.classList.remove("hot");},1200);}}});})();
+  mid.addEventListener("click",(e)=>{const s=nearestStrand(e.clientX,e.clientY);if(s){const el=cardFor(s.symbol);if(el)el.scrollIntoView({behavior:"smooth",block:"nearest"});openSheet(s.symbol);}});})();
 sizeFx(); loop(0); sparkLoop();
 load();
 setInterval(load,60000);

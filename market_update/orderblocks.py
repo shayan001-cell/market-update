@@ -180,9 +180,28 @@ def score_symbol(symbol: str, sector: str, bars: list[dict], daily: list[dict]) 
     event_risk = adr > 0 and abs(last - open_) > EVENT_RISK_ADR * adr
     block = None if event_risk else detect_order_block(bars)
     vwap = _vwap(bars)
+    vols = [b["v"] for b in bars]
+    spark: list[float] = []
+    if vols:
+        step = max(1, len(vols) // 24)
+        buckets = [sum(vols[i:i + step]) for i in range(0, len(vols), step)][:24]
+        mx = max(buckets) or 1.0
+        spark = [round(v / mx, 2) for v in buckets]
     return {"symbol": symbol, "sector": sector, "side": s["side"], "strength": s["strength"],
             "changePct": change_pct, "last": last, "adr": adr, "eventRisk": event_risk,
-            "vwap": vwap, "block": block, "conviction": _conviction(bars, daily, s["side"], vwap)}
+            "vwap": vwap, "block": block, "spark": spark,
+            "conviction": _conviction(bars, daily, s["side"], vwap)}
+
+
+def _strength_path(bars: list[dict], adr: float, n: int = 44) -> list[float]:
+    """Signed intraday travel from the open, in ADR units, sampled to n points — the line each name draws across the day."""
+    if not bars or adr <= 0:
+        return []
+    open_ = bars[0]["o"]
+    raw = [(b["c"] - open_) / adr for b in bars]
+    if len(raw) <= n:
+        return [round(v, 3) for v in raw]
+    return [round(raw[int(i * (len(raw) - 1) / (n - 1))], 3) for i in range(n)]
 
 
 def build_boards(scored: list[dict], top_n: int = 20, picks: int = 3, sector_cap: int = 2) -> dict:
@@ -301,6 +320,7 @@ def board(ttl_s: int = 60) -> dict:
     intraday = fetch.download(symbols, period="5d", interval="5m", prepost=False, threads=True, timeout=20)
     daily = fetch.fetch_history(symbols, period="4mo")
     scored = []
+    paths = []
     for sym, sector in UNIVERSE:
         isub = fetch.frame_for(intraday, sym)
         dsub = fetch.frame_for(daily, sym)
@@ -310,7 +330,12 @@ def board(ttl_s: int = 60) -> dict:
         dbars = _daily_bars(dsub)
         if not bars or len(dbars) < 2:
             continue
-        scored.append(score_symbol(sym, sector, bars, dbars[:-1]))
+        sc = score_symbol(sym, sector, bars, dbars[:-1])
+        scored.append(sc)
+        if sc["adr"] and sc["side"] != "choppy":
+            paths.append({"symbol": sym, "sector": sector, "side": sc["side"],
+                          "final": round((bars[-1]["c"] - bars[0]["o"]) / sc["adr"], 3),
+                          "pts": _strength_path(bars, sc["adr"])})
     boards = build_boards(scored)
     now = datetime.now(ET)
     out = {
@@ -318,6 +343,7 @@ def board(ttl_s: int = 60) -> dict:
         "date": now.date().isoformat(),
         "universeSize": len(scored),
         "state": fetch.market_state(),
+        "paths": paths,
         **boards,
     }
     with _lock:
