@@ -136,6 +136,40 @@ def _vwap(bars: list[dict]) -> float | None:
     return pv / vol if vol else None
 
 
+def _conviction(bars: list[dict], daily: list[dict], side: str, vwap: float | None) -> dict:
+    """How well volume, VWAP and follow-through back the move — the 'is this real, or a fake?' read.
+    Pure arithmetic on the session: no model calls. Score 0-1 with a label and plain-English reasons."""
+    if not bars or side not in ("bullish", "bearish"):
+        return {"score": 0.0, "label": "n/a", "reasons": [], "signals": {}}
+    bull = side == "bullish"
+    last = bars[-1]["c"]
+    hi = max(b["h"] for b in bars); lo = min(b["l"] for b in bars); rng = (hi - lo) or 1e-9
+    up_vol = sum(b["v"] for b in bars if b["c"] >= b["o"])
+    dn_vol = sum(b["v"] for b in bars if b["c"] < b["o"])
+    tot = (up_vol + dn_vol) or 1e-9
+    side_vol = (up_vol / tot) if bull else (dn_vol / tot)           # share of volume on the move's side
+    sess_vol = sum(b["v"] for b in bars)
+    advol = mean([d["v"] for d in daily[-20:]]) if daily else 0.0
+    rvol = (sess_vol / advol) if advol > 0 else 1.0                 # today's volume vs a normal day
+    half = bars[len(bars) // 2:] or bars
+    vwap_hold = 0.5 if vwap is None else sum(1 for b in half if (b["c"] >= vwap) == bull) / len(half)
+    follow = ((last - lo) / rng) if bull else ((hi - last) / rng)   # closed near the extreme in the move's direction?
+    c = lambda x: max(0.0, min(1.0, x))
+    score = c(0.32 * c((side_vol - 0.5) * 2) + 0.20 * c(rvol / 1.5) + 0.24 * vwap_hold + 0.24 * follow)
+    label = "backed" if score >= 0.66 else ("mixed" if score >= 0.42 else "thin")
+    verb = "buying" if bull else "selling"
+    reasons = [
+        f"{side_vol * 100:.0f}% of volume on the {verb} side" if side_vol >= 0.6 else f"volume only {side_vol * 100:.0f}% {verb}-side — two-way, not one-sided",
+        f"{rvol:.1f}\u00d7 a normal day's volume" if rvol >= 1.1 else f"{rvol:.1f}\u00d7 volume — below a normal day",
+        ("held " + ("above" if bull else "below") + " VWAP most of the day") if vwap_hold >= 0.6 else "kept crossing VWAP — no clear control",
+        ("closed near the session " + ("high" if bull else "low")) if follow >= 0.66 else ("faded off the " + ("highs" if bull else "lows") + " into the close"),
+    ]
+    return {"score": round(score, 2), "label": label,
+            "signals": {"sideVolPct": round(side_vol * 100), "rvol": round(rvol, 2),
+                        "vwapHold": round(vwap_hold, 2), "followThrough": round(follow, 2)},
+            "reasons": reasons}
+
+
 def score_symbol(symbol: str, sector: str, bars: list[dict], daily: list[dict]) -> dict:
     adr = average_daily_range(daily)
     open_ = bars[0]["o"] if bars else 0.0
@@ -145,9 +179,10 @@ def score_symbol(symbol: str, sector: str, bars: list[dict], daily: list[dict]) 
     change_pct = ((last - prev_close) / prev_close * 100) if prev_close else 0.0
     event_risk = adr > 0 and abs(last - open_) > EVENT_RISK_ADR * adr
     block = None if event_risk else detect_order_block(bars)
+    vwap = _vwap(bars)
     return {"symbol": symbol, "sector": sector, "side": s["side"], "strength": s["strength"],
             "changePct": change_pct, "last": last, "adr": adr, "eventRisk": event_risk,
-            "vwap": _vwap(bars), "block": block}
+            "vwap": vwap, "block": block, "conviction": _conviction(bars, daily, s["side"], vwap)}
 
 
 def build_boards(scored: list[dict], top_n: int = 20, picks: int = 3, sector_cap: int = 2) -> dict:
@@ -191,13 +226,28 @@ def build_boards(scored: list[dict], top_n: int = 20, picks: int = 3, sector_cap
         "bearish": sum(1 for s in scored if s["side"] == "bearish" and s["strength"] > 0),
         "choppy": sum(1 for s in scored if s["side"] == "choppy" or s["strength"] == 0),
     }
+    def _mini(s: dict) -> dict:
+        cv = s.get("conviction") or {}
+        return {"symbol": s["symbol"], "changePct": s.get("changePct"), "strength": round(s["strength"], 3),
+                "last": s.get("last"), "side": s["side"], "sector": s["sector"],
+                "conv": cv.get("score", 0), "convLabel": cv.get("label", "")}
+
     agg: dict[str, list[float]] = {}
+    buys: dict[str, list[dict]] = {}
+    sells: dict[str, list[dict]] = {}
     for s in scored:
         if s["strength"] <= 0:
             continue
         agg.setdefault(s["sector"], []).append(-s["strength"] if s["side"] == "bearish" else s["strength"])
-    sectors = sorted(({"sector": k, "flow": round(mean(v), 3)} for k, v in agg.items()),
-                     key=lambda x: -x["flow"])
+        if s["side"] == "bullish":
+            buys.setdefault(s["sector"], []).append(s)
+        elif s["side"] == "bearish":
+            sells.setdefault(s["sector"], []).append(s)
+    sectors = []
+    for k, v in agg.items():
+        top = lambda d: [_mini(x) for x in sorted(d.get(k, []), key=lambda s: -s["strength"])[:5]]
+        sectors.append({"sector": k, "flow": round(mean(v), 3), "buy": top(buys), "sell": top(sells)})
+    sectors.sort(key=lambda x: -x["flow"])
     return {"bull": mark(bull, bp), "bear": mark(bear, rp), "breadth": breadth, "sectors": sectors}
 
 
@@ -290,4 +340,10 @@ def symbol_detail(symbol: str) -> dict | None:
         return None
     sc = score_symbol(symbol, sector, bars, dbars[:-1])
     sc["candles5m"] = bars
+    try:                                                  # catalyst: recent headlines behind the move (on-demand, one name)
+        news = fetch.fetch_news([symbol], per_symbol=4, lookback_hours=72)
+        sc["news"] = [{"headline": n.get("headline", ""), "source": n.get("source", ""),
+                       "published": n.get("published", ""), "url": n.get("url", "")} for n in news[:3]]
+    except Exception:                                     # noqa: BLE001 — news is best-effort; the chart still loads
+        sc["news"] = []
     return sc

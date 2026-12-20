@@ -935,8 +935,10 @@ async def api_stock(ticker: str, request: Request) -> JSONResponse:
 
 
 @app.post("/api/watchlist")
-async def api_watchlist(payload: dict[str, Any] = Body(...)) -> dict[str, Any]:
+async def api_watchlist(request: Request, payload: dict[str, Any] = Body(...)) -> dict[str, Any]:
     """The page sends every ticker across its lists; scheduled builds then analyse them fully."""
+    if not _session_email(request):
+        raise HTTPException(status_code=401, detail="sign in first")
     tickers = payload.get("tickers") or []
     if not isinstance(tickers, list):
         raise HTTPException(status_code=400, detail="tickers must be a list")
@@ -996,7 +998,7 @@ SESSION_COOKIE = "mu_session"
 SESSION_DAYS = 30
 LINK_MINUTES = 10
 EXPIRED_KEEP_S = 24 * 3600      # remember expired tokens so an old link can trigger a fresh email
-_EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+_EMAIL_RE = re.compile(r"^[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}$")   # a safe charset: a stored email can never carry HTML markup
 
 
 def _secret() -> bytes:
@@ -1049,6 +1051,19 @@ def _raw_session(request: Request) -> str | None:
     if auth.lower().startswith("bearer ") and len(auth) > 20:
         return auth[7:].strip()
     return request.cookies.get(SESSION_COOKIE)
+
+
+def _https(request: Request) -> bool:
+    """True when the browser reached us over HTTPS (directly or via a trusted proxy header), so the session cookie can be marked Secure."""
+    if request.url.scheme == "https":
+        return True
+    return request.headers.get("x-forwarded-proto", "").split(",")[0].strip().lower() == "https"
+
+
+def _local_admin_enabled() -> bool:
+    """Owner instant-admin on this machine (no email link). On by default, because emailed links to the owner have
+    been unreliable; set MU_LOCAL_ADMIN=0 to require the verified email link for admin even on this machine."""
+    return os.environ.get("MU_LOCAL_ADMIN", "1").strip().lower() not in ("0", "false", "no")
 
 
 def _session_email(request: Request) -> str | None:
@@ -1157,7 +1172,7 @@ async def auth_request(request: Request, payload: dict[str, Any] = Body(...)) ->
         raise HTTPException(status_code=400, detail="tick the box to confirm OneView is for information and entertainment only")
     db.record_agreement(email, config.TERMS_VERSION, _client_ip(request), request.headers.get("user-agent", ""))
     owner = email in config.ADMIN_EMAILS
-    if owner and _on_this_mac(request):
+    if owner and _on_this_mac(request) and _local_admin_enabled():
         # The owner at this machine's own keyboard: no emailed link (the mail service has been refusing them).
         # From the public address the link is still required, so nobody outside can become admin this way.
         db.ensure_user(email)
@@ -1168,7 +1183,7 @@ async def auth_request(request: Request, payload: dict[str, Any] = Body(...)) ->
         cookie = _sign(f"{email}|{time.time() + SESSION_DAYS * 86400}")
         db.open_session(cookie, email, SESSION_DAYS * 86400, ua, verified=True)
         resp = JSONResponse({"status": "instant", "token": cookie, "email": email}, headers={"Cache-Control": "no-store"})
-        resp.set_cookie(SESSION_COOKIE, cookie, max_age=SESSION_DAYS * 86400, httponly=True, samesite="lax")
+        resp.set_cookie(SESSION_COOKIE, cookie, max_age=SESSION_DAYS * 86400, httponly=True, samesite="lax", secure=_https(request))
         return resp
     if owner or not instant_login_on():
         issued = await _issue_link(request, email)
@@ -1196,7 +1211,7 @@ async def auth_request(request: Request, payload: dict[str, Any] = Body(...)) ->
     cookie = _sign(f"{email}|{time.time() + SESSION_DAYS * 86400}")
     db.open_session(cookie, email, SESSION_DAYS * 86400, ua, verified=False)
     resp = JSONResponse({"status": "instant", "token": cookie, "email": email})
-    resp.set_cookie(SESSION_COOKIE, cookie, max_age=SESSION_DAYS * 86400, httponly=True, samesite="lax")
+    resp.set_cookie(SESSION_COOKIE, cookie, max_age=SESSION_DAYS * 86400, httponly=True, samesite="lax", secure=_https(request))
     return resp
 
 
@@ -1310,7 +1325,7 @@ async def auth_verify(request: Request, token: str = "") -> Response:
     if public and public != _public_url(request).rstrip("/"):
         return RedirectResponse(f"{public}/?signed_in=1{mark}#st={cookie}", status_code=303)
     resp = RedirectResponse(f"/?signed_in=1{mark}", status_code=303)
-    resp.set_cookie(SESSION_COOKIE, cookie, max_age=SESSION_DAYS * 86400, httponly=True, samesite="lax")
+    resp.set_cookie(SESSION_COOKIE, cookie, max_age=SESSION_DAYS * 86400, httponly=True, samesite="lax", secure=_https(request))
     return resp
 
 
@@ -1331,7 +1346,7 @@ async def api_me(request: Request) -> JSONResponse:
     raw = _raw_session(request) or ""
     db.touch_session(raw, SESSION_DAYS * 86400)
     if request.cookies.get(SESSION_COOKIE):
-        resp.set_cookie(SESSION_COOKIE, raw, max_age=SESSION_DAYS * 86400, httponly=True, samesite="lax")
+        resp.set_cookie(SESSION_COOKIE, raw, max_age=SESSION_DAYS * 86400, httponly=True, samesite="lax", secure=_https(request))
     return resp
 
 
