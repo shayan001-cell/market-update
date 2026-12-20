@@ -22,6 +22,62 @@
     star: '<svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.8l1.9 3.9 4.3.6-3.1 3 .7 4.3L8 11.6l-3.8 2 .7-4.3-3.1-3 4.3-.6z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg>',
   };
   let lbxSeq = 0;
+  // Company marks: the logo when the image service has one, the ticker's first letters otherwise.
+  const logoOk = (t) => /^[A-Z][A-Z0-9.\-]{0,9}$/.test(t || "");
+  // Some marks are drawn in white for dark pages and some in black for light ones: read each image once and give it
+  // the tile it shows up on (light or dark). An image with nothing in it falls back to the letters.
+  const LOGO_TONE = {};
+  const tlogo = (t, k) => { const tone = LOGO_TONE[t]; return `<span class="tlogo${k ? " " + k : ""}${tone && tone !== "none" ? " " + tone : ""}" aria-hidden="true"><span class="tl-m">${String(t || "").replace(/[^A-Za-z0-9]/g, "").slice(0, 2)}</span>${logoOk(t) && tone !== "none" ? `<img${tone ? ' class="ok"' : ""} data-t="${t}" src="https://financialmodelingprep.com/image-stock/${encodeURIComponent(t)}.png" alt="" loading="lazy" decoding="async" crossorigin="anonymous" referrerpolicy="no-referrer" onerror="this.remove()">` : ""}</span>`; };
+  document.addEventListener("load", (e) => {
+    const im = e.target; const box = im && im.tagName === "IMG" && im.parentElement; if (!box || !box.classList || !box.classList.contains("tlogo")) return;
+    const t = im.dataset.t; let tone = LOGO_TONE[t];
+    if (!tone) {
+      tone = "lt";
+      try { const c = document.createElement("canvas"); c.width = c.height = 16; const g = c.getContext("2d", { willReadFrequently: true }); g.drawImage(im, 0, 0, 16, 16);
+        const d = g.getImageData(0, 0, 16, 16).data; let n = 0, l = 0; for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 40) { n++; l += 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]; }
+        tone = n < 6 ? "none" : n < 250 && l / n > 205 ? "dk" : "lt"; } catch (err) {}
+      LOGO_TONE[t] = tone;
+    }
+    if (tone === "none") im.remove(); else { box.classList.add(tone); im.classList.add("ok"); }
+  }, true);
+  // Small pictograms: one per vital sign, per sector and per overview heading.
+  const VITAL_ICO = {
+    "^VIX": '<svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M1.5 8.5h3l1.6-4.5 2.6 8 1.7-5 1 1.5h3.1"/></g></svg>',
+    "^TNX": '<svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12.5 3.5l-9 9"/><circle cx="4.6" cy="4.6" r="1.9"/><circle cx="11.4" cy="11.4" r="1.9"/></g></svg>',
+    "DX-Y.NYB": '<svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M8 1.8v12.4M11.2 4.9C10.6 3.9 9.4 3.4 8 3.4c-1.8 0-3.1.9-3.1 2.3 0 3.2 6.4 1.4 6.4 4.7 0 1.4-1.4 2.3-3.3 2.3-1.6 0-2.9-.6-3.5-1.7"/></g></svg>',
+    "CL=F": '<svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M8 1.8c2.6 3.2 4.2 5.4 4.2 7.600a4.2 4.2 0 01-8.4 0C3.8 7.2 5.4 5 8 1.800z"/><path d="M6 9.800a2 2 0 001.6 1.9"/></g></svg>',
+    "GC=F": '<svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5.2 6.200h5.600l1.2 3.600H4zM2.6 13.400l1.2-3.600h3.600l1.2 3.600zM8.6 13.400l1.2-3.600h3.6"/><path d="M6.8 2.200l1.2 1.2 1.2-1.2"/></g></svg>',
+    "BTC-USD": '<svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5.4 3.400v9.200M5.4 3.400h3.400a2.25 2.25 0 010 4.500H5.400M5.4 7.900h4a2.35 2.35 0 010 4.700h-4M7 1.800v1.600M9.2 1.800v1.600M7 12.600v1.600M9.2 12.600v1.6"/></g></svg>',
+  };
+  const vico = (sym) => (VITAL_ICO[sym] ? `<span class="vico v-${sym.replace(/[^A-Za-z]/g, "").toLowerCase()}">${VITAL_ICO[sym]}</span>` : "");
+  const SEC_ICO = [
+    [/semi|tech|software/i, '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="7" width="10" height="10" rx="1.5"/><path d="M10 3v4M14 3v4M10 17v4M14 17v4M3 10h4M3 14h4M17 10h4M17 14h4"/></g></svg>'],
+    [/comm|media/i, '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12a8 8 0 0116 0M7.5 13a4.5 4.5 0 019 0"/><circle cx="12" cy="14" r="1.4"/><path d="M12 15.500V20"/></g></svg>'],
+    [/financ|bank/i, '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l9-5 9 5M5 9v8M9 9v8M15 9v8M19 9v8M3 20h18"/></g></svg>'],
+    [/energy|oil/i, '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M13 3L5 13h6l-1 8 8-11h-6z"/></g></svg>'],
+    [/industr|aero|transport/i, '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.600l2.1 2.100M16.3 16.300l2.1 2.100M18.4 5.600l-2.1 2.100M7.7 16.300l-2.1 2.1"/></g></svg>'],
+    [/staple/i, '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8h12l-1 11H7zM9 8V6.500a3 3 0 016 0V8"/></g></svg>'],
+    [/disc|retail|consumer|home/i, '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h2l2 11h11l2-8H7"/><circle cx="9" cy="19.5" r="1.3"/><circle cx="17" cy="19.5" r="1.3"/></g></svg>'],
+    [/utilit/i, '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3v6M15 3v6M7 9h10v3a5 5 0 01-10 0zM12 17v4"/></g></svg>'],
+    [/real estate|reit/i, '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11l8-6 8 6M6 10v10h12V10M10 20v-5h4v5"/></g></svg>'],
+    [/material|metal|gold|mining/i, '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 4.500v9L12 21l-8-4.500v-9zM4 7.500l8 4.5 8-4.500M12 12v9"/></g></svg>'],
+    [/health|bio|pharma/i, '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20s-7-4.4-7-9.500A4 4 0 0112 8a4 4 0 017 2.500C19 15.6 12 20 12 20z"/></g></svg>'],
+  ];
+  const SEC_DEF = '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><path d="M12 8v8M8 12h8"/></g></svg>';
+  const secIco = (label) => `<span class="sico">${(SEC_ICO.find(([re]) => re.test(label || "")) || [0, SEC_DEF])[1]}</span>`;
+  const HEAD_ICO = {
+    star: '<svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M8 1.800l1.9 3.9 4.3.6-3.1 3 .7 4.300L8 11.600l-3.8 2 .7-4.3-3.1-3 4.3-.6z"/></g></svg>',
+    moves: '<svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 13V3.500M2.3 5.700l2.2-2.2 2.2 2.200M11.5 3v9.500M9.3 10.300l2.2 2.2 2.2-2.2"/></g></svg>',
+    pulse: '<svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M1.5 8.5h3l1.6-4.5 2.6 8 1.7-5 1 1.5h3.1"/></g></svg>',
+    map: '<svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2" width="6.5" height="7.5" rx="1"/><rect x="10" y="2" width="4" height="4" rx="1"/><rect x="10" y="7.5" width="4" height="6.5" rx="1"/><rect x="2" y="11" width="6.5" height="3" rx="1"/></g></svg>',
+    people: '<svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="5.8" cy="5.4" r="2.2"/><path d="M1.8 13.200c.3-2.3 1.9-3.6 4-3.600s3.7 1.3 4 3.600M10.6 3.400a2.2 2.2 0 010 4M11.8 9.800c1.4.4 2.2 1.6 2.4 3.4"/></g></svg>',
+    cal: '<svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3.2" width="12" height="10.8" rx="1.6"/><path d="M2 6.600h12M5.2 1.800v2.600M10.8 1.800v2.6"/></g></svg>',
+    flow: '<svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M2 4.500h7.500M7.3 2.300l2.2 2.2-2.2 2.200M14 11.500H6.500M8.7 9.300l-2.2 2.2 2.2 2.2"/></g></svg>',
+    next: '<svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="6.2"/><path d="M10.6 5.400L9 9 5.4 10.6 7 7z"/></g></svg>',
+    trend: '<svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12l3.6-4 2.6 2.400L13.8 4M10.4 4h3.400v3.4"/></g></svg>',
+  };
+  const hico = (k) => `<span class="hico h-${k}">${HEAD_ICO[k] || ""}</span>`;
+
   const LBX_PICK = {};
   const LBX_CHEV = '<svg class="lbx-chev" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   function lbx(name, label, opts, cur, placeholder) {
@@ -493,7 +549,7 @@
     const verdict = verdictBlock(s, { whyN: 3 });
     const who = whoHtml(s);
     return `<article class="wcard ${leanCls} st-${stCls}" data-ticker="${esc(s.ticker)}">
-      <div class="wc-head"><div class="wc-id"><button class="wc-ticker lnk-t" data-ticker-page="${esc(s.ticker)}" title="Open ${esc(s.ticker)}'s page">${esc(s.ticker)}</button><span class="wc-name" title="${esc(s.name)}">${esc(s.name)}</span></div><div class="wc-price">${priceHtml(s.ticker, s)}${compact ? "" : `<button class="wc-x" data-remove="${esc(s.ticker)}" title="Remove from this list">×</button>`}</div></div>
+      <div class="wc-head"><div class="wc-id"><button class="wc-ticker lnk-t" data-ticker-page="${esc(s.ticker)}" title="Open ${esc(s.ticker)}'s page">${tlogo(s.ticker, "sm")}${esc(s.ticker)}</button><span class="wc-name" title="${esc(s.name)}">${esc(s.name)}</span></div><div class="wc-price">${priceHtml(s.ticker, s)}${compact ? "" : `<button class="wc-x" data-remove="${esc(s.ticker)}" title="Remove from this list">×</button>`}</div></div>
       ${verdict}
       ${nowStrip(s, r)}
       <div class="wc-lean"><span class="lean ${leanCls}">${lean.toUpperCase()}</span><span class="wc-leansub">${a.bias ? convTag(a.bias.confidence) : "no model read"} · ${a.setup ? pretty(a.setup.choice) : "n/a"}${(() => { const v = verdictFor(s), sd = v && v.code ? pressingFor(v, null)[1] : null; return (sd === "up" && lean === "short") || (sd === "down" && lean === "long") ? ' · <span class="muted" title="The model\'s lean and the price verdict point different ways: the verdict on top is the one the card follows.">lean is against the verdict</span>' : ""; })()}</span></div>
@@ -615,7 +671,7 @@
       ${["forward_pe", "ps", "rev_growth"].every((k) => !isNum(f[k])) ? '<div class="meta2 warn" style="margin:2px 0 4px">Company data feed returned nothing this build; the figures below are price-only.</div>' : f.profile_stale ? `<div class="meta2 muted" style="margin:2px 0 4px">Company data from ${new Date(f.profile_as_of * 1000).toLocaleDateString()}; the live feed was blocked this build.</div>` : ""}
       <dl class="pkv"><dt>3m / 6m / 12m</dt><dd><span class="${cls(t.ret_3m)}">${fpct(t.ret_3m, 0)}</span> / <span class="${cls(t.ret_6m)}">${fpct(t.ret_6m, 0)}</span> / <span class="${cls(t.ret_12m)}">${fpct(t.ret_12m, 0)}</span></dd><dt>From 52w high</dt><dd class="mono ${cls(t.pct_from_hi52)}">${fpct(t.pct_from_hi52, 0)}</dd><dt>P/E fwd · P/S</dt><dd class="mono">${fnum(f.forward_pe, 0)} · ${fnum(f.ps, 1)}</dd><dt>Revenue growth</dt><dd class="mono ${cls(f.rev_growth)}">${isNum(f.rev_growth) ? fpct(f.rev_growth * 100, 0) : "n/a"}</dd><dt>Analysts</dt><dd>${pretty(f.analyst) || "n/a"}${isNum(f.target) ? ` <span class="mono muted">→ ${fnum(f.target, 0)}</span>` : ""}</dd><dt>Above 200-day</dt><dd>${t.above_sma200 == null ? "n/a" : t.above_sma200 ? '<span class="up">yes</span>' : '<span class="down">no</span>'}</dd></dl></div>`;
     return `<article class="pcard st-${st ? ST.cls[st] : "none"}" data-ticker="${esc(s.ticker)}">
-      <div class="pcard-h"><div class="wc-id"><button class="wc-ticker lnk-t" data-ticker-page="${esc(s.ticker)}">${esc(s.ticker)}</button><span class="wc-name" title="${esc(s.name)}">${esc(s.name)}${s.sector ? " · " + esc(s.sector) : ""}</span></div><div class="wc-price">${priceHtml(s.ticker, s)}<button class="wc-x" data-remove="${esc(s.ticker)}" title="Remove from your watchlist">×</button></div></div>
+      <div class="pcard-h"><div class="wc-id"><button class="wc-ticker lnk-t" data-ticker-page="${esc(s.ticker)}">${tlogo(s.ticker, "sm")}${esc(s.ticker)}</button><span class="wc-name" title="${esc(s.name)}">${esc(s.name)}${s.sector ? " · " + esc(s.sector) : ""}</span></div><div class="wc-price">${priceHtml(s.ticker, s)}<button class="wc-x" data-remove="${esc(s.ticker)}" title="Remove from your watchlist">×</button></div></div>
       <div class="pgrid h-${horizon}">${dayCol}${swingCol}${longCol}</div>
       <div class="pfoot">${whoHtml(s) ? `<div class="pwho">${whoHtml(s)}</div>` : ""}<div class="wc-actions"><button class="btn sm" data-open="${esc(s.ticker)}">Full analysis</button><a class="btn sm ghost" href="${tvLink(s.ticker)}" target="_blank" rel="noopener">Chart</a></div></div>
     </article>`;
@@ -1185,7 +1241,7 @@
     const cards = T.map((x) => {
       const gm = Math.max(1, ...x.groups.map((g) => Math.abs(g.ret || 0)));
       const rows = x.groups.map((g) => `<li><span class="tg-n">${esc(g.name)}</span><span class="ps-bar"><i class="${cls(g.ret)}" style="${(g.ret || 0) >= 0 ? "left:50%" : "right:50%"};width:${((Math.abs(g.ret || 0) / gm) * 50).toFixed(1)}%"></i></span><span class="ps-v ${cls(g.ret)}">${fpct(g.ret, 1)}</span><span class="tg-dots" title="${g.up} of ${g.recs.length} above their 50-day average">${g.recs.map((s) => `<i class="${s.up ? "on" : ""}"></i>`).join("")}</span></li>`).join("");
-      const chip = (s) => `<span class="tm-chip ${cls(s[TP_FIELD[themePeriod]])}" data-ticker-page="${esc(s.t)}" title="${esc(s.name)}">${esc(s.t)}<i>${fpct(s[TP_FIELD[themePeriod]], 1)}</i></span>`;
+      const chip = (s) => `<span class="tm-chip ${cls(s[TP_FIELD[themePeriod]])}" data-ticker-page="${esc(s.t)}" title="${esc(s.name)}">${tlogo(s.t, "sm")}${esc(s.t)}<i>${fpct(s[TP_FIELD[themePeriod]], 1)}</i></span>`;
       const pctUp = x.all.length ? Math.round((x.up / x.all.length) * 100) : 0;
       return `<article class="tm-card s-${x.state[1]}" data-tm="${x.key}">
         <div class="tm-top"><span class="tm-ic">${x.icon}</span><div class="tm-tt"><h3>${esc(x.name)}</h3><p>${esc(x.drives)}</p></div><span class="tm-state s-${x.state[1]}" title="${esc(STATE_HELP[x.state[1]])}">${x.state[0]}</span></div>
@@ -1679,7 +1735,7 @@
     const none = mine.filter((s) => !hasOdds(oddsFor(s)));
     const wl = rows.map(({ s, t }) => { const u = t.updown, a = t.above, h = t.hit; const px = qp(s, stockFor(s) || (r.lite || {})[s] || {}).last;
       const midPct = a && a.median && isNum(px) ? (a.median / px - 1) * 100 : null; const vol = Math.max(u ? u.volume : 0, a ? a.volume : 0, h ? h.volume : 0);
-      return `<tr data-ticker-page="${esc(s)}"><td><b>${esc(s)}</b></td>
+      return `<tr data-ticker-page="${esc(s)}"><td><b>${tlogo(s, "sm")}${esc(s)}</b></td>
         <td>${u ? `<span class="${u.p_up >= 0.55 ? "up" : u.p_up <= 0.45 ? "down" : "flat"}">${pc(u.p_up)}</span><i>${esc(u.when)}</i>` : "n/a"}</td>
         <td>${a && isNum(a.p_above_spot) ? `<span class="${a.p_above_spot >= 0.55 ? "up" : a.p_above_spot <= 0.45 ? "down" : "flat"}">${pc(a.p_above_spot)}</span><i>${esc(a.when)}</i>` : "n/a"}</td>
         <td>${a && a.median ? `${fnum(a.median)} <span class="${cls(midPct)}">${fpct(midPct, 1)}</span>` : "n/a"}</td>
@@ -1820,7 +1876,7 @@
   function wlDetail(x, r, id) {
     if (!x) return `<div class="wd-empty">Pick a name on the left to see its full story.</div>`;
     const s = x.s, l = x.l, t = (s && s.technicals) || (l && l.technicals) || {}, f = (s && s.fundamentals) || {}, a = (s && s.ai) || {};
-    const head = `<div class="wd-h"><div class="wd-id"><b>${esc(x.t)}</b><span>${esc(x.name)}${s && s.sector ? " · " + esc(s.sector) : ""}</span></div><div class="wd-px">${priceHtml(x.t, s || l || {})}</div></div>`;
+    const head = `<div class="wd-h"><div class="wd-id tk-id-l">${tlogo(x.t, "xl")}<b>${esc(x.t)}</b><span>${esc(x.name)}${s && s.sector ? " · " + esc(s.sector) : ""}</span></div><div class="wd-px">${priceHtml(x.t, s || l || {})}</div></div>`;
     const closes = s ? (s.ohlc || []).slice(-90).map((c) => c.c) : [];
     const lo = closes.length ? Math.min(...closes) : null, hi = closes.length ? Math.max(...closes) : null;
     const ch90 = closes.length > 1 ? (closes[closes.length - 1] / closes[0] - 1) * 100 : null;
@@ -1864,7 +1920,7 @@
     const on = x.t === wlSel, pin = wlPins.includes(x.t), nt = wlNotes[x.t] || {};
     const tags = (nt.tags || "").split(",").map((s) => s.trim()).filter(Boolean).slice(0, 3).map((s) => `<em class="wlg-tag">${esc(s)}</em>`).join("");
     return `<div class="wlg-row ${on ? "on" : ""} ${pin ? "pin" : ""}" role="row" data-wl-sel="${esc(x.t)}" aria-selected="${on}" tabindex="${on ? 0 : -1}">
-      <div class="wlg-c c-sym" role="gridcell"><button type="button" class="wlg-pin ${pin ? "on" : ""}" data-wl-pin="${esc(x.t)}" aria-pressed="${pin}" title="${pin ? "Unpin" : "Pin to the top"}" aria-label="${pin ? "Unpin" : "Pin"} ${esc(x.t)}">${ICO.star}</button>
+      <div class="wlg-c c-sym" role="gridcell"><button type="button" class="wlg-pin ${pin ? "on" : ""}" data-wl-pin="${esc(x.t)}" aria-pressed="${pin}" title="${pin ? "Unpin" : "Pin to the top"}" aria-label="${pin ? "Unpin" : "Pin"} ${esc(x.t)}">${ICO.star}</button>${tlogo(x.t)}
         <span class="wr-id"><b>${esc(x.t)}${nt.note ? '<i class="wlg-nt" title="You wrote a note on this name"></i>' : ""}</b><i>${esc(x.name)}</i>${tags ? `<span class="wlg-tags">${tags}</span>` : ""}</span></div>
       ${cols.map((c) => `<div class="wlg-c c-${c} ${WL_COL[c].num ? "num" : ""}" role="gridcell">${WL_COL[c].cell(x)}</div>`).join("")}
       <div class="wlg-c c-x" role="gridcell"><button type="button" class="wr-x" data-wl-remove="${esc(x.t)}" title="Remove ${esc(x.t)} from this list" aria-label="Remove ${esc(x.t)}">${ICO.x}</button></div>
@@ -2162,10 +2218,10 @@
     const tile = (x) => { const busy = isNum(x.f.rvol) ? (x.f.rvol >= 1.5 ? "up" : x.f.rvol <= 0.7 ? "down" : "flat") : "flat";
       const act = isNum(x.f.rvol) ? `<b class="${busy}">${x.f.rvol.toFixed(1)}×</b> the usual activity` : '<span class="muted">activity n/a</span>';
       const side = x.f.above_vwap == null ? "" : x.f.above_vwap ? '<span class="up">holding above the day\'s average price</span>' : '<span class="down">below the day\'s average price</span>';
-      return `<div class="bm-tile ${cls(x.q.chg)}" data-ticker-page="${esc(x.t)}"><div class="bm-h"><b>${esc(x.t)}</b><span class="muted">${INDEX_ETFS[x.t]}</span></div>${priceHtml(x.t, null)}<div class="bm-act">${act}</div><div class="bm-side">${side}</div></div>`; };
+      return `<div class="bm-tile ${cls(x.q.chg)}" data-ticker-page="${esc(x.t)}"><div class="bm-h"><b>${tlogo(x.t, "sm")}${esc(x.t)}</b><span class="muted">${INDEX_ETFS[x.t]}</span></div>${priceHtml(x.t, null)}<div class="bm-act">${act}</div><div class="bm-side">${side}</div></div>`; };
     const large = Object.entries(Q.map).filter(([t, q]) => bigCap(t, r) && isNum(q.rvol) && q.rvol >= 1.3 && isNum(q.last)).map(([t, q]) => ({ t, q })).sort((a, b) => (b.q.dollar_vol || 0) - (a.q.dollar_vol || 0) || b.q.rvol - a.q.rvol).slice(0, 8);
     const nm = (t) => { const s = stockFor(t); return (s && s.name) || ((r.lite || {})[t] || {}).name || ""; };
-    const rows = large.slice(0, 6).map(({ t, q }) => { const v = verdictFor(stockFor(t)); return `<tr class="clickable" data-ticker-page="${esc(t)}"><td class="sym"><b>${esc(t)}</b><div class="meta2">${esc(nm(t))}</div></td><td class="num">${priceHtml(t, null)}</td><td class="num"><b>${isNum(q.dollar_vol) ? fcap(q.dollar_vol) : "n/a"}</b><div class="meta2">traded today</div></td><td class="num"><b class="${q.rvol >= 2 ? "up" : ""}">${q.rvol.toFixed(1)}×</b><div class="meta2 ${pressingFor(v, q)[1]}">${pressingFor(v, q)[0]}</div></td><td>${v ? `<span class="pill ${v.cls}">${v.word}</span>` : '<span class="muted">not analysed</span>'}</td></tr>`; }).join("");
+    const rows = large.slice(0, 6).map(({ t, q }) => { const v = verdictFor(stockFor(t)); return `<tr class="clickable" data-ticker-page="${esc(t)}"><td class="sym">${tlogo(t)}<b>${esc(t)}</b><div class="meta2">${esc(nm(t))}</div></td><td class="num">${priceHtml(t, null)}</td><td class="num"><b>${isNum(q.dollar_vol) ? fcap(q.dollar_vol) : "n/a"}</b><div class="meta2">traded today</div></td><td class="num"><b class="${q.rvol >= 2 ? "up" : ""}">${q.rvol.toFixed(1)}×</b><div class="meta2 ${pressingFor(v, q)[1]}">${pressingFor(v, q)[0]}</div></td><td>${v ? `<span class="pill ${v.cls}">${v.word}</span>` : '<span class="muted">not analysed</span>'}</td></tr>`; }).join("");
     const mx = Math.max(0.1, ...sectors.map((x) => Math.abs(x.chg)));
     const lead = sectors[0], lag = sectors[sectors.length - 1];
     const secLine = lead && lag && Math.abs(lead.chg) >= 0.15 ? `${esc(lead.label)} is the strongest group (${fpct(lead.chg, 1)}), ${esc(lag.label)} the weakest (${fpct(lag.chg, 1)}).` : sectors.length ? "No sector stands out yet: every group is within a fraction of a percent." : "";
@@ -2239,8 +2295,8 @@
     const idx = ["SPY", "QQQ"].map((sym) => { const x = (b.indexes || {})[sym]; if (!x) return ""; const a = (x.ai || {}).next_move; const mv = a ? BRIEF_MOVE[a.choice] : null; const dr = (x.ai || {}).driver; const pl = x.plan || {};
       const plan = slot === "morning" && (pl.see || []).length ? `<div class="bc-plan"><div><i>What we see:</i> ${esc(pl.see.join("; "))}.</div>${pl.shape ? `<div><i>Next 1 to 4 hours:</i> ${esc(pl.shape)}.</div>` : ""}${(pl.levels || []).length ? `<ul>${pl.levels.slice(0, 4).map((l) => `<li>${esc(l)}</li>`).join("")}</ul>` : ""}</div>` : "";
       return `<div class="bc-idx"><b>${sym}</b> ${mv ? `<span class="pill ${mv[1]}">${mv[0]}</span> ${convTag(a.confidence)}` : '<span class="muted">no read</span>'}<div class="meta2">${dr ? "Mainly " + (BRIEF_DRIVER[dr.choice] || pretty(dr.choice)) + " · " : ""}RSI ${fnum(x.rsi_1h, 0)} · support ${fnum(x.nearest_support)} · resistance ${fnum(x.nearest_resistance)}</div>${plan}</div>`; }).join("");
-    const mega = (b.mega || []).slice(0, 8).map((m) => `<span class="bf-mega" data-ticker-page="${esc(m.ticker)}"><b>${esc(m.ticker)}</b><span class="delta ${cls(m.chg_pct)}">${fpct(m.chg_pct, 1)}</span></span>`).join("");
-    const movers = (ses.movers || []).slice(0, 5).map((m) => `<span class="bf-mega" data-ticker-page="${esc(m.ticker)}"><b>${esc(m.ticker)}</b><span class="delta ${cls(m.chg_pct)}">${fpct(m.chg_pct, 1)}</span>${m.read ? `<i>${esc(m.read.toLowerCase())}</i>` : ""}</span>`).join("");
+    const mega = (b.mega || []).slice(0, 8).map((m) => `<span class="bf-mega" data-ticker-page="${esc(m.ticker)}"><b>${tlogo(m.ticker, "sm")}${esc(m.ticker)}</b><span class="delta ${cls(m.chg_pct)}">${fpct(m.chg_pct, 1)}</span></span>`).join("");
+    const movers = (ses.movers || []).slice(0, 5).map((m) => `<span class="bf-mega" data-ticker-page="${esc(m.ticker)}"><b>${tlogo(m.ticker, "sm")}${esc(m.ticker)}</b><span class="delta ${cls(m.chg_pct)}">${fpct(m.chg_pct, 1)}</span>${m.read ? `<i>${esc(m.read.toLowerCase())}</i>` : ""}</span>`).join("");
     const sectors = (ses.leaders || []).length ? `<div class="meta2">Leading: ${ses.leaders.map((x) => `${esc(x.label)} ${fpct(x.chg_pct, 1)}`).join(", ")} · Lagging: ${(ses.laggards || []).map((x) => `${esc(x.label)} ${fpct(x.chg_pct, 1)}`).join(", ")}</div>` : "";
     const trump = (b.trump || []).map((p) => { const a = p.ai || {}; const d = a.direction ? TP.dir[a.direction.choice] : null; return `<li><span class="pill ${d ? d[1] : "flat"}">${d ? d[0] : "read"}</span> ${esc(p.text.slice(0, 140))}${p.text.length > 140 ? "…" : ""} ${p.url ? `<a href="${esc(p.url)}" target="_blank" rel="noopener">open</a>` : ""}</li>`; }).join("");
     const ev = (b.events || []).slice(0, 4).map((c) => `<li><samp>${esc(c.time_et)}</samp> ${esc(c.title)}</li>`).join("");
@@ -2373,8 +2429,8 @@
     const c = crowd; if (!c || c.status !== "ok") return "";
     const m = c.moods || {};
     const bigs = ["NVDA", "AAPL", "MSFT", "AMZN", "META", "TSLA", "GOOGL", "AVGO"].filter((s) => m[s]).map((s) => { const x = m[s]; const w = crowdWordFor(x); const q = qp(s, (r.stocks || []).find((z) => z.ticker === s));
-      return `<li data-ticker-page="${esc(s)}"><b>${esc(s)}</b>${crowdMeter(x.score, w)}<span class="cr-bw ${w[1]}">${w[0]}</span><span class="cr-bs">${isNum(x.score) ? x.score : "n/a"}</span>${(() => { const ch = isNum(q.chg) && Math.abs(q.chg) < 0.05 ? 0 : q.chg; return `<span class="delta ${cls(ch)}">${ch === 0 ? "0.0%" : fpct(ch, 1)}</span>`; })()}</li>`; }).join("");
-    const trend = (c.trending || []).slice(0, 8).map((t) => `<div class="cr-tr" data-ticker-page="${esc(t.symbol)}" role="button" tabindex="0"><div class="cr-tr-h"><b>${esc(t.symbol)}</b><span class="delta ${cls(t.change_pct)}">${fpct(t.change_pct, 1)}</span></div><i class="cr-tr-n">${esc(t.title || "")}</i>${spark(t.spark, (t.spark || []).length > 1 ? cls(t.spark[t.spark.length - 1] - t.spark[0]) : "flat")}<span class="cr-tr-w" title="The line is the latest session${t.session && /POST|OVERNIGHT|PRE/.test(t.session) ? " (extended hours)" : ""}">${isNum(t.watchers) ? fvol(t.watchers) + " watching" : ""}</span></div>`).join("");
+      return `<li data-ticker-page="${esc(s)}"><b>${tlogo(s, "sm")}${esc(s)}</b>${crowdMeter(x.score, w)}<span class="cr-bw ${w[1]}">${w[0]}</span><span class="cr-bs">${isNum(x.score) ? x.score : "n/a"}</span>${(() => { const ch = isNum(q.chg) && Math.abs(q.chg) < 0.05 ? 0 : q.chg; return `<span class="delta ${cls(ch)}">${ch === 0 ? "0.0%" : fpct(ch, 1)}</span>`; })()}</li>`; }).join("");
+    const trend = (c.trending || []).slice(0, 8).map((t) => `<div class="cr-tr" data-ticker-page="${esc(t.symbol)}" role="button" tabindex="0"><div class="cr-tr-h"><b>${tlogo(t.symbol, "sm")}${esc(t.symbol)}</b><span class="delta ${cls(t.change_pct)}">${fpct(t.change_pct, 1)}</span></div><i class="cr-tr-n">${esc(t.title || "")}</i>${spark(t.spark, (t.spark || []).length > 1 ? cls(t.spark[t.spark.length - 1] - t.spark[0]) : "flat")}<span class="cr-tr-w" title="The line is the latest session${t.session && /POST|OVERNIGHT|PRE/.test(t.session) ? " (extended hours)" : ""}">${isNum(t.watchers) ? fvol(t.watchers) + " watching" : ""}</span></div>`).join("");
     return `<section class="crowd crowd2">
       <div class="cr-head"><h3>The crowd <span class="muted">StockTwits · updated ${esc(etTime(c.as_of))} ET · every 10 minutes in market hours</span></h3></div>
       <p class="cr-how">Each score compares today's mood with that stock's normal. <b>50 is a normal day</b>, higher is more bullish than usual, lower is more bearish than usual. A crowd at an extreme is a warning that a trade is crowded, not a signal to follow it.</p>
@@ -2415,7 +2471,7 @@
         <div class="meta2">${p.url ? `<a href="${esc(p.url)}" target="_blank" rel="noopener">open the post</a>` : ""}${isNum(p.reposts) ? ` · ${fvol(p.reposts)} reposts` : ""}</div></li>`; };
     const rows = (C.rows || []).slice(0, 8).map((x) => { const st = stockFor(x.ticker); const v = verdictFor(st); const q = qp(x.ticker, (r.lite || {})[x.ticker]); const d = isNum(x.mentions) && isNum(x.mentions_24h_ago) && x.mentions_24h_ago ? (x.mentions / x.mentions_24h_ago - 1) * 100 : null;
       const mood = x.wsb_sentiment ? `<span class="${x.wsb_sentiment === "Bullish" ? "up" : "down"}">${x.wsb_sentiment.toLowerCase()}</span>` : '<span class="muted">n/a</span>';
-      return `<tr class="clickable" data-ticker-page="${esc(x.ticker)}"><td class="sym"><b>${esc(x.ticker)}</b><div class="meta2">${esc((x.name || "").slice(0, 26))}</div></td><td class="num"><b>${isNum(x.mentions) ? x.mentions : "n/a"}</b>${isNum(d) ? `<div class="delta ${cls(d)}">${fpct(d, 0)} 24h</div>` : ""}</td><td>${mood}${isNum(x.wsb_comments) ? `<div class="meta2">${x.wsb_comments} comments</div>` : ""}</td><td class="num">${isNum(q.last) ? priceHtml(x.ticker, null) : '<span class="muted">n/a</span>'}</td><td>${v ? `<span class="pill ${v.cls}">${v.word}</span>` : '<span class="muted">not analysed</span>'}</td></tr>`; }).join("");
+      return `<tr class="clickable" data-ticker-page="${esc(x.ticker)}"><td class="sym">${tlogo(x.ticker)}<b>${esc(x.ticker)}</b><div class="meta2">${esc((x.name || "").slice(0, 26))}</div></td><td class="num"><b>${isNum(x.mentions) ? x.mentions : "n/a"}</b>${isNum(d) ? `<div class="delta ${cls(d)}">${fpct(d, 0)} 24h</div>` : ""}</td><td>${mood}${isNum(x.wsb_comments) ? `<div class="meta2">${x.wsb_comments} comments</div>` : ""}</td><td class="num">${isNum(q.last) ? priceHtml(x.ticker, null) : '<span class="muted">n/a</span>'}</td><td>${v ? `<span class="pill ${v.cls}">${v.word}</span>` : '<span class="muted">not analysed</span>'}</td></tr>`; }).join("");
     const clash = (C.rows || []).slice(0, 10).filter((x) => { const v = verdictFor(stockFor(x.ticker)); return v && x.wsb_sentiment === "Bullish" && v.cls === "down"; }).map((x) => x.ticker);
     const srcLine = `${T.source ? esc(T.source) : "Trump feed unavailable"} · ${(C.sources || []).length ? "Reddit via " + esc((C.sources || []).map((x) => x.split(" (")[0]).join(" + ")) : "Reddit feed unavailable"}${S.blossom && S.blossom.count ? " · Blossom Social (Market News topic)" : ""}`;
     return `<section class="voices"><h3>Voices moving the tape <span class="muted" data-qstamp-src>free public feeds</span></h3>
@@ -2435,7 +2491,7 @@
     if (!B) return "";
     if (B.status === "unavailable" || !B.count) return `<div class="bl-blk"><h4>On Blossom <span class="tag warn">feed unavailable</span></h4></div>`;
     const hrs = B.since ? Math.max(1, Math.round((Date.now() - Date.parse(B.since)) / 3600000)) : null;
-    const chips = (B.rows || []).slice(0, 8).map((x) => `<button type="button" class="bl-chip" data-ticker-page="${esc(x.ticker)}"><b>${esc(x.ticker)}</b><span>${x.posts} ${x.posts === 1 ? "post" : "posts"}</span></button>`).join("");
+    const chips = (B.rows || []).slice(0, 8).map((x) => `<button type="button" class="bl-chip" data-ticker-page="${esc(x.ticker)}"><b>${tlogo(x.ticker, "sm")}${esc(x.ticker)}</b><span>${x.posts} ${x.posts === 1 ? "post" : "posts"}</span></button>`).join("");
     const top = (B.top_posts || []).slice(0, 3).map((p) => { const t = postText(p.title || p.text || "").replace(/\s+/g, " ").trim();
       return `<li class="tp-post"><div class="tp-text">${esc(t.length > 180 ? t.slice(0, 177) + "…" : t)}</div><div class="meta2">${p.user ? esc(p.user) + " · " : ""}${fvol(p.views)} views · ${p.ts ? agoIso(new Date(p.ts).toISOString()) : ""}${p.url ? ` · <a href="${esc(p.url)}" target="_blank" rel="noopener">open the post</a>` : ""}</div></li>`; }).join("");
     return `<div class="bl-blk"><h4>On Blossom <span class="muted">Market News topic · ${B.count} posts${hrs ? ` over the last ${hrs} h` : ""} · tickers by posts</span></h4>
@@ -2457,7 +2513,7 @@
     const seen = new Set(); const uniq = rows.filter((x) => { if (seen.has(x.t)) return false; seen.add(x.t); return true; }).sort((a, b) => Math.abs(b.chg || 0) - Math.abs(a.chg || 0)).slice(0, 12);
     if (!uniq.length) return `<section class="action"><h3>Small-cap runners</h3><div class="empty">Nothing small is running right now. Quiet tape.</div></section>`;
     return `<section class="action"><h3>Small-cap runners <span class="muted">smaller names trading far above normal or changing hands fast · click to open</span></h3>
-      <table class="tbl act-tbl"><thead><tr><th>Name</th><th>Price</th><th>Activity</th><th>What is happening</th><th>The pattern</th><th></th></tr></thead><tbody>${uniq.map((x) => `<tr class="clickable" data-ticker-page="${esc(x.t)}"><td class="sym"><b>${esc(x.t)}</b><div class="meta2">${esc(x.name || "")} · ${x.src}</div></td><td class="num">${priceHtml(x.t, null)}</td><td class="num"><b class="${isNum(x.vol) && x.vol >= 2 ? "up" : ""}">${isNum(x.vol) ? x.vol.toFixed(1) + "×" : "n/a"}</b><div class="meta2">vs normal</div></td><td><span class="pill ${x.cls}">${esc(x.why)}</span></td><td class="meta2">${esc(x.play)}</td><td>${isWatched(x.t) ? '<span class="muted">on list</span>' : `<button class="btn sm ghost" data-add-ticker="${esc(x.t)}" data-stop>+ Watch</button>`}</td></tr>`).join("")}</tbody></table></section>`;
+      <table class="tbl act-tbl"><thead><tr><th>Name</th><th>Price</th><th>Activity</th><th>What is happening</th><th>The pattern</th><th></th></tr></thead><tbody>${uniq.map((x) => `<tr class="clickable" data-ticker-page="${esc(x.t)}"><td class="sym">${tlogo(x.t)}<b>${esc(x.t)}</b><div class="meta2">${esc(x.name || "")} · ${x.src}</div></td><td class="num">${priceHtml(x.t, null)}</td><td class="num"><b class="${isNum(x.vol) && x.vol >= 2 ? "up" : ""}">${isNum(x.vol) ? x.vol.toFixed(1) + "×" : "n/a"}</b><div class="meta2">vs normal</div></td><td><span class="pill ${x.cls}">${esc(x.why)}</span></td><td class="meta2">${esc(x.play)}</td><td>${isWatched(x.t) ? '<span class="muted">on list</span>' : `<button class="btn sm ghost" data-add-ticker="${esc(x.t)}" data-stop>+ Watch</button>`}</td></tr>`).join("")}</tbody></table></section>`;
   }
   function secThemes(r) {
     const sec = industryRows(r).filter((x) => isNum(x.chg_1d)).slice().sort((a, b) => b.chg_1d - a.chg_1d);
@@ -2483,7 +2539,7 @@
     const seen = new Set(); const uniq = rows.filter((x) => { if (seen.has(x.t)) return false; seen.add(x.t); return true; }).sort((a, b) => Math.abs(b.chg || 0) - Math.abs(a.chg || 0)).slice(0, 12);
     if (!uniq.length) return `<section class="action"><h3>Where the action is</h3><div class="empty">Nothing is qualifying right now. Quiet tape.</div></section>`;
     return `<section class="action"><h3>Where the action is <span class="muted">names with a real signal now: volume breaks, float rotations, big moves with a verdict · click to open</span></h3>
-      <table class="tbl act-tbl"><thead><tr><th>Name</th><th>Move</th><th>Volume</th><th>Signal</th><th>The pattern</th><th></th></tr></thead><tbody>${uniq.map((x) => `<tr class="clickable" data-ticker-page="${esc(x.t)}"><td class="sym"><b>${esc(x.t)}</b><div class="meta2">${esc(x.name || "")} · ${x.src}</div></td><td class="num">${fnum(x.px)}<div class="delta ${cls(x.chg)}">${arrow(x.chg)} ${fpct(x.chg)}</div></td><td class="num"><b class="${isNum(x.vol) && x.vol >= 2 ? "up" : ""}">${isNum(x.vol) ? x.vol.toFixed(1) + "×" : "n/a"}</b></td><td><span class="pill ${x.cls}">${esc(x.why)}</span></td><td>${esc(x.play)}</td><td>${isWatched(x.t) ? '<span class="muted">on list</span>' : `<button class="btn sm ghost" data-add-ticker="${esc(x.t)}" data-stop>+ Watch</button>`}</td></tr>`).join("")}</tbody></table></section>`;
+      <table class="tbl act-tbl"><thead><tr><th>Name</th><th>Move</th><th>Volume</th><th>Signal</th><th>The pattern</th><th></th></tr></thead><tbody>${uniq.map((x) => `<tr class="clickable" data-ticker-page="${esc(x.t)}"><td class="sym">${tlogo(x.t)}<b>${esc(x.t)}</b><div class="meta2">${esc(x.name || "")} · ${x.src}</div></td><td class="num">${fnum(x.px)}<div class="delta ${cls(x.chg)}">${arrow(x.chg)} ${fpct(x.chg)}</div></td><td class="num"><b class="${isNum(x.vol) && x.vol >= 2 ? "up" : ""}">${isNum(x.vol) ? x.vol.toFixed(1) + "×" : "n/a"}</b></td><td><span class="pill ${x.cls}">${esc(x.why)}</span></td><td>${esc(x.play)}</td><td>${isWatched(x.t) ? '<span class="muted">on list</span>' : `<button class="btn sm ghost" data-add-ticker="${esc(x.t)}" data-stop>+ Watch</button>`}</td></tr>`).join("")}</tbody></table></section>`;
   }
   function secBoard(r) {
     const tickers = activeList();
@@ -2494,7 +2550,7 @@
     return `<section class="top">
       ${watchStrip(r)}
       ${watchHtml}
-      ${others.length ? `<div class="ideas"><h3>Ideas outside your list <span class="muted">top ${others.length} swing setups from the scan · click to open</span></h3><table class="tbl ideas-tbl"><thead><tr><th>Name</th><th>Price</th><th>Verdict</th><th>Setup</th><th>Swing</th><th>Day</th><th></th></tr></thead><tbody>${others.map((s) => { const a = s.ai || {}; const st = a.stance ? a.stance.choice : null; return `<tr class="clickable" data-ticker-page="${esc(s.ticker)}"><td class="sym"><b>${esc(s.ticker)}</b><div class="meta2">${esc(s.name)}</div></td><td class="num">${fnum(s.last_price)}<div class="delta ${cls(s.chg_pct)}">${fpct(s.chg_pct)}</div></td><td>${st ? `<span class="pill ${ST.cls[st]}">${ST.stance[st][0]}</span>` : "n/a"}</td><td>${a.setup ? pretty(a.setup.choice) : "n/a"}</td><td class="num"><b>${(s.scores.swing * 100).toFixed(0)}</b></td><td class="num">${(s.scores.day * 100).toFixed(0)}</td><td><button class="btn sm ghost" data-add-ticker="${esc(s.ticker)}" data-stop>+ Watch</button></td></tr>`; }).join("")}</tbody></table></div>` : ""}
+      ${others.length ? `<div class="ideas"><h3>Ideas outside your list <span class="muted">top ${others.length} swing setups from the scan · click to open</span></h3><table class="tbl ideas-tbl"><thead><tr><th>Name</th><th>Price</th><th>Verdict</th><th>Setup</th><th>Swing</th><th>Day</th><th></th></tr></thead><tbody>${others.map((s) => { const a = s.ai || {}; const st = a.stance ? a.stance.choice : null; return `<tr class="clickable" data-ticker-page="${esc(s.ticker)}"><td class="sym">${tlogo(s.ticker)}<b>${esc(s.ticker)}</b><div class="meta2">${esc(s.name)}</div></td><td class="num">${fnum(s.last_price)}<div class="delta ${cls(s.chg_pct)}">${fpct(s.chg_pct)}</div></td><td>${st ? `<span class="pill ${ST.cls[st]}">${ST.stance[st][0]}</span>` : "n/a"}</td><td>${a.setup ? pretty(a.setup.choice) : "n/a"}</td><td class="num"><b>${(s.scores.swing * 100).toFixed(0)}</b></td><td class="num">${(s.scores.day * 100).toFixed(0)}</td><td><button class="btn sm ghost" data-add-ticker="${esc(s.ticker)}" data-stop>+ Watch</button></td></tr>`; }).join("")}</tbody></table></div>` : ""}
     </section>`;
   }
 
@@ -2520,7 +2576,7 @@
     </div>`;
     const rows = O.rows.map((o) => { const a = o.ai || {}; const rd = a.read ? OP.read[a.read.choice] : null; const tc = (o.top_calls || [])[0], tp = (o.top_puts || [])[0];
       return `<tr>
-        <td class="sym"><b>${esc(o.ticker)}</b><div class="meta2">${isNum(o.spot) ? fnum(o.spot) : ""} · IV ${isNum(o.atm_iv) ? (o.atm_iv * 100).toFixed(0) + "%" : "n/a"}</div></td>
+        <td class="sym">${tlogo(o.ticker)}<b>${esc(o.ticker)}</b><div class="meta2">${isNum(o.spot) ? fnum(o.spot) : ""} · IV ${isNum(o.atm_iv) ? (o.atm_iv * 100).toFixed(0) + "%" : "n/a"}</div></td>
         <td class="num">${fcap(o.total_notional)}<div class="meta2">${fcap(o.call_notional)} calls · ${fcap(o.put_notional)} puts</div></td>
         <td class="num"><span class="up">${fvol(o.call_volume)}</span> / <span class="down">${fvol(o.put_volume)}</span><div class="meta2">P/C ${o.pc_volume ?? "n/a"} · OI P/C ${o.pc_oi ?? "n/a"}</div></td>
         <td><div class="brd" style="grid-template-columns:1fr 44px;margin:0"><span class="bar" style="width:100%"><span class="bar-fill up" style="width:${isNum(o.call_share) ? (o.call_share * 100).toFixed(0) : 0}%"></span></span><span class="num">${isNum(o.call_share) ? (o.call_share * 100).toFixed(0) + "%" : "n/a"}</span></div><div class="meta2">share of $ in calls</div></td>
@@ -2829,7 +2885,7 @@
       const lev = a.theme_leverage ? Math.round(a.theme_leverage.score) : null, mv = a.move_potential ? Math.round(a.move_potential.score) : null;
       const flags = [...(x.tags || []).map((g) => `<span class="tag ${g === "extended" ? "bad" : g === "earnings_soon" ? "warn" : g === "new_high" ? "ok" : "acc"}">${pretty(g)}</span>`), smBadge(x), opBadge(x)].filter(Boolean).join("");
       return `<tr>
-        <td class="sym"><b>${esc(x.ticker)}</b><div class="meta2">${esc(x.name || "")} · ${TH.group[x.group] || x.group}</div></td>
+        <td class="sym">${tlogo(x.ticker)}<b>${esc(x.ticker)}</b><div class="meta2">${esc(x.name || "")} · ${TH.group[x.group] || x.group}</div></td>
         <td class="th-run"><b class="${rkCls}">${rkWord}</b><span class="mono muted">${(rk * 100).toFixed(0)}</span><div class="th-bar"><i class="${rkCls}" style="width:${(rk * 100).toFixed(0)}%"></i></div></td>
         <td class="th-ph">${ph ? `<span class="pill ${TH.phaseCls[ph] || "flat"}">${TH.phase[ph] || pretty(ph)}</span><div class="meta2">${TH.phasePlain[ph] || ""}</div>` : '<span class="muted">n/a</span>'}</td>
         <td class="th-lv">${lev != null ? `<div class="dots">${[0, 1, 2].map((i) => `<i class="${i < lev ? "on" : ""}"></i>`).join("")}</div><div class="meta2">${TH.levPlain[lev]}</div>` : '<span class="muted">n/a</span>'}</td>
@@ -2862,7 +2918,7 @@
       const ai = a.ai || {}; const y = a.kind === "yield";
       const read = ai.regime ? `<div class="hz-read"><b>${pretty(ai.regime.choice)}</b> ${conf(ai.regime.confidence)}<div class="explain">${HZ.regime[ai.regime.choice] || ""} ${HZ.alignment[(ai.alignment || {}).choice] || ""} ${ai.strength ? HZ.strength[Math.round(ai.strength.score)] : ""}</div></div>` : "";
       return `<tr class="clickable hz-row" data-hz="${esc(a.symbol)}">
-        <td class="sym"><b>${esc(a.label)}</b><div class="meta2">${esc(a.symbol)} · ${y ? fnum(a.last, 3) + "%" : fnum(a.last)} <span class="delta ${cls(a.chg_pct, y)}">${fpct(a.chg_pct)}</span></div><div class="meta2">${a.above_sma50 == null ? "" : (a.above_sma50 ? "above" : "below") + " 50d · "}${a.above_sma200 == null ? "" : (a.above_sma200 ? "above" : "below") + " 200d"} · RSI ${fnum(a.rsi14, 0)}</div></td>
+        <td class="sym">${tlogo(a.label)}<b>${esc(a.label)}</b><div class="meta2">${esc(a.symbol)} · ${y ? fnum(a.last, 3) + "%" : fnum(a.last)} <span class="delta ${cls(a.chg_pct, y)}">${fpct(a.chg_pct)}</span></div><div class="meta2">${a.above_sma50 == null ? "" : (a.above_sma50 ? "above" : "below") + " 50d · "}${a.above_sma200 == null ? "" : (a.above_sma200 ? "above" : "below") + " 200d"} · RSI ${fnum(a.rsi14, 0)}</div></td>
         ${keys.map((k) => cell(a, k)).join("")}
         <td class="hz-readcell">${read}</td></tr>
       <tr class="hz-chart-row" data-hz-chart="${esc(a.symbol)}" hidden><td colspan="${keys.length + 2}"><div class="chart" data-chart-weekly="${esc(a.symbol)}"></div><div class="legend"><span>52 weekly candles · </span><span><i class="k1"></i>10-week average</span><span><i class="k2"></i>40-week average</span></div></td></tr>`;
@@ -3025,7 +3081,7 @@
       ${bl("> SMA 20", B.above20, B.n)}${bl("> SMA 50", B.above50, B.n)}${bl("> SMA 200", B.above200, B.n)}
       ${bl("Advancing", B.adv, B.n, "up")}${bl("Declining", B.dec, B.n, "down")}
       <div class="meta2" style="margin-top:6px">20-day highs ${B.new_high_20d} · 20-day lows ${B.new_low_20d} · unchanged ${B.unch}</div></div>`;
-    const sectors = (F.sectors || []).map((s) => `<tr><td class="sym"><b>${esc(s.label)}</b> <span class="muted">${esc(s.symbol)}</span></td>
+    const sectors = (F.sectors || []).map((s) => `<tr><td class="sym">${tlogo(s.label)}<b>${esc(s.label)}</b> <span class="muted">${esc(s.symbol)}</span></td>
       <td class="num ${cls(s.chg_1d)}">${fpct(s.chg_1d)}</td><td class="num ${cls(s.chg_5d)}">${fpct(s.chg_5d)}</td><td class="num ${cls(s.chg_1m)}">${fpct(s.chg_1m)}</td><td class="num ${cls(s.rel_1m)}">${fpct(s.rel_1m)}</td></tr>`).join("");
     return `<section><h2>Where the money is going <span class="muted">each gauge divides one asset by another; rising means the first is winning · ${term("breadth", "breadth")} · sector returns</span></h2>
       <div class="grid c4" style="margin-bottom:12px">${gauges}</div>
@@ -3074,7 +3130,7 @@
       const a = s.ai || {}, t = s.technicals, c = cls(s.chg_pct);
       const bias = a.bias ? `<span class="pill ${{ long: "up", short: "down" }[a.bias.choice] || "flat"}">${a.bias.choice}</span>` : '<span class="muted">n/a</span>';
       return `<tr class="clickable ${selectedTicker === s.ticker ? "selected" : ""}" data-ticker="${esc(s.ticker)}">
-        <td class="sym"><b>${esc(s.ticker)}</b><div class="meta2">${esc(s.name)}</div></td>
+        <td class="sym">${tlogo(s.ticker)}<b>${esc(s.ticker)}</b><div class="meta2">${esc(s.name)}</div></td>
         <td class="num">${priceHtml(s.ticker, s)}</td>
         <td>${(() => { const v = readFor(s); return v ? `<span class="pill ${v.cls}">${v.word}</span> ${convTag(v.conviction)}` : bias; })()}<div class="meta2">${a.setup ? pretty(a.setup.choice) : ""}</div></td>
         <td class="num sc2"><span title="Swing score">S <b>${(s.scores.swing * 100).toFixed(0)}</b></span><span title="Day score">D <b>${(s.scores.day * 100).toFixed(0)}</b></span><div class="meta2">${fpct(t.atr_pct, 1, false)}/day${isNum(s.rel_volume) ? " · " + s.rel_volume.toFixed(1) + "× vol" : ""}</div></td></tr>`;
@@ -3165,7 +3221,7 @@
   function myTickers() { const o = new Set(); if (lists && lists.lists) Object.values(lists.lists).forEach((a) => (a || []).forEach((t) => o.add(t))); return o; }
   function eaCard(r, mine) {
     const watched = mine.has(r.symbol);
-    const top = `<div class="ea-top"><b class="ea-sym">${esc(r.symbol)}</b>${watched ? '<span class="ea-mine" title="On your list">your list</span>' : ""}<span class="ea-cap mono">${fcap(r.market_cap)}</span></div><div class="ea-name">${esc(r.name)}</div>`;
+    const top = `<div class="ea-top"><b class="ea-sym">${tlogo(r.symbol, "sm")}${esc(r.symbol)}</b>${watched ? '<span class="ea-mine" title="On your list">your list</span>' : ""}<span class="ea-cap mono">${fcap(r.market_cap)}</span></div><div class="ea-name">${esc(r.name)}</div>`;
     if (r.status !== "reported") {
       return `<li class="ea-card up-next" data-ticker-page="${esc(r.symbol)}" title="${esc(r.name)} reports ${r.when === "before" ? "before the open" : r.when === "after" ? "after the close" : ""} on ${esc(r.date)}">${top}
         <div class="ea-est"><span>Est <b class="mono">${eaEps(r.eps_est)}</b></span>${isNum(r.eps_last_year) ? `<span>last yr <span class="mono">${eaEps(r.eps_last_year)}</span></span>` : ""}${isNum(r.growth_pct) ? `<span class="${cls(r.growth_pct)}">${fpct(r.growth_pct, 0)}</span>` : ""}</div></li>`;
@@ -3199,7 +3255,7 @@
     const S = j.summary || {}, mine = myTickers();
     const wk = new Date(j.week_of + "T12:00:00").toLocaleDateString("en-US", { month: "short", day: "numeric" });
     const tile = (label, val, sub, c) => `<div class="ea-tile"><span>${label}</span><b class="mono ${c || ""}">${val}</b><i>${sub}</i></div>`;
-    const movers = (S.movers || []).map((m) => `<button type="button" class="ea-mover ${cls(m.reaction_pct)}" data-ticker-page="${esc(m.symbol)}"><b>${esc(m.symbol)}</b><span class="mono">${fpct(m.reaction_pct, 1)}</span></button>`).join("");
+    const movers = (S.movers || []).map((m) => `<button type="button" class="ea-mover ${cls(m.reaction_pct)}" data-ticker-page="${esc(m.symbol)}"><b>${tlogo(m.symbol, "sm")}${esc(m.symbol)}</b><span class="mono">${fpct(m.reaction_pct, 1)}</span></button>`).join("");
     return `<section class="ea">${head(`week of ${wk}`)}
       <div class="ea-sum">
         ${tile("Reported", `${S.reported || 0}<small>/${S.companies || 0}</small>`, `${S.upcoming || 0} still to come`)}
@@ -3370,7 +3426,7 @@
   });
   document.addEventListener("input", (e) => { const i = e.target.closest("[data-bb-find]"); if (!i) return; bbFind = i.value; clearTimeout(i._t); i._t = setTimeout(() => { renderAll(); const n = document.querySelector("[data-bb-find]"); if (n) { n.focus(); n.setSelectionRange(n.value.length, n.value.length); } }, 250); });
   function secEarnings(r) {
-    const rows = r.earnings.map((e) => `<tr class="${e.attention >= 2 ? "hi" : ""}"><td class="sym"><b>${esc(e.symbol)}</b><div class="meta2">${esc(e.name)}</div></td><td>${esc(e.report_time)}</td><td class="num">${fcap(e.market_cap)}</td><td class="mono">${esc(e.eps_forecast) || "n/a"}<div class="meta2">yr ago ${esc(e.last_year_eps) || "n/a"}</div></td><td class="num">${bar(e.attention, 3)}<span class="mono">${e.attention.toFixed(1)}</span></td><td>${e.ai ? `<span class="tag">${pretty(e.ai.read_through.choice)}</span>` : "n/a"}</td></tr>`).join("") || '<tr><td colspan="6" class="muted">No earnings.</td></tr>';
+    const rows = r.earnings.map((e) => `<tr class="${e.attention >= 2 ? "hi" : ""}"><td class="sym">${tlogo(e.symbol)}<b>${esc(e.symbol)}</b><div class="meta2">${esc(e.name)}</div></td><td>${esc(e.report_time)}</td><td class="num">${fcap(e.market_cap)}</td><td class="mono">${esc(e.eps_forecast) || "n/a"}<div class="meta2">yr ago ${esc(e.last_year_eps) || "n/a"}</div></td><td class="num">${bar(e.attention, 3)}<span class="mono">${e.attention.toFixed(1)}</span></td><td>${e.ai ? `<span class="tag">${pretty(e.ai.read_through.choice)}</span>` : "n/a"}</td></tr>`).join("") || '<tr><td colspan="6" class="muted">No earnings.</td></tr>';
     return `<section><h2>Companies reporting earnings <span class="muted">${r.earnings.length} shown of ${r.earnings_total} reporting · attention score says how many traders will care</span></h2><div class="tbl-wrap"><table class="tbl"><thead><tr><th>Company</th><th>When</th><th>Mkt cap</th><th>EPS est.</th><th>Attention</th><th>Read-through</th></tr></thead><tbody>${rows}</tbody></table></div></section>`;
   }
 
@@ -3593,7 +3649,7 @@
     const body = rows.slice(0, 30).map((x) => { const a = x.ai || {}, ses = x.session || {}, rd = a.read ? SC.read[a.read.choice] : null, t = x.ticker;
       const vw = x.above_vwap != null ? x.above_vwap : ses.above_vwap, rp = isNum(x.range_pos) ? x.range_pos : ses.range_pos, rv = isNum(x.rvol_tod) ? x.rvol_tod : ses.rvol_time_of_day;
       return `<tr class="clickable sc-row ${x.qualifies === false ? "dim" : ""}" data-ticker-page="${esc(t)}" title="Open ${esc(t)}: chart, verdict, smart money">
-        <td class="sym"><b>${esc(t)}</b> ${capTag(t)}<div class="meta2">${esc(x.name || "")}</div></td>
+        <td class="sym">${tlogo(t)}<b>${esc(t)}</b> ${capTag(t)}<div class="meta2">${esc(x.name || "")}</div></td>
         <td class="num">${priceHtml(t, x)}</td>
         <td class="num rv"><b class="${isNum(rv) && rv >= 2 ? "up" : ""}">${isNum(rv) ? rv.toFixed(1) + "×" : "n/a"}</b><div class="meta2">${fvol(ses.session_volume)} today</div></td>
         ${tfs.map((k) => tfCell(x, k)).join("")}
@@ -3612,7 +3668,7 @@
     const M = (x) => (isNum(x) ? (x / 1e6).toFixed(1) + "M" : "n/a");
     const body = (F.rows || []).map((x) => { const a = x.ai || {}, st = a.state ? LF.state[a.state.choice] : null, it = x.intraday, risk = a.risk ? Math.round(a.risk.score) : null;
       return `<tr>
-        <td class="sym"><b>${esc(x.ticker)}</b>${x.micro ? ' <span class="tag bad">micro</span>' : ""}<div class="meta2">${esc(x.name || "")}${x.sector ? " · " + esc(x.sector) : ""}</div></td>
+        <td class="sym">${tlogo(x.ticker)}<b>${esc(x.ticker)}</b>${x.micro ? ' <span class="tag bad">micro</span>' : ""}<div class="meta2">${esc(x.name || "")}${x.sector ? " · " + esc(x.sector) : ""}</div></td>
         <td class="num">${priceHtml(x.ticker, x)}</td>
         <td class="num">${fvol(x.volume)}<div class="meta2">${isNum(x.rel_volume) ? x.rel_volume.toFixed(1) + "× normal" : ""}</div></td>
         <td class="num"><b>${M(x.float)}</b><div class="meta2">of ${M(x.shares_outstanding)} out</div></td>
@@ -4475,7 +4531,7 @@
     const seg = ["SPY", "QQQ", "IWM"].map((s) => `<button type="button" class="${s === pulseSym ? "on" : ""}" data-pulse-sym="${s}">${s}</button>`).join("");
     const lean = (k) => (L.trend === k ? `<em class="pl-lean">with the trend</em>` : "");
     return `<article class="pz pz-levels" data-pz="levels">
-      <div class="pz-h"><span class="pz-eye">What could happen next</span><div class="pz-seg" role="tablist">${seg}</div></div>
+      <div class="pz-h"><span class="pz-eye">${hico("next")}What could happen next</span><div class="pz-seg" role="tablist">${seg}</div></div>
       <p class="pl-lede"><b>${L.sym} ${fnum(L.last)}</b> is ${where}. A normal day moves it about <b>±${fnum(L.atr)}</b> (${fnum(L.atrPct, 1)}%).</p>
       <div class="pl-track" aria-hidden="true">
         <span class="pl-zone" style="left:${at(L.S)};width:calc(${at(L.R)} - ${at(L.S)})"></span>
@@ -4505,7 +4561,7 @@
   ];
   function pulseVitals(r) {
     const tiles = VITALS.map(([sym, label, word, tone]) => { const m = macroOf(r, sym); if (!m) return ""; const q = qp(sym, m);
-      return `<div class="pv-tile"><div class="pv-h"><span>${label}</span><em class="${tone(q)}">${esc(word(q))}</em></div><div class="pv-px">${priceHtml(sym, m)}</div>${spark(m.spark, cls(q.chg))}</div>`; }).join("");
+      return `<div class="pv-tile"><div class="pv-h"><span class="ovk-l">${vico(sym)}${label}</span><em class="${tone(q)}">${esc(word(q))}</em></div><div class="pv-px">${priceHtml(sym, m)}</div>${spark(m.spark, cls(q.chg))}</div>`; }).join("");
     return `<article class="pz pz-vitals" data-pz="vitals"><div class="pz-h"><span class="pz-eye">Vital signs</span><span class="pz-hint">the things that move everything</span></div><div class="pv-grid">${tiles}</div></article>`;
   }
   function pulseSectors(r) {
@@ -4513,10 +4569,10 @@
     const rows = industryRows(r).map((x) => ({ ...x, v: pulsePeriod === "1d" ? qp(x.symbol, { chg_pct: x.chg_1d, last: x.last }).chg : x[key] })).filter((x) => isNum(x.v)).sort((a, b) => b.v - a.v);
     if (!rows.length) return "";
     const mx = Math.max(0.5, ...rows.map((x) => Math.abs(x.v)));
-    const bars = rows.map((x) => { const w = (Math.abs(x.v) / mx) * 50; return `<li><span class="ps-l">${esc(x.label)}</span><span class="ps-bar"><i class="${cls(x.v)}" style="${x.v >= 0 ? `left:50%` : `right:50%`};width:${w.toFixed(1)}%"></i></span><span class="ps-v ${cls(x.v)}">${fpct(x.v, 1)}</span></li>`; }).join("");
+    const bars = rows.map((x) => { const w = (Math.abs(x.v) / mx) * 50; return `<li><span class="ps-l">${secIco(x.label)}<span>${esc(x.label)}</span></span><span class="ps-bar"><i class="${cls(x.v)}" style="${x.v >= 0 ? `left:50%` : `right:50%`};width:${w.toFixed(1)}%"></i></span><span class="ps-v ${cls(x.v)}">${fpct(x.v, 1)}</span></li>`; }).join("");
     const seg = [["1d", "Today"], ["1w", "Week"], ["1m", "Month"]].map(([k, l]) => `<button type="button" class="${k === pulsePeriod ? "on" : ""}" data-pulse-period="${k}">${l}</button>`).join("");
     const top = rows[0], bot = rows[rows.length - 1];
-    return `<article class="pz pz-sectors" data-pz="sectors"><div class="pz-h"><span class="pz-eye">Where the money went</span><div class="pz-seg">${seg}</div></div>
+    return `<article class="pz pz-sectors" data-pz="sectors"><div class="pz-h"><span class="pz-eye">${hico("flow")}Where the money went</span><div class="pz-seg">${seg}</div></div>
       <p class="pl-lede"><b class="${cls(top.v)}">${esc(top.label)}</b> led, <b class="${cls(bot.v)}">${esc(bot.label)}</b> lagged.</p><ul class="ps-list">${bars}</ul></article>`;
   }
   const RADAR = { breadth: ["More stocks joining in", "Only the giants carrying it"], size: ["Small caps winning", "Big caps preferred"], offense: ["Offense over defense", "Defense over offense"], credit: ["Bond market relaxed", "Bond market nervous"], growth: ["Growth beating fear", "Fear beating growth"], semis: ["Chips ahead of the market this month", "Chips behind the market this month"] };
@@ -4533,7 +4589,7 @@
     const tiles = list.map((t) => { const s = (r.stocks || []).find((x) => x.ticker === t); const q = qp(t, s); const v = s ? verdictFor(s) : null;
       const ch = isNum(q.chg) && Math.abs(q.chg) < 0.05 ? 0 : q.chg;       // no "-0.0%": a move that rounds to nothing is flat
       const k = isNum(ch) ? Math.min(1, Math.abs(ch) / 4) : 0; const c = cls(ch);
-      return `<button type="button" class="ph-tile ${c}" style="--k:${(0.12 + k * 0.6).toFixed(2)}" data-ticker-page="${esc(t)}"><b>${esc(t)}</b><span class="ph-chg">${isNum(ch) && ch === 0 ? "0.0%" : fpct(ch, 1)}</span>${v ? `<em>${esc(v.word)}</em>` : ""}</button>`; }).join("");
+      return `<button type="button" class="ph-tile ${c}" style="--k:${(0.12 + k * 0.6).toFixed(2)}" data-ticker-page="${esc(t)}"><b>${tlogo(t, "sm")}${esc(t)}</b><span class="ph-chg">${isNum(ch) && ch === 0 ? "0.0%" : fpct(ch, 1)}</span>${v ? `<em>${esc(v.word)}</em>` : ""}</button>`; }).join("");
     const ups = list.filter((t) => { const s = (r.stocks || []).find((x) => x.ticker === t); return (qp(t, s).chg || 0) > 0; }).length;
     return `<article class="pz pz-heat" data-pz="heat"><div class="pz-h"><span class="pz-eye">Your watchlist · ${esc(lists.active)}</span><span class="pz-hint">${ups} of ${list.length} green · colour = size of the move</span></div><div class="ph-grid">${tiles}</div></article>`;
   }
@@ -4749,7 +4805,7 @@
     const q = qp(t, rec); const v = rec ? verdictFor(rec) : null; const nmx = (rec && rec.name) || "";
     const m1 = rec && (rec.technicals || {}).ret_1m;
     return `<li class="ovr" data-ticker-page="${esc(t)}" role="button" tabindex="0">
-      <span class="ovr-id"><b>${esc(t)}</b><i>${esc(nmx)}</i></span>
+      <span class="ovr-id has-logo">${tlogo(t)}<b>${esc(t)}</b><i>${esc(nmx)}</i></span>
       ${capTag(t)}
       <span class="ovr-m num ${cls(m1)}" title="Change over the past month">${isNum(m1) ? fpct(m1, 1) : ""}<small>${isNum(m1) ? "1 month" : ""}</small></span>
       <span class="ovr-px">${priceHtml(t, rec)}</span>
@@ -4757,9 +4813,9 @@
   }
   function ovStocks(r) {
     const list = activeList();
-    if (!list.length) return `<section class="ovp ov-mine"><div class="ovp-h"><h3>Your stocks</h3></div><div class="ov-empty">Add a few tickers on the <button type="button" class="lnk" data-view-link="watch">Watchlist</button> page and they show up here with their price, size and OneView's read.</div></section>`;
+    if (!list.length) return `<section class="ovp ov-mine"><div class="ovp-h"><h3>${hico("star")}Your stocks</h3></div><div class="ov-empty">Add a few tickers on the <button type="button" class="lnk" data-view-link="watch">Watchlist</button> page and they show up here with their price, size and OneView's read.</div></section>`;
     const rows = list.slice(0, 12).map((t) => ovRow(t, stockFor(t) || liteOf(t))).join("");
-    return `<section class="ovp ov-mine"><div class="ovp-h"><h3>Your stocks <span>${esc(lists.active)}</span></h3><button type="button" class="lnk" data-view-link="watch">Open watchlist ›</button></div>
+    return `<section class="ovp ov-mine"><div class="ovp-h"><h3>${hico("star")}Your stocks <span>${esc(lists.active)}</span></h3><button type="button" class="lnk" data-view-link="watch">Open watchlist ›</button></div>
       <ul class="ovr-list">${rows}</ul>${list.length > 12 ? `<div class="ov-more-n">+${list.length - 12} more on your watchlist</div>` : ""}</section>`;
   }
   function ovMovers(r) {
@@ -4767,7 +4823,7 @@
     if (rows.length < 6) return "";
     const up = [...rows].sort((a, b) => b.c - a.c).slice(0, 5).filter((o) => o.c > 0), dn = [...rows].sort((a, b) => a.c - b.c).slice(0, 5).filter((o) => o.c < 0);
     const col = (arr, h, k) => `<div class="ovm-col ${k}"><h4>${h}</h4><ul class="ovr-list">${arr.map((o) => ovRow(o.t, o.x, "")).join("") || '<li class="ov-empty">None</li>'}</ul></div>`;
-    return `<section class="ovp ov-movers"><div class="ovp-h"><h3>Biggest moves ${marketStateNow() === "open" ? "today" : "last session"} <span>companies worth $2B or more</span></h3></div>
+    return `<section class="ovp ov-movers"><div class="ovp-h"><h3>${hico("moves")}Biggest moves ${marketStateNow() === "open" ? "today" : "last session"} <span>companies worth $2B or more</span></h3></div>
       <div class="ovm">${col(up, "Up the most", "up")}${col(dn, "Down the most", "down")}</div></section>`;
   }
   const OV_WORDS = [
@@ -4955,8 +5011,8 @@
   }
   function ovCross(r) {
     const cells = VITALS.map(([sym, label, word, tone]) => { const m = macroOf(r, sym); if (!m) return ""; const q = qp(sym, m);
-      return `<div class="ovk"><div class="ovk-h"><span>${label}</span><em class="${tone(q)}">${esc(word(q))}</em></div>${priceHtml(sym, m)}${spark(m.spark, cls(q.chg))}</div>`; }).join("");
-    return cells ? `<section class="ovx ov-cross" aria-label="Vital signs"><div class="ovx-h"><h3>Vital signs</h3><span class="ovx-hint">fear, interest rates, the dollar, oil, gold and bitcoin move everything else</span></div><div class="ovk-grid">${cells}</div></section>` : "";
+      return `<div class="ovk"><div class="ovk-h"><span class="ovk-l">${vico(sym)}${label}</span><em class="${tone(q)}">${esc(word(q))}</em></div>${priceHtml(sym, m)}${spark(m.spark, cls(q.chg))}</div>`; }).join("");
+    return cells ? `<section class="ovx ov-cross" aria-label="Vital signs"><div class="ovx-h"><h3>${hico("pulse")}Vital signs</h3><span class="ovx-hint">fear, interest rates, the dollar, oil, gold and bitcoin move everything else</span></div><div class="ovk-grid">${cells}</div></section>` : "";
   }
   // Squarified treemap: each rectangle's area is the company's market value, laid out as close to squares as it can.
   function ovSquarify(items, W, H) {
@@ -4977,15 +5033,15 @@
     const seen = new Set(); const names = [];
     [...Object.entries(r.lite || {}).map(([t, x]) => [t, x]), ...(r.stocks || []).map((s) => [s.ticker, s])].forEach(([t, x]) => { if (seen.has(t) || kindOf(t) !== "Stock") return; seen.add(t); const v = capOf(t), c = qp(t, x).chg; if (isNum(v) && v > 0 && isNum(c)) names.push({ t, v, c, n: x.name || "" }); });
     names.sort((a, b) => b.v - a.v); if (names.length < 8) return "";
-    const tiles = (list, W, H) => ovSquarify(list, W, H).map((o) => { const big = o.w * o.h > W * H * 0.035 && o.w > W * 0.13, mid = o.w > W * 0.075 && o.h > H * 0.11, tiny = o.w < W * 0.055 || o.h < H * 0.085, nil = o.w < W * 0.042 || o.h < H * 0.05;
-      return `<button type="button" class="ovt ${ovHeatK(o.c)} ${big ? "big" : mid ? "mid" : nil ? "nil" : tiny ? "tiny" : "sm"}" style="left:${((o.x / W) * 100).toFixed(3)}%;top:${((o.y / H) * 100).toFixed(3)}%;width:${((o.w / W) * 100).toFixed(3)}%;height:${((o.h / H) * 100).toFixed(3)}%" data-ticker-page="${esc(o.t)}" aria-label="${esc(o.t)} ${esc(o.n)}, ${fcap(o.v)}, ${fpct(o.c, 1)}" title="${esc(o.n || o.t)} · ${fcap(o.v)} · ${fpct(o.c, 1)}"><b>${esc(o.t)}</b><span class="num">${fpct(o.c, 1)}</span><i>${fcap(o.v)}</i></button>`; }).join("");
+    const tiles = (list, W, H) => ovSquarify(list, W, H).map((o) => { const big = o.w * o.h > W * H * 0.035 && o.w > W * 0.13, mid = o.w > W * 0.075 && o.h > H * 0.11, tiny = o.w < W * 0.055 || o.h < H * 0.085, nil = o.w < W * 0.042 || o.h < H * 0.05, lg = big || (mid && o.h > H * 0.2);
+      return `<button type="button" class="ovt ${ovHeatK(o.c)} ${big ? "big" : mid ? "mid" : nil ? "nil" : tiny ? "tiny" : "sm"}" style="left:${((o.x / W) * 100).toFixed(3)}%;top:${((o.y / H) * 100).toFixed(3)}%;width:${((o.w / W) * 100).toFixed(3)}%;height:${((o.h / H) * 100).toFixed(3)}%" data-ticker-page="${esc(o.t)}" aria-label="${esc(o.t)} ${esc(o.n)}, ${fcap(o.v)}, ${fpct(o.c, 1)}" title="${esc(o.n || o.t)} · ${fcap(o.v)} · ${fpct(o.c, 1)}">${lg ? tlogo(o.t, "map") : ""}<b>${esc(o.t)}</b><span class="num">${fpct(o.c, 1)}</span><i>${fcap(o.v)}</i></button>`; }).join("");
     const top = names.slice(0, 28), ups = top.filter((o) => o.c > 0).length, sum = top.reduce((a, o) => a + o.v, 0);
     return { html: `<div class="ovmap wide">${tiles(top, 1000, 430)}</div><div class="ovmap tall">${tiles(names.slice(0, 18), 360, 400)}</div>`, n: top.length, ups, sum };
   }
   function ovMap(r) {
     const m = ovMapBody(r); if (!m) return "";
     const scale = [["d3", "−2%"], ["d2", ""], ["d1", ""], ["f0", "flat"], ["u1", ""], ["u2", ""], ["u3", "+2%"]].map(([k, l]) => `<span class="ovt-sw ${k}">${l}</span>`).join("");
-    return `<section class="ovx ov-map" data-ov-map><div class="ovx-h"><h3>Market map</h3><span class="ovx-hint">the ${m.n} biggest companies OneView tracks, ${fcap(m.sum)} together</span></div>
+    return `<section class="ovx ov-map" data-ov-map><div class="ovx-h"><h3>${hico("map")}Market map</h3><span class="ovx-hint">the ${m.n} biggest companies OneView tracks, ${fcap(m.sum)} together</span></div>
       <p class="ovx-p"><b>${m.ups} of ${m.n}</b> are up ${ovDay()}. A bigger box is a bigger company, so it moves the indexes more.</p>
       ${m.html}
       <div class="ovmap-key" aria-hidden="true"><span>Move ${ovDay()}</span><div class="ovt-scale">${scale}</div></div></section>`;
@@ -4996,7 +5052,7 @@
     const say = pa >= 60 ? "Most stocks rose. The move is broad." : pd >= 60 ? "Most stocks fell. The weakness is broad." : "About as many stocks rose as fell. No clear side.";
     const bars = [["20-day", b.above20, "the past month"], ["50-day", b.above50, "the past quarter"], ["200-day", b.above200, "the past year"]].filter(([, v]) => isNum(v)).map(([l, v, w]) => { const p = (v / b.n) * 100;
       return `<li title="${v} of ${b.n} stocks are above their average price of ${w}"><span>Above ${l} average</span><span class="ovb"><i class="${p >= 55 ? "up" : p <= 45 ? "down" : "flat"}" style="width:${Math.max(3, p).toFixed(0)}%"></i></span><b class="num">${fnum(p, 0)}%</b></li>`; }).join("");
-    return `<section class="ovx ov-breadth"><div class="ovx-h"><h3>Who is taking part</h3><span class="ovx-hint">${b.n} stocks</span></div>
+    return `<section class="ovx ov-breadth"><div class="ovx-h"><h3>${hico("people")}Who is taking part</h3><span class="ovx-hint">${b.n} stocks</span></div>
       <div class="ovbr-top"><div class="up"><b class="num">${b.adv || 0}</b><span>rose</span></div><div class="down"><b class="num">${b.dec || 0}</b><span>fell</span></div></div>
       <div class="ovbr-bar" role="img" aria-label="${b.adv || 0} stocks rose, ${b.dec || 0} fell, ${b.unch || 0} unchanged"><i class="up" style="flex:${Math.max(0.5, b.adv || 0)}"></i>${b.unch ? `<i class="flat" style="flex:${b.unch}"></i>` : ""}<i class="down" style="flex:${Math.max(0.5, b.dec || 0)}"></i></div>
       <p class="ovx-p">${say}</p>
@@ -5083,20 +5139,20 @@
     if (!dzMkt || Date.now() - dzMkt.at > 180000) loadDzMkt();
     const M = dzMkt && dzMkt.j.status === "ok" ? dzMkt.j : null, tf = horizon === "day" ? "60" : horizon === "swing" ? "240" : "D";
     const tfs = [["30", "30 min"], ["60", "1 hour"], ["240", "4 hours"], ["D", "Day"]];
-    const head = `<div class="ovp-h"><h3>Which way is the market leaning <span>four funds, four charts</span></h3><button type="button" class="lnk" data-ov4-go="dayzone">Open Day Trader Zone ›</button></div>`;
+    const head = `<div class="ovp-h"><h3>${hico("trend")}Which way is the market leaning <span>four funds, four charts</span></h3><button type="button" class="lnk" data-ov4-go="dayzone">Open Day Trader Zone ›</button></div>`;
     if (!M) return `<section class="ovp ov4-trend" data-ov4-trend>${head}<div class="ov-empty">${dzMkt ? "The trend board could not load just now. It tries again shortly." : "Reading the four index funds…"}</div></section>`;
     const up = M.indexes.filter((x) => x.trend[tf] === "up").length, dn = M.indexes.filter((x) => x.trend[tf] === "down").length, nm = tfs.find((x) => x[0] === tf)[1].toLowerCase();
     const say = up >= 3 ? `On the ${nm} chart most funds point up: the market is behind trades up.` : dn >= 3 ? `On the ${nm} chart most funds point down: the market is behind trades down.` : `On the ${nm} chart the funds disagree: the market gives no help either way.`;
     return `<section class="ovp ov4-trend" data-ov4-trend>${head}
-      <table class="ov4-tb"><thead><tr><th>Fund</th><th>Day</th>${tfs.map(([k, l]) => `<th class="${k === tf ? "sel" : ""}">${l}</th>`).join("")}</tr></thead><tbody>${M.indexes.map((x) => `<tr><td><button type="button" class="ov4-sym" data-ov4-dz="${esc(x.symbol)}" title="Read ${esc(x.symbol)} in the Day Trader Zone"><b>${esc(x.symbol)}</b><i>${esc(x.name)}</i></button></td><td class="num ${cls(x.chg_pct)}">${fpct(x.chg_pct)}</td>${tfs.map(([k]) => `<td class="${k === tf ? "sel" : ""}">${dzTrendChip({ trend: x.trend[k] })}</td>`).join("")}</tr>`).join("")}</tbody></table>
+      <table class="ov4-tb"><thead><tr><th>Fund</th><th>Day</th>${tfs.map(([k, l]) => `<th class="${k === tf ? "sel" : ""}">${l}</th>`).join("")}</tr></thead><tbody>${M.indexes.map((x) => `<tr><td><button type="button" class="ov4-sym" data-ov4-dz="${esc(x.symbol)}" title="Read ${esc(x.symbol)} in the Day Trader Zone">${tlogo(x.symbol)}<b>${esc(x.symbol)}</b><i>${esc(x.name)}</i></button></td><td class="num ${cls(x.chg_pct)}">${fpct(x.chg_pct)}</td>${tfs.map(([k]) => `<td class="${k === tf ? "sel" : ""}">${dzTrendChip({ trend: x.trend[k] })}</td>`).join("")}</tr>`).join("")}</tbody></table>
       <p class="ov4-say">${say}</p></section>`;
   }
   function ov4Agenda(r) {
     const ev = (r.calendar || []).slice().sort((a, b) => String(a.time_et).localeCompare(String(b.time_et))).slice(0, 4);
     const er = (r.earnings || []).slice().sort((a, b) => (b.attention || 0) - (a.attention || 0) || (b.market_cap || 0) - (a.market_cap || 0)).slice(0, 5);
     const evs = ev.length ? `<ul class="ov4-ag">${ev.map((c) => `<li class="${c.relevance >= 2 ? "hi" : ""}"><time class="num">${esc(c.time_et)}</time><span>${esc(c.title)}</span><em>${c.relevance >= 2 ? "can move the market" : esc(c.country || "")}</em></li>`).join("")}</ul>` : `<div class="ov-empty">No market-moving data release is listed for ${esc(String(r.session_label).split(",")[0])}.</div>`;
-    const ers = er.length ? `<ul class="ov4-ag">${er.map((x) => `<li><time>${esc(x.report_time || "time not set")}</time><span><b>${esc(x.symbol)}</b> ${esc(x.name || "")}</span><em>${isNum(x.market_cap) ? fcap(x.market_cap) : ""}</em></li>`).join("")}</ul>${(r.earnings_total || er.length) > er.length ? `<div class="ov-more-n">+${(r.earnings_total || er.length) - er.length} more report that day</div>` : ""}` : '<div class="ov-empty">No company on the list reports that day.</div>';
-    return `<section class="ovp ov4-agenda"><div class="ovp-h"><h3>On the agenda <span>${esc(r.session_label)}</span></h3><button type="button" class="lnk" data-ov4-go="earnings">Earnings calendar ›</button></div>
+    const ers = er.length ? `<ul class="ov4-ag">${er.map((x) => `<li><time>${esc(x.report_time || "time not set")}</time><span class="ag-co">${tlogo(x.symbol, "sm")}<b>${esc(x.symbol)}</b> ${esc(x.name || "")}</span><em>${isNum(x.market_cap) ? fcap(x.market_cap) : ""}</em></li>`).join("")}</ul>${(r.earnings_total || er.length) > er.length ? `<div class="ov-more-n">+${(r.earnings_total || er.length) - er.length} more report that day</div>` : ""}` : '<div class="ov-empty">No company on the list reports that day.</div>';
+    return `<section class="ovp ov4-agenda"><div class="ovp-h"><h3>${hico("cal")}On the agenda <span>${esc(r.session_label)}</span></h3><button type="button" class="lnk" data-ov4-go="earnings">Earnings calendar ›</button></div>
       <h4>Data releases</h4>${evs}<h4>Companies reporting</h4>${ers}</section>`;
   }
   function ov4Money(r) {
@@ -5517,7 +5573,7 @@
     const watched = isWatched(t);
     const hero = `<header class="tk-hero">
       <button class="btn sm ghost" data-back-home>‹ Home</button>
-      <div class="tk-id"><div class="tk-sym">${esc(t)}</div><div class="tk-name">${esc(src.name || "")}${src.sector ? ` <span class="muted">· ${esc(src.sector)}</span>` : ""}${src.kind ? ` <span class="tag ${src.kind === "ETF" ? "acc" : ""}">${esc(src.kind)}</span>` : ""}${ETF_KINDS.has(kindOf(t)) ? "" : " " + capTag(t)}</div></div>
+      <div class="tk-id tk-id-l">${tlogo(t, "xl")}<div class="tk-sym">${esc(t)}</div><div class="tk-name">${esc(src.name || "")}${src.sector ? ` <span class="muted">· ${esc(src.sector)}</span>` : ""}${src.kind ? ` <span class="tag ${src.kind === "ETF" ? "acc" : ""}">${esc(src.kind)}</span>` : ""}${ETF_KINDS.has(kindOf(t)) ? "" : " " + capTag(t)}</div></div>
       <div class="tk-price">${priceHtml(t, src)}<span class="muted" data-qstamp style="font-size:11px">${quoteStamp()}</span></div>
       ${verdictFor(s || (q ? { ...q, ticker: t } : null)) ? `<div class="tk-verdict">${verdictBlock(s || { ...q, ticker: t }, { whyN: 4 })}</div>` : `<div class="tk-verdict verdict flat"><div class="verdict-word">${analyzing.has(t) ? "ANALYSING" : s ? "NO VERDICT" : "QUOTE ONLY"}</div><div class="verdict-why">${analyzing.has(t) ? "About 20 seconds: history, news, smart money, options and the model reads." : s ? "The model did not return a stance for this build." : STATIC_MODE ? "Daily technicals only on the public copy." : "Press Analyze for the full model read."}</div></div>`}
       <div class="tk-actions">${!s && !STATIC_MODE ? `<button class="btn sm" data-analyze="${esc(t)}" ${analyzing.has(t) ? "disabled" : ""}>${analyzing.has(t) ? "Analysing…" : "Analyze"}</button>` : ""}<a class="btn sm ghost" href="${tvLink(t)}" target="_blank" rel="noopener">Open chart</a>${watched ? `<button class="btn sm ghost" data-remove="${esc(t)}">Remove from watchlist</button>` : `<button class="btn sm" data-add-ticker="${esc(t)}">Add to watchlist</button>`}</div>
@@ -5899,7 +5955,7 @@
     const extra = o.scan ? `<td class="col-size small">${esc(bucketWord[c.bucket] || c.bucket || "")}${capTxt ? `<div class="meta2">${capTxt}</div>` : ""}</td><td class="col-sector small">${esc(c.sector || "")}</td>` : "";
     const cols = (o.scan ? 9 : 8) + (o.pro ? 6 : 0);
     const kv = [["Price", fnum(c.price)], ["20-day line", fnum(ind.ema20)], ["50-day line", fnum(ind.ema50)], ["200-day line", fnum(ind.ema200)], ["RSI (14)", isNum(ind.rsi14) ? ind.rsi14.toFixed(0) : "n/a"], ["MACD histogram", isNum(ind.macd_hist) ? ind.macd_hist.toFixed(2) : "n/a"], ["Stretch vs 20-day", fpct(fl.stretch_pct, 1)], ["Bollinger %B", isNum(ind.percent_b) ? ind.percent_b.toFixed(2) : "n/a"], ["Daily bars", c.n_bars || "n/a"]];
-    return `<tr class="desk-row ${open ? "open" : ""}" data-desk-open="${esc(key)}" data-sym="${esc(c.ticker)}"><td class="sym"><b>${esc(c.ticker)}</b><div class="meta2">${esc(c.name || "")}</div></td>${extra}
+    return `<tr class="desk-row ${open ? "open" : ""}" data-desk-open="${esc(key)}" data-sym="${esc(c.ticker)}"><td class="sym">${tlogo(c.ticker)}<b>${esc(c.ticker)}</b><div class="meta2">${esc(c.name || "")}</div></td>${extra}
         <td class="num mono col-price">${fnum(c.price)}</td>
         <td class="col-meter" data-l="Trend">${pillarMeter(c.trend.score)}</td><td class="col-meter" data-l="Momentum">${pillarMeter(c.momentum.score)}</td><td class="col-meter col-macro" data-l="Macro">${pillarMeter(c.macro)}</td>
         <td class="num col-total"><span class="tot ${c.total > 0 ? "up" : c.total < 0 ? "down" : ""}">${c.total > 0 ? "+" : ""}${c.total}</span>${o.max != null ? `<span class="tot-max">/ ${o.max > 0 ? "+" : ""}${o.max}</span>` : ""}</td>

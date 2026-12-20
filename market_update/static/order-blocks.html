@@ -11,9 +11,9 @@
 <link rel="stylesheet" href="/static/tokens.css">
 <style>
   :root{
-    --ob-bg:#05070a; --ob-bg2:#070b11; --ob-panel:rgba(9,14,20,.62); --ob-line:rgba(90,130,165,.18);
+    --ob-bg:#08080b; --ob-bg2:#0c0c0f; --ob-panel:rgba(20,20,25,.66); --ob-line:rgba(255,255,255,.085);
     --ob-up:#2bbd7e; --ob-up-neon:#39f5a6; --ob-dn:#f0616d; --ob-dn-neon:#ff4d63;
-    --ob-ink:#eef3f8; --ob-muted:#9aa6b8; --ob-dim:#7c89a0;
+    --ob-ink:#f5f5f7; --ob-muted:#a3a3b0; --ob-dim:#8a8a98; --ob-ember:#ff7a2f;
   }
   *{box-sizing:border-box;}
   html,body{margin:0;height:100%;background:var(--ob-bg);color:var(--ob-ink);
@@ -42,17 +42,28 @@
     border-bottom:1px solid var(--ob-line);
     background:linear-gradient(to bottom, rgba(5,8,12,.86), rgba(5,8,12,.5));backdrop-filter:blur(7px);
     position:sticky;top:0;z-index:6;}
-  header .brand img{display:block;filter:drop-shadow(0 0 10px rgba(57,245,166,.18));}
-  header h1{font-family:Sora,sans-serif;font-size:15px;margin:0;font-weight:700;letter-spacing:.4px;}
-  header .sub{color:var(--ob-muted);font-size:11px;}
+  header .brand img{display:block;}
+  header h1{font-family:Sora,sans-serif;font-size:17px;margin:0;font-weight:700;letter-spacing:-.01em;line-height:1.15;}
+  header .sub{color:var(--ob-muted);font-size:12px;margin-top:1px;}
+  header .brk{flex-basis:100%;height:0;} header.top{flex-wrap:wrap;row-gap:8px;} header .ttl{min-width:0;}
+  img.wlogo{background:#10151e !important;}
+  /* the same menu bar as the rest of OneView */
+  .appnav{display:flex;align-items:center;gap:2px;padding:5px;border-radius:22px;border:1px solid rgba(255,255,255,.08);
+    background:linear-gradient(rgba(23,23,28,.92),rgba(18,18,22,.92));box-shadow:inset 0 1px 0 rgba(255,255,255,.06),0 10px 30px -18px rgba(0,0,0,.9);}
+  .appnav a{position:relative;display:flex;align-items:center;gap:7px;padding:8px 13px;border-radius:16px;font-size:13.5px;font-weight:500;letter-spacing:-.005em;color:#9c9ca8;text-decoration:none;white-space:nowrap;transition:color .2s,background .2s;}
+  .appnav a svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;flex:none;}
+  .appnav a:hover{color:var(--ob-ink);background:rgba(255,255,255,.04);}
+  .appnav a.on{color:var(--ob-ink);font-weight:600;background:#1c1c22;box-shadow:inset 0 1px 0 rgba(255,255,255,.07),0 0 0 1px rgba(255,255,255,.08);}
+  .appnav a.on svg{stroke:var(--ob-ember);}
+  .appnav a.on::after{content:"";position:absolute;left:50%;bottom:2px;width:4px;height:4px;margin-left:-2px;border-radius:50%;background:var(--ob-ember);}
+  .appnav a:focus-visible,.mkts button:focus-visible{outline:2px solid var(--ob-ember);outline-offset:2px;}
   header .spacer{flex:1;}
-  header .state{font-family:"Geist Mono",monospace;font-size:11px;color:var(--ob-dim);letter-spacing:1px;}
-  header .clock{font-family:"Geist Mono",monospace;font-size:14px;color:var(--ob-up-neon);text-shadow:0 0 10px rgba(57,245,166,.35);}
-  .mkts{display:inline-flex;gap:3px;padding:3px;border-radius:999px;border:1px solid var(--ob-line);background:rgba(6,10,15,.6);}
-  .mkts button{font-family:Sora,sans-serif;font-weight:600;font-size:12px;letter-spacing:.3px;padding:6px 13px;border-radius:999px;border:0;background:transparent;color:var(--ob-muted);cursor:pointer;}
+  header .state{font-family:"Geist Mono",monospace;font-size:11px;color:var(--ob-muted);letter-spacing:.06em;padding:6px 11px;border-radius:999px;border:1px solid var(--ob-line);background:rgba(18,18,22,.8);}
+  header .clock{font-family:"Geist Mono",monospace;font-size:14px;color:var(--ob-ink);}
+  .mkts{display:inline-flex;gap:3px;padding:3px;border-radius:999px;border:1px solid var(--ob-line);background:rgba(18,18,22,.8);}
+  .mkts button{font-family:Geist,sans-serif;font-weight:500;font-size:13px;letter-spacing:-.005em;padding:6px 13px;border-radius:999px;border:0;background:transparent;color:var(--ob-muted);cursor:pointer;}
   .mkts button:hover{color:var(--ob-ink);}
-  .mkts button.on{background:var(--ob-up-neon);color:#04120c;}
-  #modes button.on{background:#dfe8f1;color:#05070a;}
+  .mkts button.on,#modes button.on{font-weight:600;color:var(--ob-ink);background:#26262e;box-shadow:inset 0 1px 0 rgba(255,255,255,.08),0 0 0 1px rgba(255,255,255,.1);}
   .flag{display:inline-block;width:calc(42px*var(--s));height:calc(28px*var(--s));border-radius:4px;overflow:hidden;border:1px solid rgba(255,255,255,.28);flex:none;box-shadow:0 4px 14px rgba(0,0,0,.45);}
   .flag svg{display:block;width:100%;height:100%;}
   /* the chosen market's flag colours wash the header and run as a stripe under it */
@@ -77,7 +88,9 @@
     main{display:flex;flex-direction:column;overflow:visible;}
     main .mid{order:1;height:58vh;min-height:320px;flex:none;} main .cards-panel{order:2;border-left:0;} main .sectors-panel{order:3;border-right:0;border-top:1px solid var(--ob-line);overflow:visible;}
     main #sectorFlow .secgrp{max-height:none;flex:none;} #fx2{display:none;}
-    header.top{flex-wrap:wrap;gap:8px 10px;padding:8px 12px;position:relative;} header .sub,header .state{display:none;} header .spacer{display:none;}
+    header.top{flex-wrap:wrap;gap:8px 10px;padding:8px 12px;position:relative;} header .sub,header .state{display:none;} header .spacer{display:none;} header .brk{display:none;}
+    .appnav{order:5;flex-basis:100%;overflow-x:auto;scrollbar-width:none;border-radius:16px;} .appnav::-webkit-scrollbar{display:none;} .appnav a{padding:7px 11px;}
+    header .clock{margin-left:auto;} header .ttl{order:6;flex-basis:100%;} #modes{order:7;} #mkts{order:8;} .flag{order:9;}
     header .brand img{width:104px;height:auto;} header .back{padding:5px 9px;}
     .strip{padding:8px 12px;gap:8px 14px;} .strip .spacer{display:none;} .spark{display:none;} .cnt .v{font-size:18px;}
     .panel{padding:12px;} .replay{width:60%;}
@@ -112,7 +125,7 @@
     .mid{min-height:260px;order:-1;} .sectors-panel{order:0;} }
   .panel{padding:14px 16px;}
   .sectors-panel{border-right:1px solid var(--ob-line);min-height:0;overflow:hidden;background:linear-gradient(to right, rgba(6,10,15,.55), rgba(6,10,15,.2));}
-  .ph{font-family:Sora,sans-serif;font-size:11px;text-transform:uppercase;letter-spacing:2px;color:var(--ob-dim);margin:2px 0 12px;}
+  .ph{font-family:Geist,sans-serif;font-size:max(14px,calc(15px*var(--s)));font-weight:600;letter-spacing:-.005em;color:var(--ob-ink);margin:2px 0 10px;}
   .phs{font-size:max(12px,calc(12px*var(--s)));line-height:1.4;color:var(--ob-dim);margin:-4px 0 12px;}
   .srow{display:grid;grid-template-columns:1fr auto;gap:4px 10px;align-items:center;margin-bottom:9px;}
   .srow .nm{font-size:11px;letter-spacing:.3px;color:#aeb9c9;}
@@ -145,8 +158,8 @@
   .cards-panel::-webkit-scrollbar-thumb{background:rgba(110,150,185,.35);border-radius:8px;border:3px solid transparent;background-clip:content-box;}
   .cards-panel::-webkit-scrollbar-thumb:hover{background:rgba(140,175,205,.6);background-clip:content-box;}
   @media(max-width:1080px){.cards-panel{overflow:visible;max-height:none;}}
-  .cardhead{display:flex;align-items:center;gap:8px;margin:0 2px 10px;padding:12px 2px 9px;font-family:Sora,sans-serif;
-    font-size:11px;letter-spacing:2px;text-transform:uppercase;position:sticky;top:0;z-index:4;background:rgba(8,12,17,.97);}
+  .cardhead{display:flex;align-items:center;gap:8px;margin:0 2px 10px;padding:12px 2px 9px;font-family:Geist,sans-serif;
+    font-size:max(14px,calc(15px*var(--s)));font-weight:600;letter-spacing:-.005em;color:var(--ob-ink);position:sticky;top:0;z-index:4;background:rgba(12,12,15,.97);}
   .cardhead.bull{color:var(--ob-up-neon);} .cardhead.bear{color:var(--ob-dn-neon);}
   .cardhead .n{color:var(--ob-dim);font-family:"Geist Mono",monospace;font-size:11px;}
   .cardhead .ln{flex:1;height:1px;background:linear-gradient(90deg,currentColor,transparent);opacity:.4;}
@@ -412,14 +425,16 @@
 <div class="wrap">
   <header class="top">
     <a class="brand" href="/" aria-label="OneView"><img src="/static/brand/oneview-logo.png?v=6" width="132" height="40" alt="OneView"></a>
-    <div><h1>ORDER BLOCKS</h1><div class="sub">Stocks ranked by one-directional intraday strength · live flow</div></div>
+    <nav class="appnav" aria-label="OneView"><a class="" data-nav="home" href="/#view=home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11.5 12 4l9 7.5"/><path d="M5.5 10.5V20h13v-9.5"/><path d="M10 20v-5h4v5"/></svg><span>Overview</span></a><a class="" data-nav="dayzone" href="/#view=dayzone"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4v16h16"/><path d="M8 15v-4M12 15V7M16 15v-6"/><path d="M7 11h2M11 7h2M15 9h2"/></svg><span>Day Trader Zone</span></a><a class="on" aria-current="page" href="/order-blocks"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="12" width="4" height="8" rx="1"/><rect x="10" y="6" width="4" height="14" rx="1"/><rect x="17" y="3" width="4" height="17" rx="1"/></svg><span>Order Blocks</span></a><a class="" data-nav="liveview" href="/#view=liveview"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h4l2.5-6 4 12 2.5-6H21"/></svg><span>Live</span></a><a class="" data-nav="watch" href="/#view=watch"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5 14.6 9l6 .6-4.5 4 1.4 5.9L12 16.4 6.5 19.5 7.9 13.6l-4.5-4 6-.6z"/></svg><span>Watchlist</span></a><a class="" data-nav="theme" href="/#view=theme"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19h16"/><path d="M5 15l4-4 3 3 6-7"/><path d="M15 7h3v3"/></svg><span>Markets</span></a><a class="" data-nav="smart" href="/#view=smart"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6"/><path d="m15 15 5 5"/><path d="M8 11.5 10 9.5l1.5 1.5L13 9"/></svg><span>Research</span></a></nav>
+    <div class="spacer"></div>
+    <span class="state" id="state">—</span>
+    <span class="clock mono" id="clock">—:—</span>
+    <span class="brk" aria-hidden="true"></span>
+    <div class="ttl"><h1>Order Blocks</h1><div class="sub">Stocks ranked by one-directional intraday strength · live flow</div></div>
     <div class="spacer"></div>
     <span class="mkts" id="modes" role="group" aria-label="Detail level"><button data-mode="simple">Simple</button><button data-mode="pro">Pro</button></span>
     <span class="mkts" id="mkts" role="group" aria-label="Market"><button data-m="us">US</button><button data-m="ca">Canada</button><button data-m="in">India</button><button data-m="pk">Pakistan</button></span>
     <span class="flag" id="flag" role="img" aria-label="Market flag"></span>
-    <span class="state" id="state">—</span>
-    <span class="clock mono" id="clock">—:—</span>
-    <a class="back" href="/">Back to OneView</a>
   </header>
 
   <div class="strip" id="strip" hidden>
@@ -472,10 +487,22 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 let TOKEN = null;
 try { const m = location.hash.match(/[#&]st=([A-Za-z0-9_\-.|=%]+)/);
   if (m) { TOKEN = decodeURIComponent(m[1]); sessionStorage.setItem("mu-token", TOKEN); history.replaceState(null, "", location.pathname + location.search);
-    if (document.referrer) sessionStorage.setItem("mu-back", document.referrer); }
+    // browsers only pass the referring site's origin across sites, so use the public site's full address when it is that site
+    let back = document.referrer || "";
+    try { const site = "__PUBLIC_URL__"; if (back && /^https?:/.test(site) && new URL(site).origin === new URL(back).origin) back = site + "/"; } catch (e) {}
+    if (back) sessionStorage.setItem("mu-back", back); }
   else TOKEN = sessionStorage.getItem("mu-token"); } catch (e) {}
 const AUTH = () => (TOKEN ? { credentials: "same-origin", headers: { Authorization: "Bearer " + TOKEN } } : { credentials: "same-origin" });
-try { const back = sessionStorage.getItem("mu-back"); if (back) addEventListener("DOMContentLoaded", () => document.querySelectorAll("a.back, a.brand").forEach((el) => { el.href = back; })); } catch (e) {}
+let BACK = ""; try { BACK = sessionStorage.getItem("mu-back") || ""; } catch (e) {}
+addEventListener("DOMContentLoaded", () => document.querySelectorAll(".appnav a[data-nav]").forEach((el) => { el.href = (/^https?:\/\//.test(BACK) ? BACK : "/") + "#view=" + el.dataset.nav; }));
+try { const back = /^https?:\/\//.test(BACK) ? BACK : (BACK = ""); if (back) addEventListener("DOMContentLoaded", () => document.querySelectorAll("a.back, a.brand").forEach((el) => { el.href = back; })); } catch (e) {}
+const LOGO_TONE = {};
+document.addEventListener("load", (e) => { const im = e.target; if (!im || im.tagName !== "IMG" || !/image-stock/.test(im.src || "")) return;
+  let tone = LOGO_TONE[im.src];
+  if (!tone) { tone = "lt"; try { const c = document.createElement("canvas"); c.width = c.height = 16; const g = c.getContext("2d", { willReadFrequently: true }); g.drawImage(im, 0, 0, 16, 16);
+      const d = g.getImageData(0, 0, 16, 16).data; let n = 0, l = 0; for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 40) { n++; l += 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]; }
+      tone = n < 6 ? "none" : n < 250 && l / n > 205 ? "dk" : "lt"; } catch (err) {} LOGO_TONE[im.src] = tone; }
+  if (tone === "none") im.remove(); else if (tone === "dk") im.classList.add("wlogo"); }, true);
 let MARKET = "us", CUR = "$", SESSION = ["9:30", "11:00", "12:30", "14:00", "16:00"];
 try { MARKET = localStorage.getItem("ob_market") || "us"; } catch (e) {}
 const tkr = (sym) => String(sym).replace(/\.(TO|NS|KA)$/, "");                    // the exchange suffix is for the data source, not the reader
@@ -725,7 +752,7 @@ async function load(){
 }
 function setPanels(on){["strip","sectorsPanel","mid","cardsPanel"].forEach(id=>$(id).hidden=!on);$("msg").style.display=on?"none":"";}
 function showMsg(t){setPanels(false);$("msg").textContent=t;}
-function showSignin(){setPanels(false);$("msg").innerHTML='Order Blocks is for signed-in members.<br><a class="btn" href="/">Sign in on OneView</a>';}
+function showSignin(){setPanels(false);$("msg").innerHTML='Order Blocks is for signed-in members.<br><a class="btn" href="'+(BACK||"/")+'">Sign in on OneView</a>';}
 
 function countTo(el,to){const from=+el.textContent||0,t0=performance.now(),dur=reduce?0:800;
   function step(t){const k=dur?clamp((t-t0)/dur,0,1):1;el.textContent=Math.round(from+(to-from)*(1-Math.pow(1-k,3)));if(k<1)requestAnimationFrame(step);}requestAnimationFrame(step);}
@@ -762,7 +789,7 @@ function render(d){
   GMAX=Math.max(1,...(d.sectors||[]).flatMap(q=>[...(q.buy||[]),...(q.sell||[])].map(x=>x.dv||0)));
   $("sectors").innerHTML=money.map((x,i)=>{const side=x.side==="bullish"?"buy":x.side==="bearish"?"sell":"flat", share=(x.dv||0)/mmax;
     return `<button class="mrow ${side}" data-sym="${esc(x.symbol)}" style="--g:${Math.pow(share,1.15).toFixed(3)}">
-      <span class="mlogo"><b>${esc(tkr(x.symbol).slice(0,2))}</b><img src="https://financialmodelingprep.com/image-stock/${encodeURIComponent(x.symbol)}.png" alt="" loading="lazy" onerror="this.remove()"></span>
+      <span class="mlogo"><b>${esc(tkr(x.symbol).slice(0,2))}</b><img src="https://financialmodelingprep.com/image-stock/${encodeURIComponent(x.symbol)}.png" alt="" loading="lazy" crossorigin="anonymous" referrerpolicy="no-referrer" onerror="this.remove()"></span>
       <span class="mtx"><span class="mnm">${esc(x.name||x.symbol)}</span><span class="msub">${esc(tkr(x.symbol))} · ${esc(x.sector||"")}</span></span>
       <span class="mval"><b>${fmtDv(x.dv)}</b><i>${sgn(x.changePct)}${fmt(x.changePct,1)}%</i></span>
       <span class="mbar"><i style="width:${Math.max(4,share*100).toFixed(0)}%"></i></span></button>`;}).join("") || '<div class="empty">No volume data yet.</div>';
@@ -863,7 +890,7 @@ const SECICON={
 };
 function secFlowGroup(s){
   const pos=(s.flow||0)>=0;
-  const chip=(x,side)=>`<button class="tcard chip ${side}" data-sym="${esc(x.symbol)}" data-dv="${x.dv||0}" style="--g:${Math.pow((x.dv||0)/GMAX,1.15).toFixed(3)}" title="${side==="buy"?"buying":"selling"} · ${fmtDv(x.dv)} traded · conviction ${Math.round((x.conv||0)*100)}/100"><img class="clogo" src="https://financialmodelingprep.com/image-stock/${encodeURIComponent(x.symbol)}.png" alt="" loading="lazy" onerror="this.remove()"><span class="tk">${esc(tkr(x.symbol))}</span><span class="tp">${sgn(x.changePct)}${fmt(x.changePct,1)}%</span></button>`;
+  const chip=(x,side)=>`<button class="tcard chip ${side}" data-sym="${esc(x.symbol)}" data-dv="${x.dv||0}" style="--g:${Math.pow((x.dv||0)/GMAX,1.15).toFixed(3)}" title="${side==="buy"?"buying":"selling"} · ${fmtDv(x.dv)} traded · conviction ${Math.round((x.conv||0)*100)}/100"><img class="clogo" src="https://financialmodelingprep.com/image-stock/${encodeURIComponent(x.symbol)}.png" alt="" loading="lazy" crossorigin="anonymous" referrerpolicy="no-referrer" onerror="this.remove()"><span class="tk">${esc(tkr(x.symbol))}</span><span class="tp">${sgn(x.changePct)}${fmt(x.changePct,1)}%</span></button>`;
   const buys=(s.buy||[]).slice(0,pos?3:2).map(x=>chip(x,"buy")), sells=(s.sell||[]).slice(0,pos?2:3).map(x=>chip(x,"sell"));
   const cards=(pos?buys.concat(sells):sells.concat(buys)).join("") || '<div class="empty">none today</div>';
   const ico=SECICON[s.sector]||SECICON._default;
