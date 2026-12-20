@@ -83,6 +83,8 @@
   let authToken = null; try { authToken = localStorage.getItem("mu-token"); } catch (e) {}
   const mst = (location.hash.match(/[#&]st=([A-Za-z0-9_\-.]+)/) || [])[1];
   if (/[?&]signed_in=1/.test(location.search)) { try { localStorage.setItem("mu-last-active", String(Date.now())); } catch (e) {} }   // a fresh sign-in is fresh activity
+  if (/[?&]device=1/.test(location.search)) { try { localStorage.setItem("mu-owner-device", "1"); } catch (e) {} }   // signed in through the owner's device link: stays in through quiet spells
+  const ownerDevice = () => { try { return localStorage.getItem("mu-owner-device") === "1"; } catch (e) { return false; } };
   if (mst) { authToken = mst; try { localStorage.setItem("mu-token", mst); localStorage.setItem("mu-last-active", String(Date.now())); } catch (e) {} try { history.replaceState(null, "", location.pathname + location.search); } catch (e) {} }
   // When the server stops answering (the tunnel address changed), re-read the address the site was built with.
   let apiRediscoveredAt = 0;
@@ -109,8 +111,8 @@
   const tvLink = (t) => `https://www.tradingview.com/chart/?symbol=${encodeURIComponent(t.replace("-", "."))}`;
   let charts = [];
   let firstRender = true;
-  const VIEWS = [["home", "Overview", "1"], ["live", "Intraday", ""], ["liveview", "Intraday view", ""], ["charts", "Charts", ""], ["dayzone", "Day Trader Zone", ""], ["watch", "Watchlist", "2"], ["map", "Company map", ""], ["scan", "Scanner", "3"], ["stock", "Stocks", "4"], ["theme", "Themes", "5"], ["smart", "Filings & flow", "6"], ["macro", "Market context", "7"], ["admin", "Admin", "8"], ["record", "Track record", "9"], ["earnings", "Earnings", ""], ["xray", "Tipster X-ray", ""], ["bigbets", "Big money bets", ""], ["check", "Intraday check", ""], ["desk", "Trading desk", ""], ["guide", "Guide", "0"]];
-  const PAGE_TITLES = { home: "Your market overview", live: "Live · Intraday", liveview: "Live · Intraday view", charts: "Live · Charts", dayzone: "Day Trader Zone", watch: "Your watchlist", map: "Company map", scan: "Scanner", stock: "Stocks", theme: "Themes", smart: "Filings and flow", macro: "Market context", admin: "Admin", record: "Track record", earnings: "Earnings calendar", xray: "Tipster X-ray", bigbets: "Big money bets", check: "Intraday check", desk: "Trading desk", guide: "How to use OneView" };
+  const VIEWS = [["home", "Overview", "1"], ["live", "Intraday", ""], ["liveview", "Intraday view", ""], ["charts", "Charts", ""], ["dayzone", "Day Trader Zone", ""], ["gex", "Gamma map", ""], ["watch", "Watchlist", "2"], ["map", "Company map", ""], ["scan", "Scanner", "3"], ["stock", "Stocks", "4"], ["theme", "Themes", "5"], ["smart", "Filings & flow", "6"], ["macro", "Market context", "7"], ["admin", "Admin", "8"], ["record", "Track record", "9"], ["earnings", "Earnings", ""], ["xray", "Tipster X-ray", ""], ["bigbets", "Big money bets", ""], ["check", "Intraday check", ""], ["desk", "Trading desk", ""], ["guide", "Guide", "0"]];
+  const PAGE_TITLES = { home: "Your market overview", live: "Live · Intraday", liveview: "Live · Intraday view", charts: "Live · Charts", dayzone: "Day Trader Zone", gex: "Gamma map", watch: "Your watchlist", map: "Company map", scan: "Scanner", stock: "Stocks", theme: "Themes", smart: "Filings and flow", macro: "Market context", admin: "Admin", record: "Track record", earnings: "Earnings calendar", xray: "Tipster X-ray", bigbets: "Big money bets", check: "Intraday check", desk: "Trading desk", guide: "How to use OneView" };
   // analysis timeframe: changes which read leads on the overview, the watchlist and the stocks table
   let horizon = "swing"; try { horizon = localStorage.getItem("mu-horizon") || "swing"; } catch (e) {}
   const HORIZONS = [["day", "Day", "Day trading: today's price and volume"], ["swing", "Swing", "Swing trading: the next one to ten sessions"], ["long", "Long term", "Long-term investing: the business and the primary trend"]];
@@ -138,6 +140,7 @@
     charts: '<svg viewBox="0 0 24 24"><path d="M4 4v16h16"/><path d="M8 15v-4M12 15V7M16 15v-6"/><path d="M7 11h2M11 7h2M15 9h2"/></svg>',
     dayzone: '<svg viewBox="0 0 24 24"><path d="M4 4v16h16"/><path d="M8 15v-4M12 15V7M16 15v-6"/><path d="M7 11h2M11 7h2M15 9h2"/></svg>',
     liveview: '<svg viewBox="0 0 24 24"><path d="m12 3 9 5-9 5-9-5z"/><path d="m3 13 9 5 9-5"/></svg>',
+    gex: '<svg viewBox="0 0 24 24"><path d="M12 3v18"/><path d="M12 6h6M12 10h8M12 14H5M12 18H8"/></svg>',
     theme: '<svg viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/><rect x="9.5" y="9.5" width="5" height="5"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/></svg>',
     smart: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 6.5v11M15 9.2c0-1.4-1.3-2.2-3-2.2s-3 .8-3 2.1c0 2.9 6 1.6 6 4.6 0 1.4-1.4 2.3-3 2.3s-3-.9-3-2.3"/></svg>',
     guide: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 .9-1 1.7"/><path d="M12 17h.01"/></svg>',
@@ -1009,6 +1012,7 @@
   let idleSignedOut = false;
   async function idleCheck() {
     if (!user || idleSignedOut) return;
+    if (user.role === "admin" && ownerDevice()) return;      // the owner approved this device: it stays signed in until sign-out there, or 30 days away
     if (Date.now() - lastActive() > IDLE_LOGOUT_MS) { idleSignedOut = true; await signOut(); signedOutNote = "idle"; renderGate(); idleSignedOut = false; }
   }
   function liveStatus(r) {
@@ -3674,9 +3678,10 @@
   const MENU = [
     { k: "home" },
     { k: "dayzone", zone: true },          // shown to whoever dzOpen() allows
+    { link: "/order-blocks", label: "Order Blocks", icon: '<svg viewBox="0 0 24 24"><rect x="3" y="12" width="4" height="8" rx="1"/><rect x="10" y="6" width="4" height="14" rx="1"/><rect x="17" y="3" width="4" height="17" rx="1"/></svg>' },
     { g: "live", label: "Live", icon: '<svg viewBox="0 0 24 24"><path d="M3 12h4l2.5-6 4 12 2.5-6H21"/></svg>', items: [["live", "The session as it happens: 15-minute reads, SPY and QQQ, runners"], ["liveview", "Briefings, big money, the President's posts, the crowd, the bets"]] },
     { k: "watch" },
-    { g: "markets", label: "Markets", icon: NAV_ICON.markets, items: [["macro", "The bigger picture: trend, rates, rotation"], ["theme", "Ten US themes, split into sectors"], ["stock", "Every analysed name in one table"], ["scan", "Unusual volume and low-float movers"], ["earnings", "Who reports this week, and how it landed"]] },
+    { g: "markets", label: "Markets", icon: NAV_ICON.markets, items: [["macro", "The bigger picture: trend, rates, rotation"], ["theme", "Ten US themes, split into sectors"], ["stock", "Every analysed name in one table"], ["scan", "Unusual volume and low-float movers"], ["gex", "Option positions by strike, beside the price"], ["earnings", "Who reports this week, and how it landed"]] },
     { g: "research", label: "Research", icon: NAV_ICON.research, items: [["map", "Type a company, see how it connects"], ["smart", "Insiders, big holders, Congress, options"], ["bigbets", "Hedge funds' calls and puts, from their SEC filings"], ["xray", "Is that trader any good? An honest report card"]] },
     { g: "admin", label: "Admin", admin: true, icon: ICONS.admin, items: [["charts", "TradingView and OneView signals (owner only)"], ["desk", "Three scores per name and the big-cap scan"], ["check", "Every 15-minute read, scored"], ["record", "Every call scored against the market"], ["admin", "Users, sessions and traffic"]] },
   ];
@@ -3716,6 +3721,7 @@
     navTray().innerHTML = "";
     closeNavPop();
     $("#nav").innerHTML = MENU.filter((m) => (m.zone ? dzOpen() : !(m.admin || m.ownerAccess) || isAdmin)).map((m) => {
+      if (m.link) return '<a class="side-item v-orderblocks" href="' + esc((API || "") + m.link + (API && authToken ? "#st=" + authToken : "")) + '" title="' + esc(m.label) + '" aria-label="' + esc(m.label) + '"><span class="nav-ico">' + m.icon + '</span><span class="side-label">' + esc(m.label) + '</span></a>';
       if (m.dayZone) return '<button type="button" class="side-item v-dayzone" data-day-zone title="Day Trader Zone" aria-label="Day Trader Zone"><span class="nav-ico">' + ICONS.charts + '</span><span class="side-label">Day Trader Zone</span></button>';
       if (m.k) { const [k, l] = label(m.k); const on = currentView === k;
         return `<button class="side-item v-${k} ${on ? "active" : ""}" data-view="${k}" title="${l}" aria-label="${l}" aria-current="${on ? "page" : "false"}"><span class="nav-ico">${ICONS[k]}</span><span class="side-label">${l}${k === "watch" && lists ? ` <span class="cnt">${activeList().length}</span>` : ""}</span></button>`; }
@@ -3845,7 +3851,6 @@
       : `<div class="mail-line warn">No mail service is connected yet (${esc(mailStatus.problem || "")}). The site owner adds a sender and one transport to <code>.env</code>; until then the link appears here for local use.</div>`;
   }
   const WA_GROUP = "https://chat.whatsapp.com/C4NROWURa0SI1hoegnfHOc?mode=gi_t";
-  const waJoin = () => `<a class="wa-join" href="${WA_GROUP}" target="_blank" rel="noopener"><span class="wa-ic" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22"><path fill="currentColor" d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm0 1.8a8.2 8.2 0 1 1-4.2 15.3l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 0 1 12 3.8zm-3 4.4c-.2 0-.5 0-.7.3-.3.3-1 1-1 2.4s1 2.8 1.2 3c.1.2 2 3.2 5 4.4 2.5 1 3 .8 3.5.7.5 0 1.7-.7 1.9-1.4.2-.7.2-1.2.2-1.4-.1-.1-.3-.2-.6-.3l-2-1c-.3-.1-.5-.1-.7.1l-.9 1.1c-.2.2-.3.2-.6.1a6.7 6.7 0 0 1-3.3-2.9c-.2-.4.2-.4.6-1.2.1-.2 0-.4 0-.5l-.9-2.1c-.2-.6-.5-.5-.7-.5z"/></svg></span><span class="wa-t"><b>Join the OneView group on WhatsApp</b><span>The morning briefing and market updates, posted as they happen. For information only.</span></span><i aria-hidden="true">Join ›</i></a>`;
   const brandLogo = (w) => `<img class="ov-logo" src="static/brand/oneview-logo.png?v=6" alt="OneView" width="${w || 190}" style="height:auto">`;
   // ---- PUBLIC LANDING PAGE: what a signed-out visitor sees first. The hero's live board rotates through four real panels
   // (the market now, what people are saying, the President's posts with their read, a company map), all from public data:
@@ -4051,7 +4056,7 @@
       <section class="lp-sec lp-final"><div class="lp-wrap lp-final-in lp-rv"><div><h2>See the market the way the record does.</h2><p>Free, with your email. Your desk is ready in under a minute.</p></div>${cta("Get started free")}</div></section>
 
       <footer class="lp-foot"><div class="lp-wrap">
-        <div class="lp-foot-top">${brandLogo(120)}<nav>${nav.map(([k, l]) => `<button type="button" data-lp-go="${k}">${l}</button>`).join("")}<button type="button" data-terms>Terms of use</button><a href="${WA_GROUP}" target="_blank" rel="noopener">WhatsApp group ↗</a></nav></div>
+        <div class="lp-foot-top">${brandLogo(120)}<nav>${nav.map(([k, l]) => `<button type="button" data-lp-go="${k}">${l}</button>`).join("")}<button type="button" data-terms>Terms of use</button></nav></div>
         <p><b>Important.</b> OneView provides market data and research for information and entertainment only. It is not financial advice and does not recommend buying, selling or holding any security. OneView and its owner are not registered investment advisers. Past results do not guarantee future results. Trading and investing carry a real risk of loss. Speak to a qualified adviser before you make investment decisions.</p>
         <small>© ${new Date().getFullYear()} OneView. Quotes can be delayed up to 15 minutes.</small>
       </div></footer>
@@ -4122,7 +4127,6 @@
         </form>
         <div id="login-status" class="gate-status" role="status" aria-live="polite">${signedOutNote === "idle" ? "You were signed out after 3 hours without activity. Sign in again to pick up where you left off." : signedOutNote ? "Thank you, see you back again." : ""}</div>
         ${mailLine()}
-        ${waJoin()}
       </div>`;
     const live = (() => { try { if (!report) return ""; const pick = [["SPY", "S&P 500"], ["QQQ", "Nasdaq 100"], ["^VIX", "VIX"], ["BTC-USD", "Bitcoin"]];
       const items = pick.map(([sym, lbl]) => { const o = (report.indices || []).find((x) => x.symbol === sym) || (report.macro || []).find((x) => x.symbol === sym); if (!o) return ""; const q = qp(sym, o); if (!isNum(q.last)) return "";
@@ -4303,7 +4307,7 @@
     signedOutNote = true; byeDismissed = false; byeName = user ? (user.name || String(user.email || "").split("@")[0] || "") : "";
     if (STATIC_MODE) { try { localStorage.removeItem(USER_KEY); } catch (e) {} }
     else { try { await api("/api/auth/logout", { method: "POST" }); } catch (e) {} }
-    authToken = null; try { localStorage.removeItem("mu-token"); } catch (e) {}
+    authToken = null; try { localStorage.removeItem("mu-token"); localStorage.removeItem("mu-owner-device"); } catch (e) {}
     user = null; lists = null; try { sessionStorage.removeItem("mu-disc-s"); } catch (e) {}
     if (report) { ensureLists(report); renderAll(); }        // fall back to the browser copy of the list
     renderGate();
@@ -4314,6 +4318,7 @@
     const r = report;
     if (currentView === "charts" && lastRenderedView === "charts" && $("#tvw") && $("#tvw").dataset.key === chartKey()) { renderNav(); refreshChartsPanel(); return; }   // keep the live chart; refresh the panel only
     if (currentView === "dayzone" && lastRenderedView === "dayzone" && $("#app .dz")) { renderNav(); return; }   // the zone refreshes itself (rerenderDz); a report poll must not rebuild its chart
+    if (currentView === "gex" && lastRenderedView === "gex" && $("#app .gx")) { renderNav(); return; }   // the map refreshes itself (rerenderGx)
     // same view re-render: do not jump to the top. Whatever scrolls (window, main, or a wrapper) keeps its place.
     const scrollers = []; for (let el = $("#app"); el; el = el.parentElement) { if (el.scrollTop > 0) scrollers.push([el, el.scrollTop]); }
     const viewEl = $("#app .view");   // the view pane is the real scroller and is rebuilt on every render
@@ -4345,6 +4350,7 @@
     if (currentView === "charts") mountTv();
     if (currentView === "watch") wlChartMount(); else wlChartKill();
     if (currentView === "dayzone") dzMount(); else dzKill();
+    if (currentView === "gex") gxMount(); else gxKill();
     wireStocks();
     if (currentView === "home" || currentView === "liveview") jumpToBrief();
   }
@@ -5484,6 +5490,7 @@
       case "liveview": return `<div class="view home liveview"><div class="col-main">${secLiveViewHead(r)}${secBrief(r)}<div class="home-hero">${secBigMoney(r)}${secVoices(r)}</div>${secCrowd(r)}${secPros(r)}${secOdds(r)}<div class="home-top">${moodPanel(r)}${verdictPanel(r)}</div>${secRunners(r)}${secMeaning(r)}</div>${secToday(r)}</div>`;
       case "charts": if (!(user && user.role === "admin")) { currentView = "home"; return viewHtml(r); } return `<div class="view one chs-view">${secCharts()}</div>`;
       case "dayzone": if (!dzOpen()) { currentView = "home"; return viewHtml(r); } return `<div class="view one dz-view">${secDayZone()}</div>`;
+      case "gex": gxFresh = true; return `<div class="view one gx-view">${secGex()}</div>`;
       case "map": setTimeout(() => { mountMap(); if (!mapData && !mapBusy && mapSym) loadMap(mapSym); }, 0); return `<div class="view one cm-view">${secMap()}</div>`;
       case "record": if (!(user && user.role === "admin")) { currentView = "home"; return viewHtml(r); } return `<div class="view one">${secRecord()}</div>`;
       case "earnings": return `<div class="view one ea-view">${secEarningsCal()}</div>`;
@@ -5590,8 +5597,276 @@
   async function pollAdmin() {
     if (STATIC_MODE || !user || user.role !== "admin") return;
     try { const res = await api("/api/admin/overview", { cache: "no-store" }); if (res.ok) { adminData = await res.json(); if (currentView === "admin") renderAll(); } } catch (e) {}
+    loadOwnDevices();
     try { const r2 = await api("/api/stocktwits/status", { cache: "no-store" }); if (r2.ok) { const j = await r2.json(); const el = $("#st-status"); if (el) el.textContent = j.connected ? `Connected · token renews itself · callback ${j.callback}` : `Not connected yet. The sign-in returns to ${j.callback}.`; } } catch (e) {}
   }
+  // ---- GAMMA MAP: option positions by strike and by expiry, beside the price of any name. ----
+  // Server: gexmap.py via /api/gexmap/{sym}. Arithmetic on Yahoo's delayed option chains: no model calls, no trade tape.
+  const GX_BUCKETS = [["near", "Next expiry"], ["week", "This week"], ["month", "This month"], ["all", "All to 45 days"]];
+  const GX_TABS = [["simple", "Simple read"], ["map", "Full map"], ["exp", "By expiry"], ["how", "How to read it"]];
+  const GX_MOOD = {   // headline, colour, the plain sentence a beginner reads, the reason behind it
+    strong_pos: ["Calm zone", "up", "Big swings are less common here. Dips and rallies tend to get smoothed out.", "Call positions far outweigh puts near this price, so dealers are taken to trade against each move."],
+    pos: ["Leaning calm", "up", "Moves tend to be a little smaller than usual here.", "Call positions outweigh puts near this price, so dealers are taken to trade against moves."],
+    mixed: ["Balanced", "flat", "Options are not pushing this name either way right now.", "Call and put positions roughly offset each other."],
+    neg: ["Leaning jumpy", "down", "Moves tend to be bigger than usual here, up or down.", "Put positions outweigh calls near this price, so dealers are taken to trade with moves."],
+    strong_neg: ["Jumpy zone", "down", "Big swings are more common here, in both directions.", "Put positions far outweigh calls near this price, so dealers are taken to trade with each move."],
+  };
+  let gxSym = "SPY", gxBucket = "month", gxMode = "net", gxTab = "simple", gxChart = null, gxFresh = true;   // gxFresh: play the entrance once, not on every toggle
+  const gxData = {}, gxBusy = new Set();
+  try { const s = JSON.parse(localStorage.getItem("mu-gx") || "{}"); if (/^[A-Z][A-Z0-9.-]{0,11}$/.test(s.sym || "")) gxSym = s.sym; if (GX_BUCKETS.some((b) => b[0] === s.bucket)) gxBucket = s.bucket; if (s.mode === "split") gxMode = "split"; } catch (e) {}
+  const gxSave = () => { try { localStorage.setItem("mu-gx", JSON.stringify({ sym: gxSym, bucket: gxBucket, mode: gxMode })); } catch (e) {} };
+  const gxM = (v, sign) => { if (!isNum(v)) return "n/a"; const a = Math.abs(v), t = a >= 1e9 ? fnum(a / 1e9, 2) + "B" : a >= 1e6 ? fnum(a / 1e6, a >= 1e8 ? 0 : 1) + "M" : a >= 1e3 ? fnum(a / 1e3, 0) + "K" : fnum(a, 0); return (v < 0 ? "−" : sign ? "+" : "") + "$" + t; };
+  const gxK = (k) => (isNum(k) ? fnum(k, k % 1 ? (k < 20 ? 2 : 1) : 0) : "n/a");
+  const gxN = (v) => (isNum(v) ? (v >= 1e6 ? fnum(v / 1e6, 2) + "M" : v >= 1e4 ? fnum(v / 1e3, 0) + "K" : fnum(v, 0)) : "n/a");
+  const gxDate = (iso) => { try { return new Date(iso + "T12:00:00").toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" }); } catch (e) { return iso; } };
+  const gxOk = () => { const hit = gxData[gxSym]; return hit && hit.j.status === "ok" ? hit.j : null; };
+  const gxB = (d) => d.buckets[gxBucket] || d.buckets.month || d.buckets.all || Object.values(d.buckets)[0];
+  async function loadGx(sym, force) {
+    if (STATIC_MODE || gxBusy.has(sym)) return; const hit = gxData[sym]; if (!force && hit && Date.now() - hit.at < 300000) return;
+    gxBusy.add(sym); if (currentView === "gex" && gxSym === sym && hit) rerenderGx(); let j;
+    try { const res = await api(`/api/gexmap/${encodeURIComponent(sym)}`, { cache: "no-store" });
+      if (res.status === 401) { gxBusy.delete(sym); setTimeout(() => loadGx(sym, force), 4000); return; }
+      j = await res.json(); } catch (e) { j = { status: "error" }; }
+    if (j.status === "error" && hit && hit.j.status === "ok") { hit.at = Date.now() - 240000; hit.stale = true; }   // keep the last good map on screen and try again in a minute
+    else { if (!hit) gxFresh = true; gxData[sym] = { at: Date.now(), j }; }
+    gxBusy.delete(sym); if (currentView === "gex" && gxSym === sym) rerenderGx();
+  }
+  function gxTick() { if (currentView !== "gex" || document.hidden) return; const hit = gxData[gxSym]; if (!hit || Date.now() - hit.at > 600000) loadGx(gxSym, true); }
+  function gxGo(sym) { sym = String(sym || "").trim().toUpperCase().replace(/[^A-Z0-9.-]/g, "").slice(0, 12); if (!sym || sym === gxSym) return; gxSym = sym; gxFresh = true; gxSave(); rerenderGx(); }
+  function rerenderGx() { const el = $("#app .gx"); if (!el || currentView !== "gex") return; const tmp = document.createElement("div"); tmp.innerHTML = secGex(); el.replaceWith(tmp.firstElementChild); gxMount(); }
+  function gxKill() { if (gxChart) { try { gxChart.ro.disconnect(); gxChart.chart.remove(); } catch (e) { /* already gone */ } gxChart = null; } }
+  // The strike bars sit on the chart's own price scale: each bar is placed at the height the chart gives its strike.
+  function gxLay() {
+    const box = $("#app [data-gx-bars]"), d = gxOk(); if (!box || !gxChart || !d) return;
+    const b = gxB(d), s = gxChart.series, H = box.clientHeight, split = gxMode === "split";
+    const rows = b.strikes.map((r) => ({ k: r[0], c: r[1], p: r[2], n: r[1] + r[2], coi: r[3], poi: r[4], y: s.priceToCoordinate(r[0]) })).filter((r) => isNum(r.y) && r.y > 4 && r.y < H - 4);
+    if (!rows.length) { box.innerHTML = '<div class="dz-msg">No option positions near this price for these expiries.</div>'; return; }
+    const ys = rows.map((r) => r.y).sort((a, c) => a - c); let gap = 99; for (let i = 1; i < ys.length; i++) gap = Math.min(gap, ys[i] - ys[i - 1]);
+    const h = Math.max(2, Math.min(14, Math.floor(gap) - 1)), mx = Math.max(...rows.map((r) => (split ? Math.max(r.c, -r.p) : Math.abs(r.n))), 1);
+    const big = new Set(), taken = [];                   // name the heaviest strikes, skipping any that would print over a label already placed
+    [...rows].sort((a, c) => (split ? (c.c - c.p) - (a.c - a.p) : Math.abs(c.n) - Math.abs(a.n))).forEach((r) => { if (big.size < 7 && taken.every((y) => Math.abs(y - r.y) >= 15)) { big.add(r.k); taken.push(r.y); } });
+    const seg = (v, cls) => { const w = Math.abs(v) / mx * 50; return w < 0.15 ? "" : `<i class="${cls} ${v < 0 ? "neg" : "pos"}" style="${v < 0 ? `right:50%` : `left:50%`};width:${w.toFixed(2)}%"></i>`; };
+    const py = s.priceToCoordinate(d.price), fy = isNum(b.flip) ? s.priceToCoordinate(b.flip) : null;
+    const zones = isNum(fy) && fy > 22 && fy < H - 22 ? `<span class="gx-zone calm" style="height:${fy.toFixed(1)}px"><em>calm side</em></span><span class="gx-zone jumpy" style="top:${fy.toFixed(1)}px"><em>jumpy side</em></span>` : "";
+    const first = !gxChart.drawn; gxChart.drawn = true;
+    box.classList.toggle("anim", first);
+    box.innerHTML = `${zones}<span class="gx-zero"></span>${isNum(py) && py > 0 && py < H ? `<span class="gx-now" style="top:${py.toFixed(1)}px"><em>price ${gxK(d.price)}</em></span>` : ""}`
+      + rows.map((r, i) => { const tag = big.has(r.k);
+        const lean = Math.abs(r.n) < (r.c - r.p) * 0.15 ? "Calls and puts about even here." : r.n > 0 ? "Call-heavy: moves tend to slow down around here." : "Put-heavy: moves can speed up around here.";
+        const tip = [gxK(r.k), gxM(r.n, true), gxM(r.c, true), gxN(r.coi), gxM(r.p), gxN(r.poi), lean, fpct((r.k / d.price - 1) * 100, 1)].join("|");
+        return `<div class="gx-b ${tag ? "big" : ""}" style="top:${(r.y - h / 2).toFixed(1)}px;height:${h}px;--i:${i}" data-gx-tip="${esc(tip)}">${split ? seg(r.c, "up") + seg(r.p, "down") : seg(r.n, r.n >= 0 ? "up" : "down")}${tag ? `<b class="${split || r.n >= 0 ? "l" : "r"}">${gxK(r.k)}</b><u class="${split || r.n >= 0 ? "r" : "l"}">${split ? gxM(r.c - r.p) : gxM(r.n, true)}</u>` : ""}</div>`; }).join("");
+    const sc = $("#app [data-gx-scale]"); if (sc) sc.innerHTML = `<span>${split ? "puts " : ""}−${gxM(mx)}</span><span>0</span><span>${split ? "calls " : ""}+${gxM(mx)}</span>`;
+  }
+  // the hover card for one strike: plain words first, the figures under them
+  document.addEventListener("mouseover", (e) => {
+    const bar = e.target.closest && e.target.closest("[data-gx-tip]"), wrap = bar && bar.closest(".gx-barsw"); if (!bar || !wrap) return;
+    let tip = wrap.querySelector(".gx-tip"); if (!tip) { tip = document.createElement("div"); tip.className = "gx-tip"; tip.setAttribute("role", "status"); wrap.appendChild(tip); }
+    const [k, n, c, coi, p, poi, lean, away] = bar.getAttribute("data-gx-tip").split("|");
+    tip.innerHTML = `<header><b>Strike ${esc(k)}</b><span>${esc(away)} from price</span></header><p>${esc(lean)}</p><dl><dt>Net</dt><dd>${esc(n)}</dd><dt>Calls</dt><dd>${esc(c)} · ${esc(coi)} open</dd><dt>Puts</dt><dd>${esc(p)} · ${esc(poi)} open</dd></dl><footer>dollars of stock per 1% move</footer>`;
+    const top = bar.offsetTop + bar.offsetHeight / 2, H = wrap.clientHeight; tip.style.top = Math.max(6, Math.min(H - tip.offsetHeight - 34, top - tip.offsetHeight / 2)) + "px"; tip.classList.toggle("rt", n.charAt(0) === "−" && gxMode === "net"); tip.classList.add("on");   // sits on the empty side, so it never hides the bar it describes
+  });
+  document.addEventListener("mouseout", (e) => { const bar = e.target.closest && e.target.closest("[data-gx-tip]"); if (!bar || (e.relatedTarget && bar.contains(e.relatedTarget))) return; const tip = document.querySelector(".gx-tip"); if (tip) tip.classList.remove("on"); });
+  function gxMount() {
+    gxKill(); if (currentView !== "gex" || gxTab !== "map") return;
+    const plot = $("#app .gx-plot"), d = gxOk(), LW = window.LightweightCharts; if (!plot || !d) return;
+    const bars = d.candles || [];
+    if (!LW || !bars.length) { plot.innerHTML = `<div class="dz-msg">${LW ? "No price history to draw." : "The chart library did not load."}</div>`; return; }
+    plot.innerHTML = "";
+    const b = gxB(d), up = tok("rise-400"), dn = tok("fall-400"), shown = bars.slice(-45);
+    const lo = Math.max(Math.min(...shown.map((x) => x[3]), d.price * 0.9), d.price * 0.75), hi = Math.min(Math.max(...shown.map((x) => x[2]), d.price * 1.1), d.price * 1.25);
+    const chart = LW.createChart(plot, { width: plot.clientWidth, height: plot.clientHeight, layout: { background: { color: "transparent" }, textColor: tok("zinc-400"), fontSize: 11 },
+      grid: { vertLines: { color: tokA("zinc-0", .03) }, horzLines: { color: tokA("zinc-0", .05) } }, rightPriceScale: { borderColor: tokA("zinc-0", .08), scaleMargins: { top: 0.03, bottom: 0.03 } },
+      handleScale: { axisPressedMouseMove: { time: true, price: false } }, timeScale: { borderColor: tokA("zinc-0", .08), rightOffset: 3 }, crosshair: { mode: 0 } });
+    const s = chart.addCandlestickSeries({ upColor: up, downColor: dn, borderVisible: false, wickUpColor: up, wickDownColor: dn, priceLineColor: tok("zinc-400"),
+      autoscaleInfoProvider: () => ({ priceRange: { minValue: lo, maxValue: hi } }) });   // a fixed price scale, so the strike bars beside it stay lined up
+    s.setData(bars.map((x) => ({ time: x[0], open: x[1], high: x[2], low: x[3], close: x[4] })));
+    const line = (price, title, color, style) => { if (isNum(price) && price > lo && price < hi) s.createPriceLine({ price, color, lineWidth: 1, lineStyle: style, axisLabelVisible: true, title }); };
+    line(b.flip, "flip line", tok("caution-400"), 2); line(b.ceiling, "ceiling", tokA("fall-400", .8), 1); line(b.floor, "floor", tokA("rise-400", .8), 1);
+    chart.timeScale().setVisibleLogicalRange({ from: Math.max(0, bars.length - 45), to: bars.length + 3 });
+    const ro = new ResizeObserver(() => { if (plot.clientWidth) { chart.applyOptions({ width: plot.clientWidth, height: plot.clientHeight }); requestAnimationFrame(gxLay); } }); ro.observe(plot);
+    gxChart = { chart, ro, series: s };
+    requestAnimationFrame(() => { gxLay(); setTimeout(gxLay, 120); });
+  }
+  function gxBar() {
+    const names = [...new Set(["SPY", "QQQ", "IWM", "NVDA", "TSLA", "AAPL", ...activeList()])].filter((t) => /^[A-Z][A-Z0-9.]{0,9}$/.test(t)).slice(0, 14); if (!names.includes(gxSym)) names.unshift(gxSym);
+    const hit = gxData[gxSym], d = gxOk();
+    const stamp = gxBusy.has(gxSym) ? "Reading the option chains…" : d ? `Read ${esc(d.as_of.slice(11))} ET${hit.stale ? " · last good read" : ""}` : "";
+    return `<div class="dz-bar">
+        <div class="dz-pick"><div class="chs-chips">${names.map((t) => `<button type="button" class="chs-chip ${t === gxSym ? "on" : ""}" data-gx-sym="${esc(t)}">${esc(t)}</button>`).join("")}</div>
+          <form class="chs-find" data-gx-find><input name="t" placeholder="Any ticker" maxlength="12" aria-label="Any US stock or ETF with listed options" autocomplete="off"><button type="submit">Go</button></form></div>
+        <div class="dz-hold"><span id="gx-exp-l">Expiries</span><div class="pz-seg" role="group" aria-labelledby="gx-exp-l">${GX_BUCKETS.filter(([k]) => !d || d.buckets[k]).map(([k, l]) => `<button type="button" class="${d && gxB(d) === d.buckets[k] ? "on" : ""}" data-gx-b="${k}">${k === "near" && d ? (d.first_dte === 0 ? "Today" : esc(gxDate(d.first_expiry).split(", ")[1] || l)) : l}</button>`).join("")}</div></div>
+      </div>
+      <div class="dz-nav"><div class="dz-tabs" role="tablist" aria-label="Gamma map">${GX_TABS.map(([k, l], i) => `<button type="button" role="tab" class="${k === gxTab ? "on" : ""}" data-gx-tab="${k}" aria-selected="${k === gxTab}"><i>${i + 1}</i>${l}</button>`).join("")}</div>
+        <div class="dz-stamp"><span>${stamp}</span><button type="button" class="lnk" data-gx-refresh ${gxBusy.has(gxSym) ? "disabled" : ""}>Refresh</button></div></div>`;
+  }
+  function gxMeter(b) {
+    const r = b.gross ? b.net / b.gross : 0, knots = [[-0.7, 0], [-0.4, 20], [-0.12, 40], [0.12, 60], [0.4, 80], [0.7, 100]];
+    let x = r <= -0.7 ? 0 : 100; for (let i = 1; i < knots.length; i++) { const [a, xa] = knots[i - 1], [c, xc] = knots[i]; if (r >= a && r <= c) { x = xa + (r - a) / (c - a) * (xc - xa); break; } }
+    const at = ["strong_neg", "neg", "mixed", "pos", "strong_pos"].indexOf(b.regime), names = ["Very jumpy", "Jumpy", "Balanced", "Calm", "Very calm"];
+    return `<div class="gx-meter" role="img" aria-label="Mood meter: ${names[at] || "Balanced"}, on a scale from very jumpy to very calm"><div class="gx-meter-t"><i style="--x:${Math.max(3, Math.min(97, x)).toFixed(1)}%"></i></div>
+      <div class="gx-meter-l">${names.map((l, i) => `<span class="${i === at ? "on" : ""}">${l}</span>`).join("")}</div></div>`;
+  }
+  function gxHero(d) {
+    const b = gxB(d), m = GX_MOOD[b.regime] || GX_MOOD.mixed, st = stockFor(gxSym), pro = gxTab === "map" || gxTab === "exp";
+    const dist = (k) => (isNum(k) ? fpct((k / d.price - 1) * 100, 1) + " from price" : "none in range");
+    const tile = (l, v, sub, cls) => `<div class="gx-t"><span>${l}</span><b class="num ${cls || ""}">${v}</b><em>${sub}</em></div>`;
+    return `<div class="gx-hero ${m[1]} ${pro ? "pro" : ""}">
+        <div class="gx-id"><div class="gx-sym"><b>${esc(gxSym)}</b>${st && st.name ? `<span>${esc(st.name)}</span>` : ""}</div><div class="gx-px"><span class="num">$${fnum(d.price, d.price < 10 ? 3 : 2)}</span><i class="num ${cls(d.chg_pct)}">${fpct(d.chg_pct)}</i></div></div>
+        <div class="gx-mood"><span class="gx-eyebrow">Calm or jumpy right now?</span><h3 class="${m[1]}">${m[0]}</h3><p title="${esc(m[3])}">${m[2]}</p></div>
+        ${pro ? `<div class="gx-tiles">
+          ${tile("Net gamma", gxM(b.net, true), "of stock per 1% move", b.net >= 0 ? "up" : "down")}
+          ${tile("Flip line", isNum(b.flip) ? gxK(b.flip) : "none", isNum(b.flip) ? `price is ${d.price >= b.flip ? "above" : "below"} it · ${fpct((b.flip / d.price - 1) * 100, 1)}` : "no sign change within 12%", "")}
+          ${tile("Ceiling", gxK(b.ceiling), isNum(b.ceiling) ? "most call gamma · " + dist(b.ceiling) : "no calls above price", "")}
+          ${tile("Floor", gxK(b.floor), isNum(b.floor) ? "most put gamma · " + dist(b.floor) : "no puts below price", "")}
+        </div>` : gxMeter(b)}</div>`;
+  }
+  // Tab 1, for someone new: the few levels that matter as a price ladder, then three short facts. No chart to decode.
+  function gxSimpleTab(d) {
+    const b = gxB(d), P = d.price, away = (k) => fpct((k / P - 1) * 100, 1), S = b.strikes;
+    const mxC = Math.max(...S.map((r) => r[1]), 1), mxP = Math.max(...S.map((r) => -r[2]), 1), mxG = Math.max(...S.map((r) => r[1] - r[2]), 1);
+    const at = (k) => S.find((r) => r[0] === k) || [k, 0, 0, 0, 0], wt = (v) => (v >= 0.66 ? ["heavy", 3] : v >= 0.33 ? ["medium", 2] : ["light", 1]);
+    const L = [{ k: P, t: "now", name: "Price now" }];
+    if (isNum(b.ceiling)) L.push({ k: b.ceiling, t: "ceil", name: "Ceiling", txt: "Most call positions above the price sit here. Rallies often slow down near it.", w: wt(at(b.ceiling)[1] / mxC) });
+    if (isNum(b.flip)) L.push({ k: b.flip, t: "flip", name: "Flip line", txt: P >= b.flip ? "Price is above it, on the calm side. Below this line, swings tend to get bigger." : "Price is below it, on the jumpy side. Above this line, swings tend to calm down." });
+    if (isNum(b.magnet) && b.magnet !== b.ceiling && b.magnet !== b.floor) L.push({ k: b.magnet, t: "mag", name: "Busiest strike", txt: "Most positions near the price sit here. Price often hovers around it as expiry nears.", w: wt((at(b.magnet)[1] - at(b.magnet)[2]) / mxG) });
+    if (isNum(b.floor)) L.push({ k: b.floor, t: "floor", name: "Floor", txt: "Most put positions below the price sit here. Drops often slow down near it.", w: wt(-at(b.floor)[2] / mxP) });
+    L.sort((a, c) => c.k - a.k);
+    const whole = b.regime === "mixed" ? "" : b.net >= 0 ? "calm" : "jumpy";          // no flip line in reach: one side holds across the whole range
+    const zone = (k) => (isNum(b.flip) ? (k >= b.flip ? "calm" : "jumpy") : whole);
+    const rows = L.map((l, i) => l.t === "now"
+      ? `<li class="gx-lv now ${zone(l.k)}" style="--i:${i}"><span class="gx-rail"><i></i></span><div class="gx-lv-px"><b class="num">$${fnum(P, P < 10 ? 3 : 2)}</b><em class="num ${cls(d.chg_pct)}">${fpct(d.chg_pct)} today</em></div><div class="gx-lv-tx"><strong>Price now</strong></div></li>`
+      : `<li class="gx-lv ${l.t} ${zone(l.k)}" style="--i:${i}"><span class="gx-rail"><i></i></span><div class="gx-lv-px"><b class="num">${gxK(l.k)}</b><em class="num">${away(l.k)}</em></div>
+          <div class="gx-lv-tx"><strong>${l.name}${l.w ? `<span class="gx-wt w${l.w[1]}" title="How much sits at this strike compared with the heaviest one">${l.w[0]}<i></i><i></i><i></i></span>` : ""}</strong><p>${l.txt}</p></div></li>`).join("");
+    const side = isNum(b.flip) ? (P >= b.flip ? "calm" : "jumpy") : null;
+    const sum = `${esc(gxSym)} ${side ? `is on the <b class="${side === "calm" ? "up" : "down"}">${side} side</b>, ${fpct(Math.abs(P / b.flip - 1) * 100, 1, false)} ${P >= b.flip ? "above" : "below"} its flip line` : whole ? `is on the <b class="${whole === "calm" ? "up" : "down"}">${whole} side</b> across this whole range` : "is balanced across this range"}${isNum(b.floor) || isNum(b.ceiling) ? `, with ${[isNum(b.floor) ? `a floor near <b>${gxK(b.floor)}</b>` : "", isNum(b.ceiling) ? `a ceiling near <b>${gxK(b.ceiling)}</b>` : ""].filter(Boolean).join(" and ")}` : ""}.`;
+    const both = isNum(b.floor) && isNum(b.ceiling) && b.ceiling > b.floor, pos = both ? Math.max(2, Math.min(98, (P - b.floor) / (b.ceiling - b.floor) * 100)) : 50;
+    const room = `<article class="gx-fact"><h4>Room to move</h4>${both ? `<div class="gx-room"><span style="--x:${pos.toFixed(1)}%"><i></i></span></div>
+        <div class="gx-room-l"><span><b class="num">${gxK(b.floor)}</b> floor · <em class="num">${away(b.floor)}</em></span><span><em class="num">${away(b.ceiling)}</em> · ceiling <b class="num">${gxK(b.ceiling)}</b></span></div>
+        <p>The dot is today's price. The nearer side is the level it reaches first.</p>` : `<p>${isNum(b.ceiling) ? `The ceiling sits at ${gxK(b.ceiling)}, ${away(b.ceiling)} away. There is no clear floor below the price in these expiries.` : isNum(b.floor) ? `The floor sits at ${gxK(b.floor)}, ${away(b.floor)} away. There is no clear ceiling above the price in these expiries.` : "No clear floor or ceiling shows up in these expiries."}</p>`}</article>`;
+    const tot = b.call_oi + b.put_oi, cp = tot ? b.call_oi / tot * 100 : 50;
+    const who = `<article class="gx-fact"><h4>Calls against puts</h4><div class="gx-split"><i class="c" style="width:${cp.toFixed(1)}%"></i><i class="p"></i></div>
+        <div class="gx-room-l"><span><b class="num">${gxN(b.call_oi)}</b> calls open</span><span>puts open <b class="num">${gxN(b.put_oi)}</b></span></div>
+        <p>Calls often bet on a rise; puts often protect against a drop.</p></article>`;
+    const lim = { near: d.first_dte, week: 7, month: 35, all: 99 }[gxBucket] ?? 35, inB = d.by_exp.filter((e) => e.dte <= lim), top = (inB.length ? inB : d.by_exp).reduce((a, e) => (e.share > a.share ? e : a));
+    const when = `<article class="gx-fact"><h4>When the picture changes</h4><div class="gx-when"><b class="num">${fnum(top.share, 0)}%</b><span>of all positions counted expire on <strong>${esc(gxDate(top.exp))}</strong>${top.dte === 0 ? ", today" : `, ${top.dte} ${top.dte === 1 ? "day" : "days"} away`}</span></div>
+        <p>After a big expiry those positions are gone, and the levels can move.</p></article>`;
+    return `<div class="gx-simple">
+        <article class="gx-ladder"><header><h4>The levels that matter, from top to bottom · areas to watch, not promises</h4><p>${sum}</p></header><ol>${rows}</ol></article>
+        <div class="gx-facts">${room}${who}${when}</div>
+      </div>`;
+  }
+  function gxMapTab(d) {
+    const b = gxB(d);
+    return `<div class="gx-map">
+        <div class="gx-col"><header><h4>${esc(gxSym)} · daily candles</h4><span class="gx-key"><i class="k-flip"></i>flip line<i class="k-ceil"></i>ceiling<i class="k-floor"></i>floor</span></header><div class="gx-plot"><div class="wdc-sk"></div></div></div>
+        <div class="gx-col gx-side"><header><h4>${gxMode === "split" ? "Calls and puts by strike" : "Net gamma by strike"}</h4>
+            <div class="pz-seg" role="group" aria-label="What the bars show"><button type="button" class="${gxMode === "net" ? "on" : ""}" data-gx-mode="net">Net</button><button type="button" class="${gxMode === "split" ? "on" : ""}" data-gx-mode="split">Calls and puts</button></div></header>
+          <div class="gx-barsw"><div class="gx-bars" data-gx-bars></div><div class="gx-scale" data-gx-scale></div></div></div>
+      </div>
+      <p class="gx-note">Each bar is one strike, at its own height on the price scale: call positions to the right, put positions to the left. Point at a bar for its numbers. ${b.expiries} ${b.expiries === 1 ? "expiry" : "expiries"} counted · ${gxN(b.call_oi)} calls and ${gxN(b.put_oi)} puts open.</p>`;
+  }
+  function gxExpTab(d) {
+    const E = d.by_exp, mx = Math.max(...E.map((e) => Math.abs(e.net)), 1), G = d.grid, gm = Math.max(...G.rows.flat().map(Math.abs), 1);
+    const near = G.strikes.reduce((a, k) => (Math.abs(k - d.price) < Math.abs(a - d.price) ? k : a), G.strikes[0]);
+    const rows = E.map((e) => `<tr><td><b>${esc(gxDate(e.exp))}</b></td><td class="num">${e.dte === 0 ? "today" : e.dte + " d"}</td>
+        <td class="gx-nb"><span><i class="${e.net >= 0 ? "up" : "down"}" style="${e.net >= 0 ? "left:50%" : "right:50%"};width:${(Math.abs(e.net) / mx * 50).toFixed(1)}%"></i></span><b class="num ${e.net >= 0 ? "up" : "down"}">${gxM(e.net, true)}</b></td>
+        <td class="num">${gxN(e.call_oi)}</td><td class="num">${gxN(e.put_oi)}</td><td class="num">${fnum(e.share, 0)}%</td></tr>`).join("");
+    const cell = (v) => { const a = Math.min(1, Math.abs(v) / gm); return `<td title="${gxM(v, true)} per 1% move" style="background:color-mix(in srgb,var(--${v >= 0 ? "up" : "down"}) ${(a * 78).toFixed(0)}%,transparent)"></td>`; };
+    return `<div class="gx-exp">
+        <article class="gx-card"><header><h4>Which expiries carry the weight</h4><span>share = that expiry's part of all gamma counted</span></header>
+          <div class="gx-tblw"><table class="gx-tbl"><thead><tr><th>Expiry</th><th>Away</th><th>Net gamma per 1% move</th><th>Calls open</th><th>Puts open</th><th>Share</th></tr></thead><tbody>${rows}</tbody></table></div></article>
+        <article class="gx-card"><header><h4>Strike by expiry</h4><span>green: net call gamma · red: net put gamma · stronger colour, bigger position</span></header>
+          <div class="gx-tblw heat"><table class="gx-heat"><thead><tr><th></th>${G.strikes.map((k) => `<th class="${k === near ? "now" : ""}">${gxK(k)}</th>`).join("")}</tr></thead>
+            <tbody>${E.map((e, i) => `<tr><th>${esc(gxDate(e.exp).split(", ")[1] || e.exp)}</th>${(G.rows[i] || []).map(cell).join("")}</tr>`).join("")}</tbody></table></div>
+          <p class="gx-note">The highlighted column is the strike nearest the price ($${fnum(d.price, 2)}). Positions in the nearest expiries fall away first, so a level that rests on them can disappear within days.</p></article>
+      </div>`;
+  }
+  function gxHowTab() {
+    const c = (n, h, short, p) => `<article class="gx-card gx-how"><span class="gx-n">${n}</span><h4>${h}</h4><strong>${short}</strong><p>${p}</p></article>`;
+    return `<div class="gx-hows">
+      ${c(1, "Options leave footprints", "Big option positions pull on the stock price.", "When people buy and sell options, the dealers on the other side trade the stock itself to keep their own risk flat. The more options sit at one price, the more stock they have to trade when the price gets there. Each bar on the map is that amount for one strike, in dollars of stock per 1% move.")}
+      ${c(2, "Calm side, jumpy side", "Above the flip line swings tend to shrink; below it they tend to grow.", "Where call positions dominate, dealers are taken to sell as the price rises and buy as it falls, which smooths moves out. Where put positions dominate, they are taken to do the opposite, which makes moves bigger. The flip line is the price where one turns into the other.")}
+      ${c(3, "Ceiling, floor, busy strikes", "Price often slows down at heavy strikes.", "The ceiling is the strike above the price with the most call gamma. The floor is the strike below with the most put gamma. Prices often stall near heavy strikes and move faster through empty stretches. They are areas to watch, not promises.")}
+      ${c(4, "What this cannot tell you", "It is an estimate from delayed, free data.", "Contract counts update once a day, after the close, and prices run about 15 minutes behind. Nobody outside the dealers sees their real books: the map assumes they hold the calls and are short the puts, which is the usual convention and is sometimes wrong. It has no record of today's trades, so it cannot say who is buying or selling. Information, not advice.")}
+    </div>`;
+  }
+  function secGex() {
+    const hit = gxData[gxSym], d = gxOk();
+    if (!hit) loadGx(gxSym);
+    let body;
+    if (STATIC_MODE) body = '<div class="dz-empty"><b>Sign in to open the Gamma map</b><p>It reads option chains as you ask, which the saved copy of the site does not carry.</p></div>';
+    else if (!hit) body = `<div class="gx-hero"><div class="wdc-sk gx-sk"></div></div><div class="dz-empty"><p>Reading ${esc(gxSym)}'s option chains for the next 45 days…</p></div>`;
+    else if (!d) { const w = hit.j.why, e = hit.j.status === "error";
+      body = `<div class="dz-empty"><b>${e ? `${esc(gxSym)} could not load just now` : w === "quote" ? `We could not find ${esc(gxSym)}` : w === "oi" ? `No open interest published for ${esc(gxSym)} right now` : `${esc(gxSym)} has no listed options here`}</b>
+        <p>${e ? "The data source did not answer. Press Refresh to try again." : w === "quote" ? "Check the ticker. The map covers US stocks and ETFs." : w === "oi" ? "The free data source is not giving contract counts for this name at the moment. For the S&P 500, SPY shows the same picture; for the Nasdaq 100, QQQ." : "The map needs listed options, and the free data source shows none for this name."}</p></div>`; }
+    else body = gxHero(d) + (gxTab === "exp" ? gxExpTab(d) : gxTab === "how" ? gxHowTab() : gxTab === "map" ? gxMapTab(d) : gxSimpleTab(d));
+    const fresh = gxFresh; gxFresh = false;
+    return `<section class="gx ${fresh ? "gx-in" : ""}" data-gx>${gxBar()}${body}<p class="dz-foot">Yahoo Finance option chains, about 15 minutes behind; open interest from the last close. An estimate of dealer positions, not a measurement. Information, not advice.</p></section>`;
+  }
+  document.addEventListener("click", (e) => {
+    if (currentView !== "gex" || !e.target.closest) return;
+    const s = e.target.closest("[data-gx-sym]"); if (s) { gxGo(s.getAttribute("data-gx-sym")); return; }
+    const b = e.target.closest("[data-gx-b]"); if (b) { gxBucket = b.getAttribute("data-gx-b"); gxSave(); rerenderGx(); return; }
+    const m = e.target.closest("[data-gx-mode]"); if (m) { gxMode = m.getAttribute("data-gx-mode"); gxSave(); rerenderGx(); return; }
+    const t = e.target.closest("[data-gx-tab]"); if (t) { gxTab = t.getAttribute("data-gx-tab"); gxFresh = true; rerenderGx(); return; }
+    if (e.target.closest("[data-gx-refresh]")) loadGx(gxSym, true);
+  });
+  document.addEventListener("submit", (e) => { const f = e.target.closest && e.target.closest("[data-gx-find]"); if (!f) return; e.preventDefault(); gxGo(f.elements.t.value); });
+  setInterval(gxTick, 60000);
+  // ---- OWNER DEVICES: the owner signs in on this Mac with no email, then approves a phone or another computer with a
+  // one-time link (shown as a QR picture). The server makes that link only for the owner's own browser on this Mac.
+  let ownDev = null, devLink = null, devTimer = null, devMsg = "";
+  const devKind = (ua) => (/iPhone/.test(ua) ? "iPhone" : /iPad/.test(ua) ? "iPad" : /Android/.test(ua) ? "Android phone" : /Macintosh/.test(ua) ? "Mac" : /Windows/.test(ua) ? "Windows computer" : "Browser")
+    + (/Edg\//.test(ua) ? " · Edge" : /Chrome\//.test(ua) ? " · Chrome" : /Firefox\//.test(ua) ? " · Firefox" : /Safari\//.test(ua) ? " · Safari" : "");
+  const devLeft = () => { const s = devLink ? Math.max(0, Math.round((devLink.until - Date.now()) / 1000)) : 0; return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };
+  function ownerDevices() {
+    const D = (ownDev && ownDev.devices) || [], local = !!(ownDev && ownDev.local), others = D.filter((d) => !d.this).length;
+    const rows = D.map((d) => `<tr><td><b>${esc(devKind(d.user_agent))}</b>${d.this ? ' <span class="tag acc">this browser</span>' : ""}</td><td>${ago(d.last_seen)}</td><td>${ago(d.since)}</td></tr>`).join("")
+      || `<tr><td colspan="3" class="muted">${ownDev ? "No device is signed in as owner." : "Loading…"}</td></tr>`;
+    const add = devLink ? `<div class="odv-code">${devLink.qr ? `<div class="odv-qr" role="img" aria-label="Sign-in code for another device">${devLink.qr}</div>` : ""}
+          <div class="odv-how"><b>${devLink.qr ? "Point the phone’s camera at this code" : "Open this link on the other device"}</b>
+            <p>It signs that device in as owner. It works once and runs out in <span class="odv-left" data-dev-left>${devLeft()}</span>. Anyone who opens it becomes owner, so do not send it to anyone.</p>
+            <div class="wc-actions"><button class="btn sm" type="button" data-dev-copy>Copy the link</button><button class="btn sm ghost" type="button" data-dev-hide>Hide</button></div></div></div>`
+      : local ? `<div class="wc-actions"><button class="btn sm" type="button" data-dev-new>Show a sign-in code</button><span class="meta2">For your phone or another computer. No email, no password.</span></div>`
+      : `<p class="meta2">To add a device, open OneView on the Mac that runs it (http://127.0.0.1:8000), sign in, and come back to this card.</p>`;
+    return `<div class="card odv" data-own-dev style="margin-bottom:12px"><h3>Your devices <span class="muted">sign in as owner on another device without waiting for an email · a device stays signed in until you sign out there, or after 30 days away</span></h3>
+      <div class="odv-g"><div>${add}${devMsg ? `<p class="meta2 odv-msg" role="status">${esc(devMsg)}</p>` : ""}</div>
+        <div><div class="tbl-wrap"><table class="tbl"><thead><tr><th>Signed in as owner</th><th>Last seen</th><th>Since</th></tr></thead><tbody>${rows}</tbody></table></div>
+          ${others ? `<div class="wc-actions" style="margin-top:8px"><button class="btn sm ghost" type="button" data-dev-out>Sign out my other devices (${others})</button><span class="meta2">Use this if a phone is lost.</span></div>` : ""}</div></div></div>`;
+  }
+  function swapOwnDev() { const el = document.querySelector("[data-own-dev]"); if (el) el.outerHTML = ownerDevices(); }
+  async function loadOwnDevices() {
+    if (STATIC_MODE || !user || user.role !== "admin") return;
+    try { const res = await api("/api/auth/devices", { cache: "no-store" }); if (res.ok) { ownDev = await res.json(); swapOwnDev(); } } catch (e) {}
+  }
+  function devStop() { devLink = null; if (devTimer) { clearInterval(devTimer); devTimer = null; } }
+  document.addEventListener("click", async (e) => {
+    const t = e.target.closest ? e.target.closest("[data-dev-new],[data-dev-copy],[data-dev-hide],[data-dev-out]") : null; if (!t) return;
+    if (t.hasAttribute("data-dev-new")) {
+      t.disabled = true; devMsg = "";
+      try {
+        const res = await api("/api/auth/device-link", { method: "POST" }); const j = await res.json().catch(() => ({}));
+        if (!res.ok) devMsg = j.detail || "Could not make a sign-in code. Try again.";
+        else {
+          devLink = { link: j.link, qr: j.qr || "", until: Date.now() + (j.expires_in_s || 300) * 1000 };
+          if (devTimer) clearInterval(devTimer);
+          devTimer = setInterval(() => {
+            if (!devLink || Date.now() >= devLink.until) { devStop(); devMsg = "That code ran out. Make a new one when you are ready."; swapOwnDev(); loadOwnDevices(); return; }
+            const el = document.querySelector("[data-dev-left]"); if (el) el.textContent = devLeft();
+          }, 1000);
+        }
+      } catch (err) { devMsg = "Could not reach the server. Try again."; }
+      swapOwnDev();
+    } else if (t.hasAttribute("data-dev-copy")) {
+      try { await navigator.clipboard.writeText(devLink.link); devMsg = "Link copied. It works once."; } catch (err) { devMsg = "Copying is blocked in this browser. Use the code instead."; }
+      swapOwnDev();
+    } else if (t.hasAttribute("data-dev-hide")) { devStop(); devMsg = ""; swapOwnDev(); loadOwnDevices(); }
+    else if (t.hasAttribute("data-dev-out")) {
+      t.disabled = true;
+      try { const res = await api("/api/auth/devices/signout-others", { method: "POST" }); const j = await res.json().catch(() => ({})); devMsg = res.ok ? `Signed out ${j.closed || 0} other ${j.closed === 1 ? "browser" : "browsers"}.` : (j.detail || "That did not work. Try again."); } catch (err) { devMsg = "Could not reach the server. Try again."; }
+      await loadOwnDevices(); swapOwnDev();
+    }
+  });
   const ago = (t) => { if (!t) return "n/a"; const s = Math.max(0, (Date.now() / 1000) - t); return s < 60 ? `${Math.round(s)}s ago` : s < 3600 ? `${Math.round(s / 60)} min ago` : s < 86400 ? `${(s / 3600).toFixed(1)} h ago` : `${Math.round(s / 86400)} d ago`; };
   let deskData = null, deskOpen = null, deskScope = "mine", deskScan = null, deskScanTimer = null, deskScanFilter = "all";
   async function loadDeskScan(start) {
@@ -5859,6 +6134,7 @@
     const users = A.users.map((u) => `<tr><td class="sym"><span class="st-dot ${u.online ? "up" : "none"}"></span> <b>${esc(u.name || u.email.split("@")[0])}</b><div class="meta2">${esc(u.email)}</div></td><td>${u.online ? '<span class="up">online</span>' : "offline"}</td><td>${ago(u.last_login)}</td><td class="num">${u.tickers}</td><td>${u.accepted_disclaimer_at ? "yes" : "no"}</td><td>${ago(u.created)}</td></tr>`).join("");
     const recent = A.recent.map((x) => `<tr><td class="num">${new Date(x.at * 1000).toTimeString().slice(0, 8)}</td><td>${esc(x.email || "n/a")}</td><td><span class="tag ${{ login: "ok", logout: "", link_requested: "acc", watchlist: "acc", analyzed: "warn" }[x.action] || ""}">${pretty(x.action)}</span></td><td class="hl small">${esc(x.detail || "")}</td></tr>`).join("") || '<tr><td colspan="4" class="muted">No activity yet.</td></tr>';
     return `<section class="admin"><h2>Admin dashboard <span class="muted">${esc(A.admin)} · refreshed ${new Date(A.as_of * 1000).toTimeString().slice(0, 8)} · sessions table in market_update.db</span></h2>
+      ${ownerDevices()}
       <div class="grid c6" style="margin-bottom:12px">${tile("Signed in now", A.online.length, "distinct users")}${tile("Active sessions", A.active_sessions, "browsers with a live login")}${tile("Requests, last hour", T.requests_last_hour, `${T.requests_24h} in 24 h`)}${tile("Page loads, 24 h", T.pages_24h, "")}${tile("Logins, 24 h", T.logins_24h, "")}${tile("Accounts", A.users_total, `build ${A.build.build_id || "n/a"}${A.build.building ? " · building" : ""}`)}</div>
       ${(() => { const I = A.instant_logins || []; if (!I.length) return ""; const who = new Set(I.map((x) => x.email));
         const rows = I.slice(0, 80).map((x) => { const m = String(x.detail || "").match(/^ip (\S+) · (.*)$/) || []; const ua = m[2] || ""; const dev = /iPhone|iPad/.test(ua) ? "iPhone / iPad" : /Android/.test(ua) ? "Android" : /Macintosh/.test(ua) ? "Mac" : /Windows/.test(ua) ? "Windows" : ua ? "other" : "n/a";

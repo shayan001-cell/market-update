@@ -1,0 +1,312 @@
+// This Pine Script® code is subject to the terms of the Mozilla Public License 2.0 at https://mozilla.org/MPL/2.0/
+// © OneView. Original code. Information only, not financial advice.
+//@version=6
+indicator("OneView Signals & Overlays", shorttitle = "OV Signals", overlay = true, max_lines_count = 100, max_labels_count = 100, max_bars_back = 500)
+
+// ═══════════════════════════════ Inputs ═══════════════════════════════
+string G_P = "Preset"
+string preset = input.string("Custom", "Preset", options = ["Custom", "Trend Trader", "Scalper", "Swing Trader", "Reversal Hunter"], group = G_P,
+     tooltip = "Switches on a tested set of features in one click and overrides the switches below. Choose Custom to use your own switches.")
+
+string G_S = "Signals"
+bool   iConf       = input.bool(true, "Confirmation signals", group = G_S, inline = "cf")
+string iConfMode   = input.string("Normal + Strong", "", options = ["Normal + Strong", "Strong only"], group = G_S, inline = "cf")
+bool   iContra     = input.bool(false, "Contrarian signals", group = G_S, inline = "ct")
+string iContraMode = input.string("Normal + Strong", "", options = ["Normal + Strong", "Strong only"], group = G_S, inline = "ct")
+bool   iExit       = input.bool(true, "Exit signals (x)", group = G_S)
+float  iSens       = input.float(5.0, "Sensitivity", minval = 1.0, maxval = 10.0, step = 0.5, group = G_S,
+     tooltip = "Higher = more and earlier signals. Lower = fewer, later, cleaner signals.")
+bool   iClose      = input.bool(true, "Only on bar close (no repaint)", group = G_S)
+string iHtf        = input.timeframe("240", "Higher timeframe for Strong signals", group = G_S,
+     tooltip = "A Strong signal needs this timeframe's trend to agree. Pick a timeframe above your chart's.")
+
+string G_O = "Overlays"
+bool   iTrail   = input.bool(true, "Smart trail", group = G_O, inline = "o1")
+bool   iZones   = input.bool(false, "Reversal zones", group = G_O, inline = "o1")
+bool   iCatcher = input.bool(false, "Trend catcher", group = G_O, inline = "o2")
+bool   iTracer  = input.bool(false, "Trend tracer", group = G_O, inline = "o2")
+bool   iCloud   = input.bool(true, "Neo cloud", group = G_O, inline = "o3")
+string iCloudTf = input.timeframe("", "on", group = G_O, inline = "o3")
+bool   iCandles = input.bool(true, "Colour candles by trend strength", group = G_O)
+bool   iTpSl    = input.bool(true, "TP / SL levels on each signal", group = G_O, inline = "tp")
+float  iRR      = input.float(1.0, "R step", minval = 0.25, step = 0.25, group = G_O, inline = "tp")
+bool   iDash    = input.bool(true, "Dashboard", group = G_O, inline = "db")
+string iDashPos = input.string("Top right", "", options = ["Top right", "Bottom right", "Top left", "Bottom left"], group = G_O, inline = "db")
+
+string G_C = "Colours"
+color cBull = input.color(#2BD99F, "Bullish", group = G_C, inline = "c")
+color cBear = input.color(#FF5C7A, "Bearish", group = G_C, inline = "c")
+color cNeu  = input.color(#9AA0AA, "Neutral", group = G_C, inline = "c")
+
+// ═══════════════════════════════ Presets ═══════════════════════════════
+pick(bool custom, bool tt, bool sc, bool sw, bool rh) =>
+    switch preset
+        "Trend Trader"    => tt
+        "Scalper"         => sc
+        "Swing Trader"    => sw
+        "Reversal Hunter" => rh
+        => custom
+
+bool  showConf     = pick(iConf, true, true, true, false)
+bool  strongConf   = preset == "Custom" ? iConfMode == "Strong only" : preset == "Swing Trader"
+bool  showContra   = pick(iContra, false, true, false, true)
+bool  strongContra = preset == "Custom" ? iContraMode == "Strong only" : false
+bool  showExit     = pick(iExit, true, true, true, true)
+float sens         = preset == "Custom" ? iSens : preset == "Scalper" ? 7.5 : preset == "Swing Trader" ? 3.0 : 5.0
+bool  showTrail    = pick(iTrail, true, true, true, false)
+bool  showZones    = pick(iZones, false, true, false, true)
+bool  showCatcher  = pick(iCatcher, true, true, false, false)
+bool  showTracer   = pick(iTracer, true, false, true, true)
+bool  showCloud    = pick(iCloud, true, false, true, false)
+bool  showCandles  = pick(iCandles, true, true, true, false)
+bool  showTpSl     = pick(iTpSl, true, true, true, false)
+
+// ═══════════════════════════════ Core trend ═══════════════════════════════
+float factor = 1.0 + (10.0 - sens) * 0.5
+[stLine, stDir] = ta.supertrend(factor, 10)
+bool upTrend = stDir < 0
+bool flipUp  = stDir < 0 and stDir[1] > 0
+bool flipDn  = stDir > 0 and stDir[1] < 0
+
+[diP, diM, adx] = ta.dmi(14, 14)
+float ema200 = ta.ema(close, 200)
+float rsi    = ta.rsi(close, 14)
+float rsiH5  = ta.highest(rsi, 5)
+float rsiL5  = ta.lowest(rsi, 5)
+float atr10  = ta.atr(10)
+float atr14  = ta.atr(14)
+
+f_dir() =>
+    [_l, _d] = ta.supertrend(3.0, 10)
+    _d[1]
+
+htfDir(simple string tf) => request.security(syminfo.tickerid, tf, f_dir(), lookahead = barmerge.lookahead_on)
+
+float dHtf = htfDir(iHtf)
+bool okClose = not iClose or barstate.isconfirmed
+
+bool buyStrong  = flipUp and adx > 20 and close > ema200 and dHtf < 0
+bool sellStrong = flipDn and adx > 20 and close < ema200 and dHtf > 0
+bool buyN  = showConf and okClose and flipUp and not buyStrong and not strongConf
+bool buyS  = showConf and okClose and buyStrong
+bool sellN = showConf and okClose and flipDn and not sellStrong and not strongConf
+bool sellS = showConf and okClose and sellStrong
+
+// ═══════════════════════════════ Reversal zones + contrarian signals ═══════════════════════════════
+float zBasis = ta.sma(hlc3, 50)
+float zAtr   = ta.atr(50)
+float zU1 = zBasis + zAtr * 2.0
+float zU2 = zBasis + zAtr * 3.2
+float zL1 = zBasis - zAtr * 2.0
+float zL2 = zBasis - zAtr * 3.2
+float hi3 = ta.highest(high, 3)
+float lo3 = ta.lowest(low, 3)
+bool rsiDnX = ta.crossunder(rsi, 70)
+bool rsiUpX = ta.crossover(rsi, 30)
+
+bool cSellRaw = rsiDnX and hi3 >= zU1
+bool cBuyRaw  = rsiUpX and lo3 <= zL1
+bool cSellStr = cSellRaw and (hi3 >= zU2 or rsiH5 >= 80)
+bool cBuyStr  = cBuyRaw and (lo3 <= zL2 or rsiL5 <= 20)
+bool cSellN = showContra and okClose and cSellRaw and not cSellStr and not strongContra
+bool cSellS = showContra and okClose and cSellStr
+bool cBuyN  = showContra and okClose and cBuyRaw and not cBuyStr and not strongContra
+bool cBuyS  = showContra and okClose and cBuyStr
+
+// ═══════════════════════════════ Smart trail + exits ═══════════════════════════════
+float trailMult = factor + 1.5
+float tLong  = close - atr10 * trailMult
+float tShort = close + atr10 * trailMult
+var float trail = na
+if flipUp or (upTrend and na(trail))
+    trail := tLong
+else if flipDn or (not upTrend and na(trail))
+    trail := tShort
+else
+    trail := upTrend ? math.max(trail, tLong) : math.min(trail, tShort)
+
+var int pos  = 0     // confirmation trade: 1 long, -1 short, 0 closed
+var int cpos = 0     // contrarian trade
+if flipUp
+    pos := 1
+if flipDn
+    pos := -1
+if cBuyRaw
+    cpos := 1
+if cSellRaw
+    cpos := -1
+
+float rsiPrev = nz(rsi[1], 50)
+bool exL  = pos == 1 and not flipUp and (close < trail or (rsiPrev > 70 and rsi <= 70))
+bool exS  = pos == -1 and not flipDn and (close > trail or (rsiPrev < 30 and rsi >= 30))
+bool cexL = cpos == 1 and not cBuyRaw and close >= zBasis
+bool cexS = cpos == -1 and not cSellRaw and close <= zBasis
+
+bool xLong  = showExit and okClose and ((showConf and exL) or (showContra and cexL))
+bool xShort = showExit and okClose and ((showConf and exS) or (showContra and cexS))
+if exL
+    pos := 0
+if exS
+    pos := 0
+if cexL
+    cpos := 0
+if cexS
+    cpos := 0
+
+// ═══════════════════════════════ Trend catcher, tracer, cloud ═══════════════════════════════
+float catcher = ta.hma(close, 34)
+float tracer  = math.avg(ta.highest(high, 26), ta.lowest(low, 26))
+float cf0 = ta.ema(close, 21)
+float cs0 = ta.ema(close, 55)
+float cfH = request.security(syminfo.tickerid, iCloudTf == "" ? timeframe.period : iCloudTf, ta.ema(close, 21)[1], lookahead = barmerge.lookahead_on)
+float csH = request.security(syminfo.tickerid, iCloudTf == "" ? timeframe.period : iCloudTf, ta.ema(close, 55)[1], lookahead = barmerge.lookahead_on)
+float cFast = iCloudTf == "" ? cf0 : cfH
+float cSlow = iCloudTf == "" ? cs0 : csH
+
+// ═══════════════════════════════ Plots ═══════════════════════════════
+plot(showTrail and not (flipUp or flipDn) ? trail : na, "Smart trail", upTrend ? cBull : cBear, 2, plot.style_linebr)
+
+pU1 = plot(showZones ? zU1 : na, "Zone upper 1", color.new(cBear, 60))
+pU2 = plot(showZones ? zU2 : na, "Zone upper 2", color.new(cBear, 40))
+pL1 = plot(showZones ? zL1 : na, "Zone lower 1", color.new(cBull, 60))
+pL2 = plot(showZones ? zL2 : na, "Zone lower 2", color.new(cBull, 40))
+fill(pU1, pU2, color.new(cBear, 85), "Upper reversal zone")
+fill(pL1, pL2, color.new(cBull, 85), "Lower reversal zone")
+
+plot(showCatcher ? catcher : na, "Trend catcher", catcher > nz(catcher[1]) ? cBull : cBear, 2)
+plot(showTracer ? tracer : na, "Trend tracer", close > tracer ? color.new(cBull, 20) : color.new(cBear, 20), 1, plot.style_stepline)
+
+pCf = plot(showCloud ? cFast : na, "Cloud fast", color.new(cNeu, 100))
+pCs = plot(showCloud ? cSlow : na, "Cloud slow", color.new(cNeu, 100))
+fill(pCf, pCs, cFast > cSlow ? color.new(cBull, 82) : color.new(cBear, 82), "Neo cloud")
+
+color barCol = upTrend ? color.from_gradient(adx, 10, 45, color.new(cBull, 65), cBull) : color.from_gradient(adx, 10, 45, color.new(cBear, 65), cBear)
+barcolor(showCandles ? barCol : na, title = "Trend strength candles")
+
+plotshape(buyN,  "Buy",         shape.labelup,   location.belowbar, cBull, text = "Buy",  textcolor = color.white, size = size.small)
+plotshape(buyS,  "Strong buy",  shape.labelup,   location.belowbar, cBull, text = "Buy+", textcolor = color.white, size = size.normal)
+plotshape(sellN, "Sell",        shape.labeldown, location.abovebar, cBear, text = "Sell", textcolor = color.white, size = size.small)
+plotshape(sellS, "Strong sell", shape.labeldown, location.abovebar, cBear, text = "Sell+", textcolor = color.white, size = size.normal)
+plotshape(cBuyN,  "Contrarian buy",         shape.triangleup,   location.belowbar, color.new(cBull, 20), text = "R",  textcolor = cBull, size = size.tiny)
+plotshape(cBuyS,  "Strong contrarian buy",  shape.triangleup,   location.belowbar, cBull,                text = "R+", textcolor = cBull, size = size.small)
+plotshape(cSellN, "Contrarian sell",        shape.triangledown, location.abovebar, color.new(cBear, 20), text = "R",  textcolor = cBear, size = size.tiny)
+plotshape(cSellS, "Strong contrarian sell", shape.triangledown, location.abovebar, cBear,                text = "R+", textcolor = cBear, size = size.small)
+plotshape(xLong,  "Exit long",  shape.xcross, location.abovebar, cNeu, size = size.tiny)
+plotshape(xShort, "Exit short", shape.xcross, location.belowbar, cNeu, size = size.tiny)
+
+// ═══════════════════════════════ TP / SL levels ═══════════════════════════════
+var array<line>  lvls = array.new<line>()
+var array<label> lbls = array.new<label>()
+bool anySig = buyN or buyS or sellN or sellS
+if showTpSl and anySig
+    for l in lvls
+        line.delete(l)
+    for b in lbls
+        label.delete(b)
+    lvls.clear()
+    lbls.clear()
+    int   d     = (buyN or buyS) ? 1 : -1
+    float entry = close
+    float sl    = stLine
+    float risk  = math.abs(entry - sl)
+    lvls.push(line.new(bar_index, entry, bar_index + 5, entry, color = cNeu, style = line.style_dashed))
+    lbls.push(label.new(bar_index + 5, entry, "Entry " + str.tostring(entry, format.mintick), color = color.new(cNeu, 100), textcolor = cNeu, style = label.style_label_left, size = size.small))
+    lvls.push(line.new(bar_index, sl, bar_index + 5, sl, color = cBear, style = line.style_solid))
+    lbls.push(label.new(bar_index + 5, sl, "SL " + str.tostring(sl, format.mintick), color = color.new(cBear, 100), textcolor = cBear, style = label.style_label_left, size = size.small))
+    for i = 1 to 3
+        float tp = entry + d * risk * iRR * i
+        lvls.push(line.new(bar_index, tp, bar_index + 5, tp, color = color.new(cBull, 10 * i), style = line.style_dotted))
+        lbls.push(label.new(bar_index + 5, tp, "TP" + str.tostring(i) + " " + str.tostring(tp, format.mintick), color = color.new(cBull, 100), textcolor = cBull, style = label.style_label_left, size = size.small))
+if lvls.size() > 0
+    for l in lvls
+        line.set_x2(l, bar_index + 5)
+    for b in lbls
+        label.set_x(b, bar_index + 5)
+
+// ═══════════════════════════════ Dashboard ═══════════════════════════════
+var string lastSig = "none yet"
+var int    lastBar = na
+if buyS
+    lastSig := "Buy+"
+if buyN
+    lastSig := "Buy"
+if sellS
+    lastSig := "Sell+"
+if sellN
+    lastSig := "Sell"
+if cBuyN or cBuyS
+    lastSig := cBuyS ? "Reversal buy+" : "Reversal buy"
+if cSellN or cSellS
+    lastSig := cSellS ? "Reversal sell+" : "Reversal sell"
+if anySig or cBuyN or cBuyS or cSellN or cSellS
+    lastBar := bar_index
+
+float d15 = htfDir("15")
+float d60 = htfDir("60")
+float d240 = htfDir("240")
+float dD  = htfDir("D")
+float volPct = atr14 / close * 100
+float volAvg = ta.sma(volPct, 100)
+// Squeeze: Bollinger width against Keltner width (1 = as wide, lower = tighter). Volume sentiment: up-bar minus down-bar volume, -100 to 100.
+float bbW   = ta.stdev(close, 20) * 2
+float kcW   = ta.atr(20) * 1.5
+float sqz   = kcW > 0 ? bbW / kcW : na
+float upV   = math.sum(close >= open ? nz(volume) : 0.0, 20)
+float dnV   = math.sum(close < open ? nz(volume) : 0.0, 20)
+float vSent = upV + dnV > 0 ? (upV - dnV) / (upV + dnV) * 100 : na
+
+tfCell(table t, int row, string name, float dir) =>
+    table.cell(t, 0, row, name, text_color = color.new(#D1D4DC, 0), text_size = size.small, text_halign = text.align_left)
+    table.cell(t, 1, row, na(dir) ? "–" : dir < 0 ? "▲ Up" : "▼ Down", text_color = na(dir) ? cNeu : dir < 0 ? cBull : cBear, text_size = size.small)
+
+string dashWhere = iDashPos == "Top right" ? position.top_right : iDashPos == "Bottom right" ? position.bottom_right : iDashPos == "Top left" ? position.top_left : position.bottom_left
+var table dash = table.new(dashWhere, 2, 11, bgcolor = color.new(#0B0E14, 8), frame_color = color.new(#2A2E39, 0), frame_width = 1, border_color = color.new(#1E222D, 0), border_width = 1)
+if iDash and barstate.islast
+    table.cell(dash, 0, 0, "OneView", text_color = color.white, text_size = size.small, text_halign = text.align_left)
+    table.cell(dash, 1, 0, preset, text_color = cNeu, text_size = size.small)
+    table.cell(dash, 0, 1, "Trend", text_color = color.new(#D1D4DC, 0), text_size = size.small, text_halign = text.align_left)
+    table.cell(dash, 1, 1, upTrend ? "Bullish" : "Bearish", text_color = upTrend ? cBull : cBear, text_size = size.small)
+    table.cell(dash, 0, 2, "Strength", text_color = color.new(#D1D4DC, 0), text_size = size.small, text_halign = text.align_left)
+    table.cell(dash, 1, 2, (adx < 20 ? "Weak " : adx < 40 ? "Trending " : "Strong ") + str.tostring(adx, "#"), text_color = adx < 20 ? cNeu : upTrend ? cBull : cBear, text_size = size.small)
+    table.cell(dash, 0, 3, "Volatility", text_color = color.new(#D1D4DC, 0), text_size = size.small, text_halign = text.align_left)
+    table.cell(dash, 1, 3, volPct > volAvg * 1.3 ? "High" : volPct < volAvg * 0.7 ? "Low" : "Normal", text_color = cNeu, text_size = size.small)
+    tfCell(dash, 4, "15m", d15)
+    tfCell(dash, 5, "1H", d60)
+    tfCell(dash, 6, "4H", d240)
+    tfCell(dash, 7, "Daily", dD)
+    table.cell(dash, 0, 8, "Last signal", text_color = color.new(#D1D4DC, 0), text_size = size.small, text_halign = text.align_left)
+    table.cell(dash, 0, 9, "Squeeze", text_color = color.new(#D1D4DC, 0), text_size = size.small, text_halign = text.align_left)
+    table.cell(dash, 1, 9, na(sqz) ? "–" : sqz < 1 ? "On (tight " + str.tostring((1 - sqz) * 100, "#") + "%)" : "Off", text_color = na(sqz) ? cNeu : sqz < 1 ? color.new(#E8BD68, 0) : cNeu, text_size = size.small)
+    table.cell(dash, 0, 10, "Volume sentiment", text_color = color.new(#D1D4DC, 0), text_size = size.small, text_halign = text.align_left)
+    table.cell(dash, 1, 10, na(vSent) ? "no volume" : (vSent > 0 ? "+" : "") + str.tostring(vSent, "#") + (vSent > 20 ? " buyers" : vSent < -20 ? " sellers" : " balanced"), text_color = na(vSent) ? cNeu : vSent > 20 ? cBull : vSent < -20 ? cBear : cNeu, text_size = size.small)
+    table.cell(dash, 1, 8, na(lastBar) ? lastSig : lastSig + " · " + str.tostring(bar_index - lastBar) + " bars ago", text_color = str.contains(lastSig, "Buy") or str.contains(lastSig, "buy") ? cBull : str.contains(lastSig, "ell") ? cBear : cNeu, text_size = size.small)
+
+// ═══════════════════════════════ Alerts ═══════════════════════════════
+alertcondition(buyN or buyS, "Buy (any)", "OneView: buy on {{ticker}} {{interval}} at {{close}}")
+alertcondition(buyS, "Strong buy", "OneView: STRONG buy on {{ticker}} {{interval}} at {{close}}")
+alertcondition(sellN or sellS, "Sell (any)", "OneView: sell on {{ticker}} {{interval}} at {{close}}")
+alertcondition(sellS, "Strong sell", "OneView: STRONG sell on {{ticker}} {{interval}} at {{close}}")
+alertcondition(cBuyN or cBuyS, "Contrarian buy", "OneView: reversal buy on {{ticker}} {{interval}} at {{close}}")
+alertcondition(cSellN or cSellS, "Contrarian sell", "OneView: reversal sell on {{ticker}} {{interval}} at {{close}}")
+alertcondition(xLong or xShort, "Exit", "OneView: exit on {{ticker}} {{interval}} at {{close}}")
+
+// One alert for bots and webhooks: create an alert with "Any alert() function call" and paste your webhook URL.
+f_json(string sig) =>
+    '{"source":"OneView","ticker":"' + syminfo.ticker + '","exchange":"' + syminfo.prefix + '","tf":"' + timeframe.period + '","signal":"' + sig + '","price":' + str.tostring(close) + ',"sl":' + str.tostring(stLine) + '}'
+
+if buyS
+    alert(f_json("strong_buy"), alert.freq_once_per_bar_close)
+else if buyN
+    alert(f_json("buy"), alert.freq_once_per_bar_close)
+if sellS
+    alert(f_json("strong_sell"), alert.freq_once_per_bar_close)
+else if sellN
+    alert(f_json("sell"), alert.freq_once_per_bar_close)
+if cBuyN or cBuyS
+    alert(f_json(cBuyS ? "strong_reversal_buy" : "reversal_buy"), alert.freq_once_per_bar_close)
+if cSellN or cSellS
+    alert(f_json(cSellS ? "strong_reversal_sell" : "reversal_sell"), alert.freq_once_per_bar_close)
+if xLong
+    alert(f_json("exit_long"), alert.freq_once_per_bar_close)
+if xShort
+    alert(f_json("exit_short"), alert.freq_once_per_bar_close)

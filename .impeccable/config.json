@@ -1,0 +1,71 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "clipped-overflow-container",
+        "value": "*",
+        "files": [
+          "marketing/video/intro/intro.html"
+        ],
+        "createdAt": "2026-11-13T05:30:16.517Z",
+        "reason": "agent: film source rendered to mp4 frame by frame; scenes, cards and the treemap clip on purpose and there are no tooltips, menus or popovers to escape"
+      },
+      {
+        "rule": "dark-glow",
+        "value": "*",
+        "files": [
+          "market_update/static/order-blocks.html"
+        ],
+        "createdAt": "2026-12-20T13:40:46.549Z",
+        "reason": "user confirmed: cinematic neon HUD per the reference flow-terminal image they supplied; glow is the requested aesthetic"
+      },
+      {
+        "rule": "overused-font",
+        "value": "geist",
+        "files": [
+          "market_update/static/order-blocks.html"
+        ],
+        "createdAt": "2026-12-20T13:53:35.083Z",
+        "reason": "OneView brand system font (tokens.css), used app-wide; page must match the existing design system"
+      },
+      {
+        "rule": "overused-font",
+        "value": "geist mono",
+        "files": [
+          "market_update/static/order-blocks.html"
+        ],
+        "createdAt": "2026-12-20T13:53:35.127Z",
+        "reason": "OneView brand mono (tokens.css), used app-wide; page must match the existing design system"
+      },
+      {
+        "rule": "pulsing-dot",
+        "value": "*",
+        "files": [
+          "market_update/static/order-blocks.html"
+        ],
+        "createdAt": "2026-12-20T17:28:59.559Z",
+        "reason": "user requested: asked for money shown as packets moving along the sector-to-stock threads; the dots are that flow animation, not a status indicator"
+      },
+      {
+        "rule": "overused-font",
+        "value": "geist",
+        "files": [
+          "marketing/video/order-blocks/film.html"
+        ],
+        "createdAt": "2026-12-20T18:01:54.411Z",
+        "reason": "OneView brand font (tokens.css), used app-wide; the film must match the product it shows"
+      },
+      {
+        "rule": "overused-font",
+        "value": "geist mono",
+        "files": [
+          "marketing/video/order-blocks/film.html"
+        ],
+        "createdAt": "2026-12-20T18:01:54.445Z",
+        "reason": "OneView brand mono (tokens.css), used app-wide; the film must match the product it shows"
+      }
+    ]
+  }
+}

@@ -1,0 +1,499 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>OneView film</title>
+<!-- 40 s, 1920x1080 stage (captured at 2x = 3840x2160), 24 fps. window.render(t) is pure: the same t always draws the same frame.
+     Built by assemble.py. Figures come from data.js, the logo from assets.js (both written by build_data.py). -->
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@500;600&family=Sora:wght@500;600;700&display=swap" rel="stylesheet">
+<script src="data.js"></script><script src="assets.js"></script>
+<style>
+:root{--z980:#050507;--z950:#09090B;--z930:#0C0C0F;--z900:#121216;--z880:#17171C;--z860:#1C1C22;--z800:#26262E;--z760:#32323C;--z600:#5E5E6A;--z500:#77778A;--z450:#8A8A96;--z400:#9C9CA8;--z300:#B9B9C4;--z250:#CFCFD6;--z200:#E4E4EA;--z100:#F5F5F7;--z50:#FAFAFB;
+  --rise3:#6EE7B7;--rise:#3DDC97;--rise6:#0F8F5F;--fall:#FF6B85;--fall6:#C43B4E;--warn:#F7C85A;--sig2:#B9CCFF;--sig3:#85A7FF;--sig5:#3B7BFF;--sig6:#245BFF;--slate4:#9AA4B9;
+  --hair:rgba(255,255,255,.08);--num:"Geist Mono",ui-monospace,monospace;--disp:"Sora",sans-serif}
+
+:root{--gold:#E7C27A;--gold2:#F3DCA6;--gold6:#B8935A}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:1920px;height:1080px;overflow:hidden;background:#000;font-family:"Geist",sans-serif;color:var(--z100);-webkit-font-smoothing:antialiased}
+.up{color:var(--rise)} .down{color:var(--fall)} .flat{color:var(--z400)} .warn{color:var(--warn)}
+#bg{position:absolute;inset:0;background:linear-gradient(180deg,transparent 22%,rgba(36,91,255,var(--ga,.1)) var(--gy,50%),transparent 78%),var(--z980)}
+#cv{position:absolute;left:0;top:0;width:1920px;height:1080px}
+.scene{position:absolute;inset:0;overflow:hidden}
+#flash{position:absolute;inset:0;background:var(--sig2);z-index:50;pointer-events:none;opacity:0}
+#blk{position:absolute;inset:0;background:#000;z-index:70;pointer-events:none;opacity:0}
+#vig{position:absolute;inset:0;background:radial-gradient(ellipse 80% 80% at 50% 50%,transparent 52%,rgba(0,0,0,.78));z-index:30;pointer-events:none}
+#grain{position:absolute;inset:-4px;z-index:60;pointer-events:none;opacity:.055;background-size:256px 256px;mix-blend-mode:screen}
+
+/* the logo, 0 to 5 s and 34 to 40 s */
+.lgw{position:absolute;transform-origin:50% 50%} .lgw img{position:absolute;left:0;top:0;width:100%;height:100%}
+.shine{position:absolute;inset:0;opacity:0;-webkit-mask-size:100% 100%;mask-size:100% 100%;-webkit-mask-repeat:no-repeat;mask-repeat:no-repeat;background:linear-gradient(105deg,transparent 42%,rgba(255,255,255,.7) 49%,rgba(243,220,166,.5) 52%,transparent 58%);background-size:320% 100%;background-repeat:no-repeat}
+#lg0{left:360px;top:371px;width:1200px;height:338px}
+#lg4{left:460px;top:236px;width:1000px;height:282px}
+#end .stm{position:absolute;left:0;right:0;top:600px;display:flex;justify-content:center;gap:44px;font:600 40px/1.1 var(--disp);letter-spacing:.12em;text-transform:uppercase;white-space:nowrap;color:var(--z100)} #end .stm span{opacity:0}
+#end .stm span:last-child{color:var(--gold2)}
+#end .rule{position:absolute;left:50%;top:694px;height:1px;background:linear-gradient(90deg,transparent,var(--gold) 50%,transparent);transform:translateX(-50%);opacity:.8}
+#end .dots{position:absolute;left:0;right:0;top:738px;display:flex;justify-content:center;gap:34px} #end .dots i{width:9px;height:9px;border-radius:50%;background:var(--gold2);opacity:0}
+#end .fine{position:absolute;left:0;right:0;top:986px;text-align:center;font:400 24px/1 "Geist",sans-serif;color:var(--z400);opacity:0}
+
+/* captions */
+.capc{position:absolute;left:0;right:0;bottom:118px;text-align:center;font:600 68px/1.1 var(--disp);letter-spacing:-.04em;color:var(--z100);opacity:0;white-space:nowrap}
+.capc b{font-weight:600;color:var(--gold2)}
+#scr1{position:absolute;left:0;right:0;bottom:0;height:430px;background:linear-gradient(transparent,rgba(5,5,7,.86) 55%,rgba(5,5,7,.96));pointer-events:none}
+
+/* 12 to 35 s: the dashboard */
+#world{position:absolute;inset:0;transform-origin:50% 44%}
+#dash{position:absolute;left:0;top:0;width:1760px;height:960px;transform-origin:0 0}
+.card{position:absolute;border-radius:22px;background:var(--z900);box-shadow:inset 0 0 0 1px var(--hair),inset 0 1px 0 rgba(255,255,255,.07),0 34px 70px -34px rgba(0,0,0,.95);padding:20px 22px;overflow:hidden;transform-origin:50% 50%}
+.card .ring{position:absolute;inset:0;border-radius:22px;box-shadow:inset 0 0 0 2px var(--sig3);opacity:0;pointer-events:none}
+.q{font:500 15px/1.2 "Geist",sans-serif;color:var(--z250)} .ttl{font:600 17px/1.2 "Geist",sans-serif;color:var(--z100)} .hint{font:400 13px/1.2 "Geist",sans-serif;color:var(--z400)}
+.hd{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+.num{font-family:var(--num);font-variant-numeric:tabular-nums}
+.seg{display:inline-flex;padding:3px;border-radius:999px;background:rgba(255,255,255,.05);box-shadow:inset 0 0 0 1px rgba(255,255,255,.09)} .seg span{padding:6px 12px;border-radius:999px;font:600 12px/1 "Geist",sans-serif;color:var(--z250)} .seg span.on{background:var(--z860);color:var(--z100);box-shadow:inset 0 0 0 1px var(--z760)}
+.tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:10px}
+.tab{display:grid;gap:3px;padding:8px 12px;border-radius:12px;box-shadow:inset 0 0 0 1px var(--z800);font:500 13px/1.2 "Geist",sans-serif;color:var(--z250)} .tab.on{background:var(--z860);box-shadow:inset 0 0 0 1px var(--z760);color:var(--z100)} .tab em{font:600 13px/1 var(--num);font-style:normal}
+.read{display:flex;align-items:baseline;gap:14px;margin-top:12px} .read .px{font:600 54px/1 var(--num);letter-spacing:-.045em} .read .dl{font:600 18px/1 var(--num)}
+.pill{align-self:center;padding:6px 12px;border-radius:999px;font:600 13px/1 "Geist",sans-serif;color:var(--rise);background:rgba(61,220,151,.09);box-shadow:inset 0 0 0 1px rgba(61,220,151,.38)}
+.pill.down{color:var(--fall);background:rgba(255,107,133,.09);box-shadow:inset 0 0 0 1px rgba(255,107,133,.38)} .pill.flat{color:var(--z400);background:rgba(255,255,255,.05);box-shadow:inset 0 0 0 1px var(--z760)}
+#chart{position:absolute;left:22px;top:190px;width:1020px;height:170px} #chart svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.cg{stroke:rgba(255,255,255,.06);stroke-width:1;vector-effect:non-scaling-stroke} .cl{fill:none;stroke-width:2.4;stroke-linejoin:round;stroke-linecap:round;vector-effect:non-scaling-stroke}
+.ca{fill:none;stroke:var(--slate4);stroke-width:1.3;stroke-dasharray:5 4;vector-effect:non-scaling-stroke} .clv{stroke-width:1.2;stroke-dasharray:2 4;vector-effect:non-scaling-stroke}
+.ytag{position:absolute;left:1050px;transform:translateY(-50%);padding:3px 6px;border-radius:5px;font:500 12px/1 var(--num);color:var(--z400);white-space:nowrap}
+.ytag.r{color:var(--fall);box-shadow:inset 0 0 0 1px rgba(255,107,133,.4)} .ytag.s{color:var(--rise);box-shadow:inset 0 0 0 1px rgba(61,220,151,.4)} .ytag.now{font-weight:600;color:var(--z950)}
+.xl{position:absolute;top:366px;font:400 12px/1 "Geist",sans-serif;color:var(--z400)}
+.key{position:absolute;left:22px;top:392px;display:flex;gap:22px;font:400 13px/1 "Geist",sans-serif;color:var(--z250)} .key span{display:inline-flex;align-items:center;gap:8px} .key b{font:600 13px/1 var(--num);color:var(--z100)}
+.key i{width:18px;height:0;border-top:2px solid currentColor} .key i.a{border-top:1.5px dashed var(--slate4)} .key i.r{border-top:1.5px dotted var(--fall)} .key i.s{border-top:1.5px dotted var(--rise)}
+.ans{display:flex;justify-content:space-between;align-items:baseline;margin-top:8px} .ans b{font:600 40px/1 var(--disp);letter-spacing:-.035em} .ans span{font:500 16px/1 var(--num);color:var(--z250)} .ans small{font-size:12px;color:var(--z400)}
+.meter{position:relative;display:flex;gap:3px;height:10px;margin-top:14px} .meter i{border-radius:5px;opacity:.28} .meter i.on{opacity:1} .meter em{position:absolute;top:-5px;width:4px;height:20px;margin-left:-2px;border-radius:2px;background:var(--z100);box-shadow:0 0 0 3px var(--z900)}
+.scale{display:flex;justify-content:space-between;margin-top:7px;font:400 12px/1 "Geist",sans-serif;color:var(--z400)}
+.bars{display:grid;grid-template-columns:1fr 1fr;gap:9px 28px;margin-top:14px} .bars.one{grid-template-columns:1fr}
+.br{display:grid;grid-template-columns:96px 1fr 64px;align-items:center;gap:10px;font:400 13px/1 "Geist",sans-serif;color:var(--z250)} .br b{font:500 12px/1 var(--num);color:var(--z100);text-align:right;white-space:nowrap}
+.bars.one .br{grid-template-columns:130px 1fr 40px}
+.trk{height:6px;border-radius:3px;background:rgba(255,255,255,.08);overflow:hidden} .trk i{display:block;height:100%;border-radius:3px;background:var(--z400)} .trk i.up{background:var(--rise)} .trk i.down{background:var(--fall)} .trk i.warn{background:var(--warn)}
+.say{margin-top:8px;font:400 14px/1.45 "Geist",sans-serif;color:var(--z250)} .say b{color:var(--z100);font-weight:600}
+.chips{position:absolute;right:22px;bottom:20px;display:flex;gap:7px} .chips span{padding:5px 11px;border-radius:999px;font:500 12.5px/1 "Geist",sans-serif;text-transform:capitalize;box-shadow:inset 0 0 0 1px rgba(255,107,133,.36);color:var(--fall)} .chips span.calm{box-shadow:inset 0 0 0 1px rgba(61,220,151,.36);color:var(--rise)}
+#vit{padding:0;display:grid;grid-template-columns:repeat(6,1fr);gap:1px;background:var(--z800)}
+.vc{position:relative;background:var(--z900);padding:16px 20px} .vc span{display:block;font:400 13px/1 "Geist",sans-serif;color:var(--z250)} .vc b{display:block;margin-top:10px;font:600 23px/1 var(--num)} .vc em{display:block;margin-top:8px;font:600 13px/1 var(--num);font-style:normal}
+.vc svg{position:absolute;right:16px;top:30px;width:118px;height:58px;overflow:visible} .vc polyline{fill:none;stroke-width:1.8;stroke-linejoin:round;vector-effect:non-scaling-stroke}
+#tm{position:absolute;left:22px;top:66px;width:672px;height:292px;border-radius:12px;overflow:hidden;background:var(--z950)}
+.tile{position:absolute;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:2px;box-shadow:inset 0 0 0 1px var(--z950);color:var(--z50);overflow:hidden;transform-origin:50% 50%}
+.tile b{font:600 12px/1.1 var(--num)} .tile span{font:500 11px/1.1 var(--num)} .tile.big b{font-size:21px} .tile.big span{font-size:14px} .tile.mid b{font-size:14px} .tile.mid span{font-size:12px} .tile.tiny span{display:none} .tile.nil b,.tile.nil span{display:none}
+.rf{display:flex;justify-content:space-between;align-items:baseline;margin-top:14px} .rf div{display:flex;align-items:baseline;gap:7px} .rf b{font:600 40px/1 var(--num);letter-spacing:-.03em} .rf span{font:400 14px/1 "Geist",sans-serif;color:var(--z250)}
+.split{display:flex;gap:2px;height:9px;margin-top:12px} .split i{border-radius:5px;min-width:3px}
+.hl{display:grid;grid-template-columns:1fr 1fr;gap:1px;margin-top:16px;background:var(--z800);border-radius:12px;overflow:hidden;box-shadow:0 0 0 1px var(--z800)} .hl div{background:var(--z900);padding:10px 12px} .hl b{display:block;font:600 19px/1 var(--num)} .hl span{display:block;margin-top:5px;font:400 12px/1.2 "Geist",sans-serif;color:var(--z400)}
+.lv{position:relative;height:74px;margin-top:20px} .lv .t{position:absolute;left:0;right:0;top:20px;height:6px;border-radius:3px;background:rgba(255,255,255,.08)}
+.lv .zone{position:absolute;top:20px;height:6px;border-radius:3px;background:linear-gradient(90deg,rgba(61,220,151,.5),rgba(255,255,255,.2),rgba(255,107,133,.5))}
+.lv .mk{position:absolute;top:13px;width:2px;height:20px;margin-left:-1px;background:var(--z300)} .lv .mk.s{background:var(--rise)} .lv .mk.r{background:var(--fall)}
+.lv .lb{position:absolute;top:40px;transform:translateX(-50%);text-align:center;font:600 13px/1.2 var(--num);white-space:nowrap} .lv .lb small{display:block;margin-top:3px;font:500 11px/1 "Geist",sans-serif;letter-spacing:.08em;text-transform:uppercase}
+.lv .now{position:absolute;top:8px;width:16px;height:16px;margin:6px 0 0 -8px;border-radius:50%;background:var(--z100);box-shadow:0 0 0 4px var(--z900),0 0 0 5px var(--sig3)}
+.sc{margin-top:8px;padding:9px 12px;border-radius:12px;box-shadow:inset 0 0 0 1px var(--z800);font:400 13px/1.35 "Geist",sans-serif;color:var(--z250)} .sc b{color:var(--z100);font-weight:600}
+.sr{display:grid;grid-template-columns:78px 1fr 46px;align-items:center;gap:8px;height:24px;font:400 13px/1 "Geist",sans-serif;color:var(--z250)} .sr b{font:600 12px/1 var(--num);text-align:right}
+.sb{position:relative;height:8px;border-radius:4px;background:rgba(255,255,255,.06)} .sb i{position:absolute;top:0;height:100%;border-radius:4px} .sb::after{content:"";position:absolute;left:50%;top:-3px;width:1px;height:14px;background:var(--z600)}
+
+#world{transform-style:preserve-3d} #dash{transform-style:preserve-3d}
+#dash.refl{-webkit-box-reflect:below 26px linear-gradient(transparent 62%,rgba(0,0,0,.22))}
+#sweep{position:absolute;top:-200px;bottom:-200px;width:520px;background:linear-gradient(90deg,transparent 0%,rgba(243,220,166,.09) 38%,rgba(185,204,255,.11) 62%,transparent 100%);transform:skewX(-12deg);opacity:0;pointer-events:none;z-index:40}
+#capscrim{position:absolute;left:0;right:0;bottom:0;height:430px;background:linear-gradient(transparent,rgba(5,5,7,.9) 52%,var(--z980));pointer-events:none}
+#topscrim{position:absolute;left:0;right:0;top:0;height:170px;background:linear-gradient(rgba(5,5,7,.92),transparent);pointer-events:none}
+#bug{position:absolute;left:110px;top:54px;width:196px}
+.cap{position:absolute;left:110px;bottom:92px;width:1500px;opacity:0}
+.cap h2{font:600 64px/1.08 var(--disp);letter-spacing:-.04em} .cap h2 b{font-weight:600;color:var(--gold2)}
+.cap.mid{left:0;right:0;width:auto;bottom:84px;text-align:center}
+#xh{position:absolute;top:0;bottom:0;width:1.5px;margin-left:-.75px;background:rgba(243,220,166,.8);opacity:0}
+#xd{position:absolute;width:15px;height:15px;margin:-7.5px 0 0 -7.5px;border-radius:50%;background:var(--z50);box-shadow:0 0 0 3px var(--z900),0 0 0 4.5px var(--gold);opacity:0}
+#xt{position:absolute;top:-6px;padding:9px 13px;border-radius:11px;background:var(--z860);box-shadow:inset 0 0 0 1px var(--z760),0 14px 30px -14px rgba(0,0,0,.9);white-space:nowrap;opacity:0;transform:translateX(16px)}
+#xt b{display:block;font:500 13px/1.2 "Geist",sans-serif;color:var(--z400)} #xt span{display:block;margin-top:3px;font:600 21px/1.1 var(--num);color:var(--z100)}
+/* 22 to 26: a quick tour of the menu: twelve real pages on a wall, a highlight sweeping across them in menu order */
+#tour{position:absolute;inset:0;opacity:0}
+#tour .tscr{position:absolute;inset:0;background:rgba(5,6,10,.88)}
+#tour .wall{position:absolute;inset:0;transform-origin:50% 42%}
+.tt{position:absolute;width:404px;opacity:0;transform-origin:50% 60%}
+.tt span{display:block;height:31px;font:500 19px/1 "Geist",sans-serif;letter-spacing:.005em;color:var(--z400);white-space:nowrap}
+.tt span b{font-weight:600;color:var(--z100)}
+.tt i{display:block;width:404px;height:227px;border-radius:13px;filter:brightness(1.42) contrast(1.04) saturate(1.08);background-color:var(--z900);background-size:cover;background-position:left top;box-shadow:0 0 0 1px rgba(255,255,255,.10),0 26px 50px -26px rgba(0,0,0,.95)}
+.tt em{position:absolute;left:-3px;top:28px;width:410px;height:233px;border-radius:16px;box-shadow:0 0 0 2px var(--gold2),0 0 0 6px rgba(231,194,122,.16);opacity:0}
+</style></head><body>
+<div id="bg"></div>
+<canvas id="cv"></canvas>
+
+<section class="scene" id="cover" style="z-index:60;background:#05060a;opacity:0"><div class="lgw" style="left:360px;top:371px;width:1200px;height:338px"><img id="cvi" alt="OneView"></div></section>
+
+<section class="scene" id="s0"><div id="s0d" style="position:absolute;inset:0;background:#05060a;opacity:0"></div><div class="lgw" id="lg0"><img id="lg0i" alt="OneView"><div class="shine"></div></div></section>
+
+<section class="scene" id="s1"><div id="scr1"></div>
+  <div class="capc" data-a="6.0" data-b="8.5">Every second, markets move.</div>
+  <div class="capc" data-a="8.9" data-b="11.4">Every movement <b>tells a story.</b></div>
+</section>
+
+<section class="scene" id="s2">
+  <div id="world"><div id="dash"><div id="sweep"></div></div></div>
+  <div id="topscrim"></div><div id="capscrim"></div>
+  <div id="tour"><div class="tscr"></div><div class="wall" id="twall"></div></div>
+  <img id="bug" alt="">
+  <div id="caps"></div>
+</section>
+
+<section class="scene" id="end">
+  <div class="lgw" id="lg4"><img id="lg4i" alt="OneView"><div class="shine"></div></div>
+  <div class="stm"><span>See the Market.</span><span>Understand the Risk.</span><span>Trade with Clarity.</span></div>
+  <div class="rule"></div><div class="dots"><i></i><i></i><i></i></div>
+  <p class="fine">Information, not advice.</p>
+</section>
+
+<div id="vig"></div><div id="flash"></div><div id="grain"></div><div id="blk"></div>
+<script>
+const D = window.OV, $ = (s, r) => (r || document).querySelector(s), $$ = (s, r) => [...(r || document).querySelectorAll(s)];
+const cl = (x) => Math.min(1, Math.max(0, x)), seg = (t, a, b) => cl((t - a) / (b - a)), lerp = (a, b, k) => a + (b - a) * k;
+const ease = (x) => 1 - Math.pow(1 - cl(x), 3), inout = (x) => { x = cl(x); return x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2; };
+const back = (x) => { x = cl(x); const c = 1.45; return 1 + (c + 1) * Math.pow(x - 1, 3) + c * Math.pow(x - 1, 2); };
+const fnum = (x, nd = 2) => x.toLocaleString("en-US", { minimumFractionDigits: nd, maximumFractionDigits: nd });
+const fpct = (x, nd = 2) => (Math.abs(x) < 0.5 * Math.pow(10, -nd) ? (0).toFixed(nd) : (x > 0 ? "+" : "−") + Math.abs(x).toFixed(nd)) + "%";
+const dcl = (x) => (Math.abs(x) < 0.005 ? "flat" : x > 0 ? "up" : "down");
+const fcap = (x) => x >= 1e12 ? "$" + (x / 1e12).toFixed(1) + "T" : "$" + (x / 1e9).toFixed(0) + "B";
+const rnd = (i) => { const x = Math.sin(i * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };   // fixed pseudo-random: same every run
+
+
+window.__buildCaps = () => {
+  const C = [[12.9, 16.25, "But opportunity begins with <b>understanding.</b>"], [16.6, 18.55, "See beyond <b>the noise.</b>"], [18.8, 21.6, "Discover <b>the bigger picture.</b>"]];
+  const M = [[22.8, 24.5, "One perspective."], [24.8, 26.9, "Deeper intelligence."], [27.2, 31.3, "The clarity to make <b>every decision count.</b>"]];
+  $("#caps").innerHTML = C.map(([a, b, h]) => `<div class="cap" data-a="${a}" data-b="${b}"><h2>${h}</h2></div>`).join("") + M.map(([a, b, h]) => `<div class="cap mid" data-a="${a}" data-b="${b}"><h2>${h}</h2></div>`).join("");
+  $("#chart").insertAdjacentHTML("beforeend", '<i id="xh"></i><i id="xd"></i><div id="xt"><b></b><span></span></div>');
+};
+// ---------- the dashboard cards, laid out like the Overview
+const CARDS = { hero: [0, 0, 1130, 430], mood: [1146, 0, 614, 250], swing: [1146, 266, 614, 164], vit: [0, 446, 1760, 118], map: [0, 580, 716, 380], part: [732, 580, 330, 380], lev: [1078, 580, 336, 380], sect: [1430, 580, 330, 380] };
+const ZONES = [[0, 25, "Fear", "#FF6B85"], [25, 45, "Nervous", "#FF9A5C"], [45, 56, "Neutral", "#B9B9C4"], [56, 76, "Confident", "#6EE7B7"], [76, 100, "FOMO", "#3DDC97"]];
+const SW = { calm: ["Calm", "Small, orderly moves. Dips and pops tend to fade.", "var(--rise)"], mixed: ["Mixed", "Some markets calm, some jumpy. Expect a few sharp moves.", "var(--warn)"], jumpy: ["Jumpy", "Bigger swings than usual. Moves can run further and faster.", "var(--fall)"] };
+const band = (s) => (s < 25 ? "down" : s < 45 ? "warn" : s < 56 ? "flat" : "up");
+const VW = (label, c) => label === "Fear gauge" ? "" : "";
+let CH = null;
+function squarify(items, W, H) {
+  const total = items.reduce((a, i) => a + i.v, 0); let rest = items.map((i) => ({ ...i, a: (i.v / total) * W * H })), x = 0, y = 0, w = W, h = H; const out = [];
+  const worst = (row, side) => { const s = row.reduce((a, i) => a + i.a, 0), mx = Math.max(...row.map((i) => i.a)), mn = Math.min(...row.map((i) => i.a)); return Math.max((side * side * mx) / (s * s), (s * s) / (side * side * mn)); };
+  while (rest.length) { const side = Math.min(w, h); let k = 1; while (k < rest.length && worst(rest.slice(0, k + 1), side) <= worst(rest.slice(0, k), side)) k++;
+    const row = rest.slice(0, k), s = row.reduce((a, i) => a + i.a, 0);
+    if (w >= h) { const cw = s / h; let cy = y; row.forEach((i) => { const ch = i.a / cw; out.push({ ...i, x, y: cy, w: cw, h: ch }); cy += ch; }); x += cw; w -= cw; }
+    else { const ch = s / w; let cx = x; row.forEach((i) => { const cw = i.a / ch; out.push({ ...i, x: cx, y, w: cw, h: ch }); cx += cw; }); y += ch; h -= ch; }
+    rest = rest.slice(k); }
+  return out;
+}
+const heat = (c) => { if (Math.abs(c) < 0.15) return "#1C1C22"; const a = Math.abs(c) >= 2 ? .82 : Math.abs(c) >= .75 ? .58 : .3; const base = c > 0 ? [15, 143, 95] : [196, 59, 78], pl = [18, 18, 22]; return `rgb(${base.map((v, i) => Math.round(v * a + pl[i] * (1 - a))).join(",")})`; };
+(function buildDash() {
+  const S = D.spy, pts = D.series, n = pts.length; const dash = $("#dash");
+  const add = (id, html, extra) => { const [x, y, w, h] = CARDS[id]; const el = document.createElement("div"); el.className = "card"; el.id = id === "vit" ? "vitwrap" : id; el.dataset.id = id; el.style.cssText = `left:${x}px;top:${y}px;width:${w}px;height:${h}px;${extra || ""}`; el.innerHTML = html + '<div class="ring"></div>'; dash.insertBefore(el, $("#sweep")); return el; };
+  // hero chart
+  const cs = pts.map((p) => p.c); let lo = Math.min(...cs, S.floor), hi = Math.max(...cs, S.ceiling); const pad = (hi - lo) * .09; lo -= pad; hi += pad;
+  const W = 1000, H = 300, X = (i) => (i / (n - 1)) * W, Y = (v) => H - ((v - lo) / (hi - lo)) * H, yp = (v) => (Y(v) / H) * 100;
+  const path = pts.map((p, i) => `${i ? "L" : "M"}${X(i).toFixed(1)} ${Y(p.c).toFixed(1)}`).join("");
+  let ap = "", pen = false; pts.forEach((p, i) => { const ok = p.a != null && p.a > lo && p.a < hi; if (ok) ap += `${pen ? "L" : "M"}${X(i).toFixed(1)} ${Y(p.a).toFixed(1)}`; pen = ok; });
+  const chg3 = (cs[n - 1] / cs[0] - 1) * 100, kc = chg3 >= 0 ? "#3DDC97" : "#FF6B85"; const dir = Math.abs(S.chg) < .15 ? ["Flat", "flat"] : S.chg > 0 ? ["Up", ""] : ["Down", "down"];
+  const ticks = []; for (let v = Math.ceil(lo / 10) * 10; v <= hi; v += 10) ticks.push(v);
+  const placed = [cs[n - 1], S.ceiling, S.floor]; const tk = ticks.filter((v) => placed.every((u) => Math.abs(yp(u) - yp(v)) > 9) && yp(v) > 4 && yp(v) < 96);
+  let pm = pts[0].t.slice(0, 7); const xl = []; pts.forEach((p, i) => { const m = p.t.slice(0, 7); if (m !== pm) { pm = m; if (i / (n - 1) < .95) xl.push([i, new Date(p.t + "T12:00:00Z").toLocaleString("en-US", { month: "short", timeZone: "UTC" })]); } });
+  CH = { cs, lo, hi, n };
+  add("hero", `<div class="hd"><span class="q">Is the market up?</span><div class="seg"><span>1M</span><span class="on">3M</span><span>6M</span><span>1Y</span></div></div>
+    <div class="tabs">${D.idx.map((x, i) => `<div class="tab ${i ? "" : "on"}">${x.l}<em class="${dcl(x.chg)}">${fpct(x.chg)}</em></div>`).join("")}</div>
+    <div class="read"><span class="px" id="hpx"></span><span class="dl ${dcl(S.chg)}" id="hdl">${fpct(S.chg)}</span><span class="pill ${dir[1]}" id="hpill">${dir[0]} in the last session</span></div>
+    <div id="chart"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none"><defs><linearGradient id="g1" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="${kc}" stop-opacity=".24"/><stop offset="1" stop-color="${kc}" stop-opacity="0"/></linearGradient><clipPath id="cp"><rect id="cpr" x="0" y="-20" width="0" height="${H + 40}"/></clipPath></defs>
+      ${ticks.map((v) => `<line class="cg" x1="0" x2="${W}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}"/>`).join("")}
+      <line class="clv" id="lvr" stroke="rgba(255,107,133,.75)" x1="0" x2="${W}" y1="${Y(S.ceiling).toFixed(1)}" y2="${Y(S.ceiling).toFixed(1)}"/><line class="clv" id="lvs" stroke="rgba(61,220,151,.75)" x1="0" x2="${W}" y1="${Y(S.floor).toFixed(1)}" y2="${Y(S.floor).toFixed(1)}"/>
+      <g clip-path="url(#cp)"><path d="${path}L${W} ${H}L0 ${H}Z" fill="url(#g1)"/>${ap ? `<path class="ca" id="cavg" d="${ap}"/>` : ""}<path class="cl" d="${path}" stroke="${kc}"/></g></svg>
+      <i id="cdot" style="position:absolute;width:11px;height:11px;margin:-5.5px 0 0 -5.5px;border-radius:50%;background:${kc};box-shadow:0 0 0 3px var(--z900)"></i></div>
+    ${tk.map((v) => `<span class="ytag" style="top:${190 + yp(v) * 1.7}px">${v}</span>`).join("")}
+    <span class="ytag r" id="tgr" style="top:${190 + yp(S.ceiling) * 1.7}px">${fnum(S.ceiling)}</span><span class="ytag s" id="tgs" style="top:${190 + yp(S.floor) * 1.7}px">${fnum(S.floor)}</span>
+    <span class="ytag now" id="tgn" style="background:${kc}"></span>
+    ${xl.map(([i, t]) => `<span class="xl" style="left:${22 + (i / (n - 1)) * 1020}px">${t}</span>`).join("")}
+    <div class="key"><span style="color:${kc}"><i></i><span style="color:var(--z250)">Price, last 3 months</span></span><span><i class="a"></i>50-day average</span><span id="kr"><i class="r"></i>Ceiling <b>${fnum(S.ceiling)}</b></span><span id="ks"><i class="s"></i>Floor <b>${fnum(S.floor)}</b></span></div>`);
+  // mood
+  const M = D.mood, zc = (ZONES.find((z) => z[2] === M.word) || ZONES[2])[3];
+  add("mood", `<span class="q">How does the market feel?</span><div class="ans"><b style="color:${zc}">${M.word}</b><span><span id="msc">0</span><small>/100</small></span></div>
+    <div class="meter">${ZONES.map(([a, b, nm, c]) => `<i class="${nm === M.word ? "on" : ""}" style="background:${c};flex:${b - a}"></i>`).join("")}<em id="mmk"></em></div><div class="scale"><span>Fear</span><span>Neutral</span><span>FOMO</span></div>
+    <div class="bars">${M.ins.map(([k, s, v]) => `<div class="br"><span>${k}</span><span class="trk"><i class="${band(s)}" data-w="${Math.max(4, s)}"></i></span><b>${v}</b></div>`).join("")}</div>`);
+  const w = SW[D.swing.k];
+  add("swing", `<span class="q">Are the swings calm or big?</span><div class="ans"><b style="color:${w[2]}">${w[0]}</b><span>VIX <span id="svx">0.0</span></span></div><p class="say" style="max-width:340px">${w[1]}</p>
+    <div class="chips">${D.swing.prods.map(([k, z]) => `<span class="${z}">${k} ${z}</span>`).join("")}</div>`);
+  // vital signs
+  const vit = add("vit", "", ""); vit.id = "vit"; vit.innerHTML = D.vitals.map((v, i) => { const sp = v.spark, slo = Math.min(...sp), shi = Math.max(...sp);
+    const pl = sp.map((y, k) => `${(k / (sp.length - 1) * 118).toFixed(1)},${(56 - (y - slo) / (shi - slo || 1) * 54).toFixed(1)}`).join(" ");
+    return `<div class="vc"><span>${v.label}</span><b class="vpx" data-i="${i}"></b><em class="${dcl(v.chg)}">${fpct(v.chg)}</em><svg viewBox="0 0 118 58" preserveAspectRatio="none"><polyline points="${pl}" pathLength="1" stroke-dasharray="1" stroke-dashoffset="1" stroke="${v.chg > 0.005 ? "#3DDC97" : v.chg < -0.005 ? "#FF6B85" : "#9C9CA8"}"/></svg></div>`; }).join("") + '<div class="ring"></div>';
+  // market map
+  const tiles = squarify(D.map, 672, 292).map((o, i) => { const big = o.w * o.h > 672 * 292 * .035 && o.w > 672 * .13, mid = o.w > 672 * .075 && o.h > 292 * .11, tiny = o.w < 672 * .055 || o.h < 292 * .085, nil = o.w < 672 * .042 || o.h < 292 * .05;
+    return `<div class="tile ${big ? "big" : mid ? "mid" : nil ? "nil" : tiny ? "tiny" : ""}" data-i="${i}" style="left:${o.x.toFixed(1)}px;top:${o.y.toFixed(1)}px;width:${o.w.toFixed(1)}px;height:${o.h.toFixed(1)}px;background:${heat(o.c)}"><b>${o.t}</b><span>${fpct(o.c, 1)}</span></div>`; }).join("");
+  add("map", `<div class="hd"><span class="ttl">Market map</span><span class="hint">the ${D.map.length} biggest companies OneView tracks, ${fcap(D.mapSum)} together</span></div><p class="say" style="margin-top:6px"><b>${D.mapUps} of ${D.map.length}</b> are up in the last session.</p><div id="tm">${tiles}</div>`);
+  // who is taking part
+  const B = D.breadth, tot = B.adv + B.dec + B.unch, pa = B.adv / tot * 100, pd = B.dec / tot * 100;
+  const say = pa >= 60 ? "Most stocks rose. The move is broad." : pd >= 60 ? "Most stocks fell. The weakness is broad." : "About as many stocks rose as fell.";
+  add("part", `<div class="hd"><span class="ttl">Who is taking part</span><span class="hint">${B.n} stocks</span></div>
+    <div class="rf"><div><b class="up" id="padv">0</b><span>rose</span></div><div><b class="down" id="pdec">0</b><span>fell</span></div></div>
+    <div class="split"><i id="sp1" style="background:var(--rise)"></i><i style="background:var(--z400);flex:${B.unch}"></i><i id="sp2" style="background:var(--fall)"></i></div><p class="say" style="margin-top:12px">${say}</p>
+    <div class="bars one" style="margin-top:16px">${[["Above 20-day avg", B.above20], ["Above 50-day avg", B.above50], ["Above 200-day avg", B.above200]].map(([l, v]) => { const p = v / B.n * 100; return `<div class="br"><span>${l}</span><span class="trk"><i class="${p >= 55 ? "up" : p <= 45 ? "down" : ""}" data-w="${p.toFixed(0)}"></i></span><b>${p.toFixed(0)}%</b></div>`; }).join("")}</div>
+    <div class="hl"><div><b>${B.new_high_20d}</b><span>at a 20-day high</span></div><div><b>${B.new_low_20d}</b><span>at a 20-day low</span></div></div>`);
+  // levels
+  const a = Math.min(S.floor, S.last - S.atr) - 3, b = Math.max(S.ceiling, S.last + S.atr) + 3, at = (v) => ((v - a) / (b - a) * 100).toFixed(2) + "%";
+  add("lev", `<span class="ttl">What could happen next</span><p class="say"><b>SPY ${fnum(S.last)}</b>. A normal day moves it about <b>${fnum(S.atr)}</b> either way.</p>
+    <div class="lv"><div class="t"></div><div class="zone" id="lvz" style="left:${at(S.floor)};width:calc(${at(S.ceiling)} - ${at(S.floor)})"></div><i class="mk s" style="left:${at(S.floor)}"></i><i class="mk r" style="left:${at(S.ceiling)}"></i><i class="now" id="lvn" data-a="${at(S.floor)}" data-b="${at(S.last)}"></i>
+      <span class="lb up" style="left:${at(S.floor)}">${fnum(S.floor)}<small>Floor</small></span><span class="lb down" style="left:${at(S.ceiling)}">${fnum(S.ceiling)}<small>Ceiling</small></span></div>
+    <div class="sc"><b>Above ${fnum(S.ceiling)}</b>: buyers take over.</div><div class="sc"><b>Between the two</b>: chop, no real trend.</div><div class="sc"><b>Below ${fnum(S.floor)}</b>: sellers take over.</div>
+    <p class="hint" style="margin-top:10px;line-height:1.35">"If this, then that", not a prediction.</p>`);
+  // sectors
+  const mx = Math.max(.5, ...D.sectors.map((x) => Math.abs(x.v)));
+  add("sect", `<span class="ttl">Where the money went</span><p class="say" style="margin-bottom:6px"><b class="up">${D.sectors[0].label}</b> led, <b class="down">${D.sectors[D.sectors.length - 1].label}</b> lagged.</p>
+    ${D.sectors.map((x) => `<div class="sr"><span>${x.label}</span><span class="sb"><i data-w="${(Math.abs(x.v) / mx * 50).toFixed(1)}" style="${x.v >= 0 ? "left:50%" : "right:50%"};background:${Math.abs(x.v) < .005 ? "var(--z500)" : x.v > 0 ? "var(--rise)" : "var(--fall)"}"></i></span><b class="${dcl(x.v)}">${fpct(x.v, 1)}</b></div>`).join("")}`);
+  window.__buildCaps();
+})();
+
+// ---------- the timeline is fixed: 0 awakening, 5 the market never stops, 12 beyond the noise, 22 the power of clarity, 32 the reveal
+$("#lg0i").src = $("#lg4i").src = $("#bug").src = $("#cvi").src = window.OVA.logo;
+$$(".shine").forEach((el) => { el.style.webkitMaskImage = el.style.maskImage = "url(" + window.OVA.logo + ")"; });
+const shine = (el, k) => { el.style.opacity = k > 0 && k < 1 ? 1 : 0; el.style.backgroundPosition = (120 - 140 * k).toFixed(2) + "% 0"; };
+const cv = $("#cv"), DPR = window.devicePixelRatio || 1; cv.width = 1920 * DPR; cv.height = 1080 * DPR; const g = cv.getContext("2d");
+const mkLayer = () => { const c = document.createElement("canvas"); c.width = cv.width; c.height = cv.height; return [c, c.getContext("2d")]; };
+const [farC, farX] = mkLayer(), [nearC, nearX] = mkLayer(), [rayC, rayX] = mkLayer();
+const TAU = Math.PI * 2, easeIn = (x) => cl(x) * cl(x) * cl(x), mod = (a, n) => ((a % n) + n) % n;
+const GOLD = [243, 220, 166], ICE = [205, 222, 255], BLUE = [59, 123, 255];
+const rgba = (c, a) => `rgba(${c[0]},${c[1]},${c[2]},${a.toFixed(3)})`;
+
+// ---------- particles that become the logo (the exact logo's own pixels are the targets)
+let P0 = [], P2 = [];
+function sampleLogo(img, W, H, step, x0, y0, x1) {
+  const c = document.createElement("canvas"); c.width = W; c.height = H; const x = c.getContext("2d"); x.drawImage(img, 0, 0, W, H); const d = x.getImageData(0, 0, W, H).data, out = [];
+  for (let yy = 0; yy < H; yy += step) for (let xx = 0; xx < (x1 || W); xx += step) { const i = (Math.floor(yy) * W + Math.floor(xx)) * 4; if (d[i + 3] > 140) out.push({ tx: x0 + xx, ty: y0 + yy, c: [d[i], d[i + 1], d[i + 2]] }); }
+  return out;
+}
+const SYM_SHIFT = 470;                                   // the symbol sits in the middle until the wordmark resolves
+function drawAwakening(t) {
+  // two heartbeats: a soft swell of light and nothing else
+  [0.8, 2.0].forEach((b) => { [[0, 1], [.26, .55]].forEach(([d, w]) => { const u = t - b - d; if (u <= 0) return; const e = (u < .12 ? u / .12 : Math.exp(-(u - .12) / .42)) * w * (1 - seg(t, 2.9, 3.6));
+    const gr = g.createRadialGradient(960, 540, 0, 960, 540, 640); gr.addColorStop(0, rgba([110, 150, 255], .105 * e)); gr.addColorStop(.5, rgba([60, 100, 220], .04 * e)); gr.addColorStop(1, "rgba(0,0,0,0)"); g.fillStyle = gr; g.fillRect(0, 0, 1920, 1080); }); });
+  if (t < 1.15 || t > 4.05) return;
+  g.globalCompositeOperation = "lighter";
+  for (let i = 0; i < P0.length; i++) { const p = P0[i], st = 1.2 + p.d * 1.0; if (t < st) continue;
+    const k = inout(seg(t, st, st + 1.4)), a = seg(t, st, st + .45) * (.3 + .7 * k) * (1 - seg(t, 3.5, 4.0)); if (a <= .004) continue;
+    const vx = p.sx - p.tx, vy = p.sy - p.ty, th = (1 - k) * p.sw, co = Math.cos(th), si = Math.sin(th), m = 1 - k;
+    const x = p.tx + (vx * co - vy * si) * m, y = p.ty + (vx * si + vy * co) * m, q = k * k * k, s = 1.3 + 1.5 * (1 - k) * p.z;
+    g.fillStyle = rgba([Math.round(lerp(p.h[0], p.c[0], q)), Math.round(lerp(p.h[1], p.c[1], q)), Math.round(lerp(p.h[2], p.c[2], q))], a);
+    g.fillRect(x - s / 2, y - s / 2, s, s); }
+  g.globalCompositeOperation = "source-over";
+}
+// soft volumetric light: a glow and slow shafts, blurred on their own layer
+function drawLight(cx, cy, L, t, gold) {
+  if (L <= .003) return;
+  const gr = g.createRadialGradient(cx, cy, 0, cx, cy, 820); gr.addColorStop(0, rgba([70, 120, 255], .2 * L)); gr.addColorStop(.35, rgba([40, 80, 210], .085 * L)); gr.addColorStop(1, "rgba(0,0,0,0)"); g.fillStyle = gr; g.fillRect(0, 0, 1920, 1080);
+  rayX.setTransform(DPR, 0, 0, DPR, 0, 0); rayX.clearRect(0, 0, 1920, 1080); rayX.globalCompositeOperation = "lighter";
+  for (let i = 0; i < 11; i++) { const a0 = (i / 11) * TAU + rnd(i + 40) * .5 + t * .022 * (i % 2 ? 1 : -1), w = .035 + rnd(i + 50) * .07, len = 900 + rnd(i + 60) * 700, col = gold && i % 4 === 1 ? GOLD : [150, 185, 255];
+    const lg = rayX.createLinearGradient(cx, cy, cx + Math.cos(a0) * len, cy + Math.sin(a0) * len); lg.addColorStop(0, rgba(col, 0)); lg.addColorStop(.12, rgba(col, .16 * L)); lg.addColorStop(1, rgba(col, 0)); rayX.fillStyle = lg;
+    rayX.beginPath(); rayX.moveTo(cx, cy); rayX.lineTo(cx + Math.cos(a0 - w) * len, cy + Math.sin(a0 - w) * len); rayX.lineTo(cx + Math.cos(a0 + w) * len, cy + Math.sin(a0 + w) * len); rayX.closePath(); rayX.fill(); }
+  g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.filter = `blur(${22 * DPR}px)`; g.globalCompositeOperation = "lighter"; g.drawImage(rayC, 0, 0); g.restore();
+}
+// atmosphere: slow motes with parallax
+const MOTES = Array.from({ length: 170 }, (_, i) => ({ x: rnd(i + 200) * 2200, y: rnd(i + 300) * 1240, z: .25 + rnd(i + 400) * .75, v: 6 + rnd(i + 500) * 22, ph: rnd(i + 600) * TAU, gold: rnd(i + 700) < .18 }));
+function drawMotes(t, A) {
+  if (A <= .003) return; g.globalCompositeOperation = "lighter";
+  MOTES.forEach((m) => { const x = mod(m.x + t * m.v * m.z * 2.2, 2200) - 140, y = mod(m.y - t * m.v * .5 * m.z + 30 * Math.sin(t * .3 + m.ph), 1240) - 80, tw = .55 + .45 * Math.sin(t * 1.1 + m.ph * 3);
+    const a = A * tw * (.05 + .2 * m.z * m.z), s = .8 + 2.2 * m.z * m.z; g.fillStyle = rgba(m.gold ? GOLD : ICE, a); g.beginPath(); g.arc(x, y, s, 0, TAU); g.fill(); });
+  g.globalCompositeOperation = "source-over";
+}
+
+// ---------- 5 to 12: the fly-through. A deep field of real tickers, index lines, candles, flows and volatility, with depth of field
+const ZL = 4600, FOC = 1150;
+const LAB = D.tape.slice(0, 64).map((x, i) => { const top = i % 5 < 3;                                  /* tickers keep to a band above the charts and a thinner one below, so they do not sit on them */
+  return { a: x.t, b: fnum(x.p), c: fpct(x.c, 1), k: x.c > 0.005 ? [61, 220, 151] : x.c < -0.005 ? [255, 107, 133] : [156, 156, 168], x: (rnd(i + 11) * 2 - 1) * 1500 - 120, y: top ? -(350 + rnd(i + 23) * 430) : 340 + rnd(i + 23) * 190, z: ((i + rnd(i + 37) * .6) / 64) * ZL }; });
+const SYMS = Object.keys(D.ohlc || {}), PAN = [];
+for (let i = 0; i < 11; i++) { const candle = i % 2 === 0 && SYMS.length, side = i % 2 ? 1 : -1; const sym = SYMS[(i >> 1) % Math.max(1, SYMS.length)];
+  PAN.push({ kind: candle ? "candle" : "line", sym, data: candle ? D.ohlc[sym] : D.lines[i % D.lines.length], x: side * (470 + rnd(i + 71) * 430), y: -250 + rnd(i + 83) * 480, z: (i / 11) * ZL + rnd(i + 91) * 200, tint: i % 3 === 0 ? GOLD : i % 3 === 1 ? [133, 167, 255] : ICE }); }
+const VSP = (D.vitals[0] && D.vitals[0].spark) || [], vlo = Math.min(...VSP), vhi = Math.max(...VSP);
+let LW = null;                                                    // label widths at 100px, measured once the fonts are in
+function drawUniverse(t, A) {
+  const tau = Math.max(-.4, t - 5), zc = 430 * tau + 50 * tau * tau + 3600 * easeIn(seg(t, 11.1, 12.1)), ox = 70 * Math.sin(t * .45), oy = 34 * Math.cos(t * .38);
+  [farX, nearX].forEach((c) => { c.setTransform(DPR, 0, 0, DPR, 0, 0); c.clearRect(0, 0, 1920, 1080); });
+  const pick = (dz) => (dz > 2300 ? farX : dz < 620 ? nearX : g);
+  const depthA = (dz) => seg(dz, 70, 300) * (1 - seg(dz, ZL * .7, ZL * .96));
+  if (!LW) { g.font = '600 100px "Geist Mono"'; LW = LAB.map((l) => [g.measureText(l.a + " ").width, g.measureText(l.b + " ").width]); }
+  // volatility ribbons under and over the corridor (the fear gauge's own path)
+  for (let r = 0; r < 12; r++) { const dz = mod(r * (ZL / 12) - zc, ZL); if (dz < 120) continue; const s = FOC / dz, c = pick(dz), a = A * depthA(dz) * .5; if (a < .01 || !VSP.length) continue;
+    [[560, 1], [-600, -1]].forEach(([yy, sg], q) => { c.beginPath(); VSP.forEach((v, i) => { const x = -1900 + (i / (VSP.length - 1)) * 3800, y = yy + sg * ((v - vlo) / (vhi - vlo || 1)) * 170 * (.6 + .4 * Math.sin(r + i * .2)); const X = 960 + (x - ox) * s, Y = 540 + (y - oy) * s; i ? c.lineTo(X, Y) : c.moveTo(X, Y); });
+      c.strokeStyle = rgba(q ? [133, 167, 255] : GOLD, a * (q ? .8 : .7)); c.lineWidth = Math.max(.6, 2.2 * s); c.stroke(); }); }
+  // liquidity: streams of light running ahead of the camera
+  for (let sIdx = 0; sIdx < 6; sIdx++) for (let j = 0; j < 64; j++) { const z = mod((j / 64) * ZL + t * (700 + sIdx * 90) + sIdx * 311, ZL), dz = mod(z - zc, ZL); if (dz < 90) continue;
+    const ph = sIdx * 1.047 + z * .0017, rr = 235 + 46 * Math.sin(z * .0042 + sIdx), x = Math.cos(ph) * rr * 1.55, y = Math.sin(ph) * rr * .8, s = FOC / dz, a = A * depthA(dz) * (.35 + .5 * (j % 4 === 0));
+    if (a < .01) continue; const c = pick(dz); c.fillStyle = rgba(sIdx % 3 === 0 ? GOLD : [150, 185, 255], a); const rad = Math.max(.7, 5 * s); c.beginPath(); c.arc(960 + (x - ox) * s, 540 + (y - oy) * s, rad, 0, TAU); c.fill(); }
+  // chart planes: real index lines and real daily candles
+  PAN.forEach((p) => { const dz = mod(p.z - zc, ZL); if (dz < 150) return; const s = FOC / dz, a = A * depthA(dz); if (a < .01) return; const c = pick(dz), W = 760, H = 320, X0 = 960 + (p.x - ox) * s - W * s / 2, Y0 = 540 + (p.y - oy) * s - H * s / 2;
+    c.save(); c.translate(X0, Y0); c.scale(s, s); c.globalAlpha = a;
+    c.strokeStyle = "rgba(255,255,255,.10)"; c.lineWidth = 1.2 / Math.max(s, .2); c.beginPath(); c.roundRect(0, 0, W, H, 18); c.stroke(); c.fillStyle = "rgba(255,255,255,.018)"; c.fill();
+    for (let k = 1; k < 4; k++) { c.beginPath(); c.moveTo(18, H * k / 4); c.lineTo(W - 18, H * k / 4); c.strokeStyle = "rgba(255,255,255,.05)"; c.stroke(); }
+    if (p.kind === "candle") { const d = p.data, lo = Math.min(...d.map((b) => b[2])), hi = Math.max(...d.map((b) => b[1])), yv = (v) => 26 + (1 - (v - lo) / (hi - lo || 1)) * (H - 52), cw = (W - 44) / d.length;
+      d.forEach((b, i) => { const up = b[3] >= b[0], x = 22 + i * cw + cw / 2; c.strokeStyle = c.fillStyle = up ? "rgba(61,220,151,.85)" : "rgba(255,107,133,.85)"; c.lineWidth = 1.4; c.beginPath(); c.moveTo(x, yv(b[1])); c.lineTo(x, yv(b[2])); c.stroke();
+        const y1 = yv(Math.max(b[0], b[3])), y2 = yv(Math.min(b[0], b[3])); c.fillRect(x - cw * .32, y1, cw * .64, Math.max(1.5, y2 - y1)); });
+      c.fillStyle = "rgba(228,228,234,.8)"; c.font = '600 22px "Geist Mono"'; c.fillText(p.sym, 22, 34); }
+    else { const d = p.data, lo = Math.min(...d), hi = Math.max(...d); c.beginPath(); d.forEach((v, i) => { const x = 22 + (i / (d.length - 1)) * (W - 44), y = 30 + (1 - (v - lo) / (hi - lo || 1)) * (H - 60); i ? c.lineTo(x, y) : c.moveTo(x, y); });
+      c.strokeStyle = rgba(p.tint, .92); c.lineWidth = 2.6; c.lineJoin = "round"; c.stroke(); c.lineTo(W - 22, H - 12); c.lineTo(22, H - 12); c.closePath(); c.fillStyle = rgba(p.tint, .05); c.fill(); }
+    c.restore(); });
+  // tickers: real symbols, prices and day moves
+  LAB.forEach((l, i) => { const dz = mod(l.z - zc, ZL); if (dz < 110) return; const s = FOC / dz, X = 960 + (l.x - ox) * s, Y = 540 + (l.y - oy) * s; if (X < -500 || X > 2100 || Y < -80 || Y > 1160) return;
+    const a = A * depthA(dz) * (1 - seg(Y, 690, 840)) * .92; if (a < .012) return; const c = pick(dz), fs = Math.max(4, 34 * s), k = fs / 100;
+    c.font = `600 ${fs.toFixed(1)}px "Geist Mono"`; c.textBaseline = "middle"; c.fillStyle = rgba([228, 228, 234], a); c.fillText(l.a, X, Y); c.fillStyle = rgba([138, 138, 150], a); c.fillText(l.b, X + LW[i][0] * k, Y); c.fillStyle = rgba(l.k, a); c.fillText(l.c, X + (LW[i][0] + LW[i][1]) * k, Y); });
+  g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = "lighter"; g.filter = `blur(${2.4 * DPR}px)`; g.drawImage(farC, 0, 0); g.filter = `blur(${8 * DPR}px)`; g.drawImage(nearC, 0, 0); g.restore();
+}
+
+// ---------- 31.6 to 34: the dashboard becomes particles, a single pulse, and the particles become the logo
+function drawReveal(t) {
+  if (t < 31.55 || t > 34.45) return;
+  const u = t - 32.6; if (u > 0 && u < 1.25) { const k = ease(u / 1.25), r = 40 + 980 * k; g.strokeStyle = rgba([185, 204, 255], .42 * (1 - k)); g.lineWidth = 1.6 + 2 * (1 - k); g.beginPath(); g.arc(960, 500, r, 0, TAU); g.stroke();
+    const e = u < .1 ? u / .1 : Math.exp(-(u - .1) / .4), gr = g.createRadialGradient(960, 500, 0, 960, 500, 560); gr.addColorStop(0, rgba([110, 150, 255], .15 * e)); gr.addColorStop(1, "rgba(0,0,0,0)"); g.fillStyle = gr; g.fillRect(0, 0, 1920, 1080); }
+  g.globalCompositeOperation = "lighter";
+  const appear = seg(t, 31.58, 32.0), dim = lerp(.62, .2, seg(t, 32.0, 32.5)), out = 1 - seg(t, 34.0, 34.4);
+  for (let i = 0; i < P2.length; i++) { const p = P2[i], st = 32.62 + p.d * .4, k = inout(seg(t, st, st + .9)), dr = seg(t, 31.6, 32.6);
+    const sx = p.sx + (p.sx - 960) * .05 * dr + 14 * Math.sin(t * .8 + p.d * 30), sy = p.sy + (p.sy - 500) * .05 * dr + 10 * Math.cos(t * .7 + p.d * 21);
+    const vx = sx - p.tx, vy = sy - p.ty, th = (1 - k) * p.sw * .6, co = Math.cos(th), si = Math.sin(th), m = 1 - k, x = p.tx + (vx * co - vy * si) * m, y = p.ty + (vx * si + vy * co) * m;
+    const a = appear * out * lerp(dim * (.45 + .55 * p.z), .95, k); if (a <= .004) continue; const q = k * k, s = 1.2 + 1.3 * (1 - k) * p.z;
+    g.fillStyle = rgba([Math.round(lerp(p.h[0], p.c[0], q)), Math.round(lerp(p.h[1], p.c[1], q)), Math.round(lerp(p.h[2], p.c[2], q))], a); g.fillRect(x - s / 2, y - s / 2, s, s); }
+  g.globalCompositeOperation = "source-over";
+}
+
+// ---------- camera for the dashboard: each shot frames one rectangle
+const SAFE = { x: 110, y: 126, w: 1700, h: 668 };
+const fit = ([x, y, w, h], k = .97) => ({ cx: x + w / 2, cy: y + h / 2, s: Math.min(SAFE.w / w, SAFE.h / h) * k });
+const U = (a, b) => { const x = Math.min(a[0], b[0]), y = Math.min(a[1], b[1]); return [x, y, Math.max(a[0] + a[2], b[0] + b[2]) - x, Math.max(a[1] + a[3], b[1] + b[3]) - y]; };
+const FAR = { cx: 880, cy: 500, s: .72 }, WIDE = { cx: 880, cy: 480, s: .82 }, PUSH = { cx: 820, cy: 430, s: .93 };
+const SHOTS = [                                   // [start, from, to, cards in focus]
+  [12.0, fit(CARDS.hero), fit(CARDS.hero), ["hero"]],
+  [15.5, fit(U(CARDS.map, CARDS.part)), fit(U(CARDS.map, CARDS.part)), ["map", "part"]],
+  [18.7, fit(U(CARDS.mood, CARDS.swing)), fit(U(CARDS.mood, CARDS.swing)), ["mood", "swing"]],
+  [20.45, fit(U(CARDS.lev, CARDS.sect)), fit(U(CARDS.lev, CARDS.sect)), ["lev", "sect"]],
+  [22.0, FAR, FAR, null], [26.0, FAR, WIDE, null], [29.2, WIDE, PUSH, null], [32.0, PUSH, PUSH, null],
+];
+const camOf = (i, t) => { const [a, f, gg] = SHOTS[i], b = i + 1 < SHOTS.length ? SHOTS[i + 1][0] : 40, q = seg(t, a, b), k = inout(q); return { cx: lerp(f.cx, gg.cx, k), cy: lerp(f.cy, gg.cy, k), s: lerp(f.s, gg.s, k) * (i < 4 ? 1 + .04 * q : 1) }; };
+function camera(t) {
+  let i = 0; while (i + 1 < SHOTS.length && t >= SHOTS[i + 1][0] - .12) i++;
+  const cur = camOf(i, t); if (!i) return { ...cur, i };
+  const k = inout(seg(t, SHOTS[i][0] - .12, SHOTS[i][0] + .85)); if (k >= 1) return { ...cur, i };
+  const prev = camOf(i - 1, Math.min(t, SHOTS[i][0])); return { cx: lerp(prev.cx, cur.cx, k), cy: lerp(prev.cy, cur.cy, k), s: Math.exp(lerp(Math.log(prev.s), Math.log(cur.s), k)), i, k };
+}
+const START = { hero: [12.35, 2.5], map: [15.85, 1.0], part: [16.5, .7], mood: [18.9, .8], swing: [19.1, .7], vit: [19.3, 1.1], lev: [20.65, 1.1], sect: [21.0, 1.2] };
+const SCAT = { hero: [-250, -10, -5, .9, 160], mood: [300, -30, 6, .95, -380], swing: [380, 70, -7, 1, 520], vit: [-90, 40, 3, .7, -520], map: [-360, 90, 5, .92, -220], part: [-190, 150, -6, 1, 600], lev: [110, 90, 8, .95, -440], sect: [330, 110, -4, .98, 300] };
+const LAND = { hero: 26.0, mood: 26.4, swing: 26.8, vit: 27.2, map: 27.6, part: 27.9, lev: 28.2, sect: 28.5 };
+const cardEls = {}; $$(".card").forEach((el) => { cardEls[el.dataset.id] = el; });
+const txt = (el, s) => { if (el && el.textContent !== s) el.textContent = s; };
+function cards(t) {
+  const S = D.spy;
+  // hero: the price counts up as the line draws
+  let p = ease(seg(t, START.hero[0], START.hero[0] + START.hero[1])); const n = CH.n, at = p * (n - 1), i0 = Math.floor(at), fr = at - i0; const v = i0 >= n - 1 ? CH.cs[n - 1] : lerp(CH.cs[i0], CH.cs[i0 + 1], fr);
+  txt($("#hpx"), fnum(p >= 1 ? S.last : v)); $("#cpr").setAttribute("width", (p * 1000 + (p > 0 ? 2 : 0)).toFixed(1));
+  const yy = (1 - (v - CH.lo) / (CH.hi - CH.lo)) * 100; const dot = $("#cdot"); dot.style.left = (p * 100) + "%"; dot.style.top = yy + "%"; dot.style.opacity = p > 0 ? 1 : 0;
+  const tn = $("#tgn"); tn.style.top = (190 + yy * 1.7) + "px"; txt(tn, fnum(p >= 1 ? S.last : v)); tn.style.opacity = p > .02 ? 1 : 0;
+  const k1 = ease(seg(t, START.hero[0] + .2, START.hero[0] + .9)); $("#hdl").style.opacity = k1; $("#hpill").style.opacity = ease(seg(t, START.hero[0] + 1.9, START.hero[0] + 2.5));
+  const kl = ease(seg(t, START.hero[0] + 1.5, START.hero[0] + 2.3)); ["#lvr", "#lvs", "#tgr", "#tgs", "#kr", "#ks"].forEach((s2) => { $(s2).style.opacity = kl; }); const ca = $("#cavg"); if (ca) ca.style.opacity = ease(seg(t, START.hero[0] + .9, START.hero[0] + 1.8));
+  // mood
+  p = ease(seg(t, START.mood[0], START.mood[0] + START.mood[1])); txt($("#msc"), String(Math.round(D.mood.score * p))); $("#mmk").style.left = (D.mood.score * p) + "%";
+  $$("#mood .trk i").forEach((el, i) => { el.style.width = (el.dataset.w * ease(seg(t, START.mood[0] + .15 + i * .09, START.mood[0] + .9 + i * .09))) + "%"; });
+  p = ease(seg(t, START.swing[0], START.swing[0] + START.swing[1])); txt($("#svx"), (D.swing.vix * p).toFixed(1)); $$("#swing .chips span").forEach((el, i) => { el.style.opacity = ease(seg(t, START.swing[0] + .3 + i * .14, START.swing[0] + .7 + i * .14)); });
+  // vital signs
+  $$(".vpx").forEach((el, i) => { const vv = D.vitals[i], q = ease(seg(t, START.vit[0] + i * .16, START.vit[0] + .8 + i * .16)); txt(el, fnum(vv.last * (q >= 1 ? 1 : .9 + .1 * q), vv.nd)); el.parentElement.querySelector("polyline").setAttribute("stroke-dashoffset", (1 - q).toFixed(3)); el.parentElement.querySelector("em").style.opacity = q; });
+  // map
+  $$(".tile").forEach((el) => { const i = +el.dataset.i, q = back(seg(t, START.map[0] + i * .035, START.map[0] + .45 + i * .035)); el.style.transform = `scale(${Math.max(0, q)})`; el.style.opacity = seg(t, START.map[0] + i * .035, START.map[0] + .2 + i * .035); });
+  // taking part
+  const B = D.breadth; p = ease(seg(t, START.part[0], START.part[0] + START.part[1])); txt($("#padv"), String(Math.round(B.adv * p))); txt($("#pdec"), String(Math.round(B.dec * p)));
+  $("#sp1").style.flex = Math.max(.5, B.adv * p); $("#sp2").style.flex = Math.max(.5, B.dec * p);
+  $$("#part .trk i").forEach((el, i) => { el.style.width = (el.dataset.w * ease(seg(t, START.part[0] + .25 + i * .12, START.part[0] + 1.0 + i * .12))) + "%"; });
+  // levels and sectors
+  p = inout(seg(t, START.lev[0], START.lev[0] + START.lev[1])); const ln = $("#lvn"); ln.style.left = `calc(${ln.dataset.a} + (${ln.dataset.b} - ${ln.dataset.a}) * ${p})`; $("#lvz").style.opacity = p;
+  $$("#lev .sc").forEach((el, i) => { const q = ease(seg(t, START.lev[0] + .3 + i * .18, START.lev[0] + .8 + i * .18)); el.style.opacity = q; el.style.transform = `translateY(${(1 - q) * 10}px)`; });
+  $$("#sect .sb i").forEach((el, i) => { el.style.width = (el.dataset.w * ease(seg(t, START.sect[0] + i * .07, START.sect[0] + .7 + i * .07))) + "%"; });
+}
+
+
+const fdate = (s) => new Date(s + "T12:00:00Z").toLocaleString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
+function crosshair(t) {
+  const o = ease(seg(t, 29.4, 29.75)) * (1 - ease(seg(t, 31.2, 31.55))); ["#xh", "#xd", "#xt"].forEach((s) => { $(s).style.opacity = o; }); if (o <= 0) return;
+  const n = CH.n, pos = lerp(.22, .84, inout(seg(t, 29.5, 31.2))), i = Math.round(pos * (n - 1)), p = D.series[i], x = (i / (n - 1)) * 100, y = (1 - (p.c - CH.lo) / (CH.hi - CH.lo)) * 100;
+  $("#xh").style.left = $("#xd").style.left = $("#xt").style.left = x + "%"; $("#xd").style.top = y + "%";
+  txt($("#xt b"), p.live ? "Latest price" : fdate(p.t)); txt($("#xt span"), fnum(p.c)); $("#xt").style.transform = x > 56 ? "translateX(calc(-100% - 16px))" : "translateX(16px)";
+}
+
+const TOUR = [["home", "", "Overview"], ["live", "Live", "Intraday"], ["liveview", "Live", "Intraday view"], ["watch", "", "Watchlist"], ["macro", "Markets", "Market context"], ["theme", "Markets", "Themes"], ["stock", "Markets", "Stocks"], ["scan", "Markets", "Scanner"], ["map", "Research", "Company map"], ["smart", "Research", "Filings and flow"], ["bigbets", "Research", "Big money bets"], ["xray", "Research", "Tipster X-ray"]];
+$("#twall").innerHTML = TOUR.map(([f, g, n], i) => `<div class="tt" style="left:${110 + (i % 4) * 432}px;top:${44 + Math.floor(i / 4) * 274}px"><span>${g ? g + " · " : ""}<b>${n}</b></span><i style="background-image:url(pages/${f}-c.jpg)"></i><em></em></div>`).join("");
+window.DUR = 40; window.FPS = 24;
+window.render = (t) => {
+  t = Math.max(0, Math.min(40, t));
+  // ---- the room: true black to open, a band of blue light after the logo lands, near-black again before the reveal
+  const bg = $("#bg"); bg.style.opacity = (t < 5 ? seg(t, 3.7, 4.3) : t < 31.9 ? 1 : t < 34 ? lerp(1, .12, seg(t, 31.9, 32.2)) + .88 * seg(t, 33.85, 34.05) : 1).toFixed(3);
+  bg.style.setProperty("--gy", (48 + 6 * Math.cos(t / 8)) + "%");
+  const ga = t < 5 ? .1 + .14 * Math.exp(-Math.max(0, t - 4) * 1.4) : t < 12 ? lerp(.1, .05, seg(t, 5, 7)) : t < 29 ? lerp(.05, .1, seg(t, 12, 13.2)) : t < 34 ? lerp(.1, .2, seg(t, 29, 31.9)) : .1 + .2 * Math.exp(-(t - 34) * 1.1);
+  bg.style.setProperty("--ga", ga.toFixed(3));
+  const fl = (c, a, d, pre = .05) => (t >= c - pre ? a * Math.exp(-Math.max(0, t - c) / d) : 0) * (t < c ? seg(t, c - pre, c) : 1);
+  $("#flash").style.opacity = Math.min(1, fl(4.0, .2, .26) + fl(12.0, .3, .2, .3) + fl(34.0, .27, .3)).toFixed(3);
+  $("#blk").style.opacity = seg(t, 39.6, 39.95).toFixed(3);
+  $("#cover").style.opacity = t < .8 ? (1 - inout(seg(t, .42, .74))).toFixed(3) : 0;      /* frame 0 is the name: what a shared video shows before it plays */
+  const f = Math.round(t * 24); $("#grain").style.opacity = (.055 * seg(t, .8, 2.4)).toFixed(4); $("#grain").style.backgroundPosition = `${-Math.floor(rnd(f + 900) * 256)}px ${-Math.floor(rnd(f + 977) * 256)}px`;
+
+  // ---- canvas: light, particles, the universe
+  g.setTransform(DPR, 0, 0, DPR, 0, 0); g.clearRect(0, 0, 1920, 1080);
+  if (t < 5.1) { const L = (ease(seg(t, 2.5, 3.95)) * .55 + .75 * Math.exp(-Math.max(0, t - 4) / .9) * (t >= 3.96 ? 1 : 0) + (t >= 4 ? .45 : 0)) * (1 - seg(t, 4.55, 5.0)); drawLight(960, 540, L, t, true); drawAwakening(t); }
+  if (t > 4.9 && t < 12.4) drawUniverse(t, ease(seg(t, 4.95, 5.7)) * (1 - seg(t, 12.0, 12.3)));
+  drawMotes(t, t < 5 ? seg(t, 2.6, 4.2) * .8 : t < 12 ? .55 : t < 31.9 ? .8 + .5 * seg(t, 29, 31.9) : t < 34 ? lerp(1.3, .12, seg(t, 31.9, 32.3)) + .9 * seg(t, 33.7, 34.05) : 1);
+  drawReveal(t);
+  if (t >= 33.5) drawLight(960, 377, .34 * seg(t, 33.5, 34.0) + (t >= 34 ? .34 + .7 * Math.exp(-(t - 34) / .8) : 0), t, true);
+
+  // ---- 0 to 5: the logo
+  // The name resolves right on the impact and holds while the voice says it, then crosses into the fly-through.
+  const s0 = $("#s0"), o0 = t < 5.75 ? seg(t, 3.25, 3.85) * (1 - inout(seg(t, 5.25, 5.7))) : 0; s0.style.opacity = o0.toFixed(3);
+  $("#s0d").style.opacity = t >= 5 ? .92 : 0;                    /* the name stays on a dark field while the fly-through comes up under it */
+  if (o0 > 0) { const wipe = inout(seg(t, 4.0, 4.42)), lg = $("#lg0");
+    lg.style.transform = `translateX(${(SYM_SHIFT * (1 - wipe)).toFixed(2)}px) scale(${(1 + .035 * seg(t, 3.3, 5.7) + .08 * inout(seg(t, 5.25, 5.75))).toFixed(4)})`;
+    $("#lg0i").style.clipPath = $("#lg0 .shine").style.clipPath = `inset(-10% ${(77.5 * (1 - wipe)).toFixed(2)}% -10% -2%)`; shine($("#lg0 .shine"), seg(t, 3.75, 4.75)); }
+  // ---- 5 to 12: captions over the fly-through
+  const s1 = $("#s1"), o1 = t >= 5.2 && t < 12 ? 1 : 0; s1.style.opacity = o1;
+  if (o1) { $("#scr1").style.opacity = (seg(t, 5.5, 6.0) * (1 - seg(t, 11.5, 11.95))).toFixed(3);
+    $$(".capc").forEach((el) => { const a = +el.dataset.a, b = +el.dataset.b, k = ease(seg(t, a, a + .6)) * (1 - ease(seg(t, b - .35, b))); el.style.opacity = k.toFixed(3); el.style.transform = `translateY(${((1 - ease(seg(t, a, a + .6))) * 26).toFixed(2)}px) scale(${(1 + .02 * seg(t, a, b)).toFixed(4)})`; }); }
+  // ---- 12 to 32: the dashboard
+  const s2 = $("#s2"), o2 = t >= 11.95 && t < 32.02 ? ease(seg(t, 12.0, 12.45)) * (1 - seg(t, 31.6, 32.0)) : 0; s2.style.opacity = o2.toFixed(3);
+  if (o2 > 0) {
+    cards(t); crosshair(t);
+    const cam = camera(t), scat = inout(seg(t, 22.0, 23.3)), openK = back(seg(t, 12.0, 12.9)), dis = easeIn(seg(t, 31.55, 32.0));
+    const sc = cam.s * (.86 + .14 * openK) * (1 + .05 * dis);
+    const Y0 = t < 22 ? 460 : t < 26 ? lerp(460, 500, seg(t, 22, 23)) : t < 29.2 ? lerp(500, 440, inout(seg(t, 26, 29))) : lerp(440, 452, inout(seg(t, 29.2, 32)));
+    const dash = $("#dash"); dash.style.transform = `translate(${(960 - cam.cx * sc).toFixed(2)}px, ${(Y0 - cam.cy * sc).toFixed(2)}px) scale(${sc.toFixed(4)})`;
+    const flat = t >= 29.15; dash.classList.toggle("refl", flat); dash.style.transformStyle = flat ? "flat" : "preserve-3d";
+    const sway = t < 22 ? 1 : t < 29 ? lerp(1.7, 1, inout(seg(t, 26, 29))) : 1 - inout(seg(t, 29, 30.5));
+    const rx = t < 29 ? 2.6 * (t < 22 ? 1 : lerp(1.7, 1, inout(seg(t, 26, 29)))) : lerp(2.6, 7.5, inout(seg(t, 29, 31.2)));
+    const world = $("#world"); world.style.transform = `perspective(2600px) rotateY(${((-4.5 + 2.2 * Math.sin(t * .42)) * sway).toFixed(3)}deg) rotateX(${rx.toFixed(3)}deg)`;
+    world.style.filter = t > 29 ? `brightness(${(1 + .1 * seg(t, 29, 31.6) + .5 * dis).toFixed(3)})${dis > 0 ? ` blur(${(9 * dis).toFixed(2)}px)` : ""}` : "none";
+    const focus = SHOTS[cam.i][3], prevF = cam.i ? SHOTS[cam.i - 1][3] : null, fk = cam.k == null ? 1 : cam.k;
+    Object.entries(cardEls).forEach(([id, el], n) => {
+      const w1 = !focus || focus.includes(id) ? 1 : 0, w0 = !prevF || prevF.includes(id) ? 1 : 0, w = lerp(w0, w1, fk);
+      const [dx, dy, rz, ss, dzz] = SCAT[id], land = back(seg(t, LAND[id], LAND[id] + .62)), fS = t < 22 ? 0 : t < LAND[id] ? scat : 1 - land, drift = scat * (1 - seg(t, LAND[id], LAND[id] + .3));
+      el.style.transform = fS || drift ? `translate3d(${(dx * fS + 12 * drift * Math.sin(t * .9 + n)).toFixed(2)}px, ${(dy * fS + 10 * drift * Math.cos(t * .8 + n * 2)).toFixed(2)}px, ${(dzz * Math.max(0, Math.min(1, fS))).toFixed(1)}px) rotate(${(rz * fS + 1.2 * drift * Math.sin(t * .7 + n)).toFixed(3)}deg) scale(${(1 - (1 - ss) * fS).toFixed(4)})` : "none";
+      el.style.opacity = lerp(.24, 1, w).toFixed(3);
+      const bl = (1 - w) * 5 + Math.max(0, Math.min(1, fS)) * Math.abs(dzz) / 170; el.style.filter = bl > .15 ? `blur(${bl.toFixed(2)}px)${fS > .02 ? ` saturate(${(1 - .35 * Math.min(1, fS)).toFixed(2)})` : ""}` : "none";
+      el.querySelector(".ring").style.opacity = t >= LAND[id] + .3 && t < 30 ? (.9 * Math.exp(-(t - LAND[id] - .3) / .35)).toFixed(3) : 0;
+      el.style.zIndex = t >= 22 && t < 29.15 ? String(10 + Math.round((t - LAND[id] > 0 ? 20 : 0) + n)) : "auto";
+    });
+    const sw = $("#sweep"), k1 = seg(t, 29.3, 30.9), k2 = seg(t, 30.9, 31.75), ks = k1 < 1 ? k1 : k2; sw.style.opacity = ks > 0 && ks < 1 ? 1 : 0; sw.style.left = lerp(-420, 1900, inout(ks)) + "px";
+    $("#bug").style.opacity = (ease(seg(t, 12.5, 13.1)) * (1 - seg(t, 21.7, 22.1))).toFixed(3); $("#topscrim").style.opacity = (1 - seg(t, 21.7, 22.2)).toFixed(3);
+    $("#capscrim").style.opacity = (1 - seg(t, 31.3, 31.8)).toFixed(3);
+    $$(".cap").forEach((el) => { const a = +el.dataset.a, b = +el.dataset.b, k = ease(seg(t, a, a + .55)) * (1 - ease(seg(t, b - .3, b))); el.style.opacity = k.toFixed(3); el.style.transform = `translateY(${((1 - ease(seg(t, a, a + .55))) * 26).toFixed(2)}px)`; });
+  }
+  // ---- 22 to 26: the menu tour
+  const tr = $("#tour"), ot = t >= 22.1 && t < 26.05 ? ease(seg(t, 22.1, 22.5)) * (1 - inout(seg(t, 25.5, 26.0))) : 0; tr.style.opacity = ot.toFixed(3);
+  if (ot > 0) { $("#twall").style.transform = `scale(${(lerp(.95, 1.015, seg(t, 22.1, 25.5)) - .16 * inout(seg(t, 25.45, 26.0))).toFixed(4)})`;
+    $$("#twall .tt").forEach((el, i) => { const inn = ease(seg(t, 22.15 + i * .045, 22.62 + i * .045)), a = 23.0 + i * .2, hl = seg(t, a, a + .07) * (1 - seg(t, a + .2, a + .36));
+      el.style.opacity = inn.toFixed(3); el.style.transform = `translateY(${((1 - inn) * 44).toFixed(1)}px) scale(${(1 + .09 * hl).toFixed(4)})`; el.style.zIndex = hl > .15 ? 2 : 1; el.children[1].style.filter = `brightness(${(1.42 + .4 * hl).toFixed(3)}) contrast(1.04) saturate(1.08)`;
+      el.lastElementChild.style.opacity = hl.toFixed(3); el.firstElementChild.style.color = hl > .3 ? "var(--z100)" : ""; }); }
+  // ---- 34 to 40: the name
+  const en = $("#end"), o4 = t >= 33.9 ? 1 : 0; en.style.opacity = o4;
+  if (o4) { const lg = $("#lg4"); lg.style.opacity = seg(t, 33.93, 34.06).toFixed(3); lg.style.transform = `scale(${(lerp(1.1, 1, ease(seg(t, 34.0, 34.6))) + .014 * seg(t, 34.6, 40)).toFixed(4)})`;
+    shine($("#lg4 .shine"), inout(seg(t, 34.25, 35.6)));
+    $$("#end .stm span").forEach((el, i) => { const a = [34.8, 35.85, 37.55][i], k = ease(seg(t, a, a + .4)); el.style.opacity = k.toFixed(3); el.style.transform = `translateY(${((1 - k) * 18).toFixed(2)}px)`; });
+    $("#end .rule").style.width = (640 * inout(seg(t, 34.15, 34.7))).toFixed(1) + "px";
+    $$("#end .dots i").forEach((el, i) => { const a = [39.0, 39.25, 39.5][i], u = t - a; el.style.opacity = u < 0 ? 0 : (seg(t, a, a + .06) * (.6 + .4 * Math.exp(-u / .3))).toFixed(3); el.style.transform = `scale(${(1 + (u < 0 ? 0 : 1.3 * Math.exp(-u / .16))).toFixed(3)})`; });
+    $("#end .fine").style.opacity = ease(seg(t, 36.7, 37.3)).toFixed(3); }
+};
+window.ready = (async () => {
+  await document.fonts.ready; await Promise.all(["600 40px Sora", '600 40px "Geist Mono"', "500 20px Geist"].map((f) => document.fonts.load(f)));
+  const img = $("#lg0i"); await img.decode();
+  // 0 to 5: the symbol only (left 22% of the lockup), placed where the image will sit before the wordmark resolves
+  P0 = sampleLogo(img, 1200, 338, 2.6, 360 + SYM_SHIFT, 371, 262).map((p, i) => { const a = rnd(i + 5) * TAU, dist = 560 + rnd(i + 9) * 980; return { ...p, sx: 960 + Math.cos(a) * dist, sy: 540 + Math.sin(a) * dist * .62, d: rnd(i + 13), sw: (rnd(i + 17) - .3) * 1.9, z: .4 + rnd(i + 21) * .6, h: rnd(i + 25) < .08 ? GOLD : ICE }; });
+  // 32 to 34: the whole lockup, starting from where the dashboard was
+  P2 = sampleLogo(img, 1000, 282, 3.1, 460, 236).map((p, i) => ({ ...p, sx: 150 + rnd(i + 31) * 1620, sy: 90 + rnd(i + 43) * 860, d: rnd(i + 47), sw: (rnd(i + 53) - .5) * 2.2, z: .3 + rnd(i + 59) * .7, h: rnd(i + 61) < .1 ? GOLD : ICE }));
+  // film grain: one tile, moved every frame
+  const n = document.createElement("canvas"); n.width = n.height = 512; const nx = n.getContext("2d"), im = nx.createImageData(512, 512); let s = 12345;
+  for (let i = 0; i < im.data.length; i += 4) { s = (s * 1664525 + 1013904223) >>> 0; const v = 96 + ((s >>> 24) & 63) + ((s >>> 16) & 63); im.data[i] = im.data[i + 1] = im.data[i + 2] = v; im.data[i + 3] = 255; }
+  nx.putImageData(im, 0, 0); $("#grain").style.backgroundImage = `url(${n.toDataURL()})`;
+  window.render(0); return { p0: P0.length, p2: P2.length };
+})();
+</script></body></html>

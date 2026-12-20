@@ -1,0 +1,20 @@
+🟢 *NEW IN ONEVIEW: ORDER BLOCKS*
+
+One live screen that shows where the money is moving.
+
+▶️ *Watch the 1-minute video above to see it in action.*
+
+*What you get*
+• The companies trading the most money today
+• Which sectors money is flowing into, and out of
+• The top stocks in each sector: buyers in green, sellers in red
+• Tap any name for its chart, the news behind the move and the zone to watch
+
+🌍 *Markets:* US · Canada · India · Pakistan (Pakistan is end-of-day data)
+
+*How to open it*
+1️⃣ Go to https://shayan001-cell.github.io/market-update/
+2️⃣ Sign in with your email (no password)
+3️⃣ Tap *Order Blocks* in the menu
+
+_Information and education only. Not financial advice._

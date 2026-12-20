@@ -1,0 +1,68 @@
+//@version=6
+// TradeScout — RSI(2) Mean Reversion, 5-MINUTE, LONG + SHORT (robust) — UNVALIDATED
+strategy("TradeScout MeanRev 5m L/S", shorttitle="TS-MeanRev-5m-LS",
+     overlay=true, initial_capital=100000,
+     default_qty_type=strategy.percent_of_equity, default_qty_value=10,
+     commission_type=strategy.commission.percent, commission_value=0.02,
+     slippage=1, pyramiding=0, calc_on_every_tick=false)
+
+useLong   = input.bool(true,  "Trade LONG",  group="Direction")
+useShort  = input.bool(true,  "Trade SHORT", group="Direction")
+useGate   = input.bool(true,  "Use daily 200-SMA trend gate", group="Direction")
+useSession= input.bool(false, "Restrict entry hours", group="Session")
+rsiBuy    = input.float(10, "Long entry: RSI(2) below",  step=0.5, group="Signal")
+rsiExitL  = input.float(70, "Long exit: RSI(2) above",   step=1,   group="Signal")
+rsiSell   = input.float(90, "Short entry: RSI(2) above", step=0.5, group="Signal")
+rsiExitS  = input.float(30, "Short cover: RSI(2) below", step=1,   group="Signal")
+atrMult   = input.float(2.0,"Catastrophe stop, ATR mult",step=0.1, group="Risk")
+entryCut  = input.session("0935-1500", "Entry hours (if restricted)", group="Session")
+flatEOD   = input.bool(true, "Force flat at session close", group="Session")
+
+r      = ta.rsi(close, 2)
+atrVal = ta.atr(14)
+dSma   = request.security(syminfo.tickerid, "D", ta.sma(close, 200)[1], lookahead=barmerge.lookahead_on)
+
+// Fail-open gate: if disabled OR daily SMA unavailable, don't block trades
+gateUp   = not useGate or na(dSma) or close > dSma
+gateDown = not useGate or na(dSma) or close < dSma
+
+tz       = syminfo.timezone
+canEnter = not useSession or not na(time(timeframe.period, entryCut))
+eodFlat  = flatEOD and hour(time, tz) == 15 and minute(time, tz) >= 55
+
+longSig    = useLong  and gateUp   and r < rsiBuy  and canEnter and strategy.position_size == 0
+shortSig   = useShort and gateDown and r > rsiSell and canEnter and strategy.position_size == 0
+exitLong   = strategy.position_size > 0 and r > rsiExitL
+coverShort = strategy.position_size < 0 and r < rsiExitS
+
+if longSig
+    strategy.entry("Long", strategy.long,
+         alert_message="TradeScout 5m BUY "+syminfo.ticker+" | RSI2="+str.tostring(r,"#.#")+" | stop~"+str.tostring(close-atrMult*atrVal,"#.##"))
+if strategy.position_size > 0
+    strategy.exit("L-stop", from_entry="Long", stop=strategy.position_avg_price-atrMult*atrVal,
+         alert_message="TradeScout 5m STOP long "+syminfo.ticker)
+if exitLong
+    strategy.close("Long", comment="snapback", alert_message="TradeScout 5m SELL snap-back "+syminfo.ticker)
+
+if shortSig
+    strategy.entry("Short", strategy.short,
+         alert_message="TradeScout 5m SHORT "+syminfo.ticker+" | RSI2="+str.tostring(r,"#.#")+" | stop~"+str.tostring(close+atrMult*atrVal,"#.##"))
+if strategy.position_size < 0
+    strategy.exit("S-stop", from_entry="Short", stop=strategy.position_avg_price+atrMult*atrVal,
+         alert_message="TradeScout 5m STOP short "+syminfo.ticker)
+if coverShort
+    strategy.close("Short", comment="snapback", alert_message="TradeScout 5m COVER snap-back "+syminfo.ticker)
+
+if eodFlat and strategy.position_size != 0
+    strategy.close_all(comment="EOD", alert_message="TradeScout 5m FLAT session-close "+syminfo.ticker)
+
+plotshape(longSig,    style=shape.triangleup,   location=location.belowbar, color=color.teal,   size=size.tiny)
+plotshape(exitLong,   style=shape.triangledown, location=location.abovebar, color=color.maroon, size=size.tiny)
+plotshape(shortSig,   style=shape.triangledown, location=location.abovebar, color=color.red,    size=size.tiny)
+plotshape(coverShort, style=shape.triangleup,   location=location.belowbar, color=color.orange, size=size.tiny)
+plot(strategy.position_size>0 ? strategy.position_avg_price-atrMult*atrVal : na, "Long stop",  color=color.new(color.red,30), style=plot.style_linebr)
+plot(strategy.position_size<0 ? strategy.position_avg_price+atrMult*atrVal : na, "Short stop", color=color.new(color.red,30), style=plot.style_linebr)
+
+var table warn = table.new(position.top_right,1,1)
+table.cell(warn,0,0, timeframe.period=="5" ? "5m L/S · UNVALIDATED · alerts only" : "! use 5-min bars",
+     text_color=color.white, bgcolor=color.new(color.orange,25))

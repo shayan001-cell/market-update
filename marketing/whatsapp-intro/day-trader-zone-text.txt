@@ -1,0 +1,15 @@
+*UPDATE*
+*New on OneView: Day Trader Zone*
+
+Pick any US stock and how long you hold it: 30 minutes, 1 hour or 4 hours. The page then answers three questions, in plain words:
+
+1. *Is it a good time?* Where the session is, how much of a normal day's move is already used, and whether volume is above normal.
+2. *Which way is it leaning?* Three charts side by side, so you see at once whether the bigger picture agrees with your trade.
+3. *How far can it go?* The usual move for your trade length in dollars, with the next ceiling and floor.
+
+There is also a chart with the key levels named, volume by price, the market behind the stock, and a position-size calculator.
+
+It helps you check a trade idea before you take it. It does not tell you what to buy or sell. This is information, not financial advice. DYODD: do your own due diligence.
+
+Free, sign in with your email, no password:
+https://shayan001-cell.github.io/market-update/
