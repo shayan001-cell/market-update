@@ -1,0 +1,22 @@
+*OneView — one market desk for day traders and investors*
+
+The company, the money behind it, and how it is trading right now, all on one screen and in plain words. Free.
+
+*If you trade the day*
+• Order Blocks — the US list ranked by one-directional intraday strength, each with its zone
+• Day Trader Zone — pick a name and your hold (30m / 1h / 4h): a 3-step plan, named levels, volume profile and a position-size calculator
+• Live — a fresh read of the session every 15 minutes, with SPY, QQQ and the runners
+• Scan — unusual volume and low-float movers, every minute
+
+*If you hold for longer*
+• Smart money — insiders, institutions, Congress and options flow
+• Big bets — hedge funds' calls and puts from their 13F filings
+• Earnings, macro, ten US themes by sector, and a map of how companies connect
+
+Every name on your watchlist is read for a day trade, a swing trade and the long term.
+
+*Start in a minute*
+https://shayan001-cell.github.io/market-update/
+Enter your email. No password, nothing to install, free.
+
+Information and education, not financial advice.
