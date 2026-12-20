@@ -337,7 +337,7 @@ const reduce = matchMedia("(prefers-reduced-motion:reduce)").matches;
 function seed(str){let h=2166136261;for(let i=0;i<str.length;i++){h^=str.charCodeAt(i);h=Math.imul(h,16777619);}return()=>{h+=0x6D2B79F5;let t=Math.imul(h^h>>>15,1|h);t=(t+Math.imul(t^t>>>7,61|t))^t;return((t^t>>>14)>>>0)/4294967296;};}
 
 /* ========== background flow field ========== */
-let STRANDS = [], NODE = {u:0,d:0}, HOVER=null, tip=null, PATHMAX=1;
+let STRANDS = [], NODE = {u:0,d:0}, HOVER=null, tip=null, PATHMAX=1, FLOWTARGETS=[], FLOWTOP=0, FLOWBOT=0;
 const BULL_MAX=9, BEAR_MAX=6;
 const fx = $("fx"), fctx = fx.getContext("2d");
 let W=0,H=0,DPR=Math.min(2,devicePixelRatio||1);
@@ -372,9 +372,9 @@ function strandY(s,t){
 function drawFx(time){
   fctx.clearRect(0,0,W,H);
   const F=FLOW;
-  const axL=32, axB=20, padT=10, nodeW=58;
-  const px0=F.x0+axL, px1=F.x1-nodeW, py0=F.y0+padT, py1=F.y1-axB, midY=(py0+py1)/2, plotH=(py1-py0);
-  const nodeX=F.x1-nodeW*0.5;
+  const axL=32, axB=20, padT=10;
+  const px0=F.x0+axL, px1=F.x0+(F.x1-F.x0)*0.58, nodeX=F.x0+(F.x1-F.x0)*0.66;
+  const py0=F.y0+padT, py1=F.y1-axB, midY=(py0+py1)/2, plotH=(py1-py0);
   const yv=(v)=>midY-(v/PATHMAX)*(plotH*0.46);
   // vertical grid
   fctx.lineWidth=1; fctx.strokeStyle="rgba(96,140,170,.05)";
@@ -419,18 +419,37 @@ function drawFx(time){
   fctx.fillStyle="rgba(57,245,166,.95)";fctx.fillText("\u25B2 "+NODE.u,nodeX,midY-24);
   fctx.fillStyle="rgba(255,77,99,.95)";fctx.fillText("\u25BC "+NODE.d,nodeX,midY+34);
   fctx.textAlign="left";
-  // flow connectors: node -> each sector group (the wires carry on into each sector)
-  const _panel=document.getElementById("cardsPanel"), _pr=_panel&&_panel.getBoundingClientRect();
-  if(_pr){const T2=time*0.002;
-    document.querySelectorAll(".secgrp").forEach((gel)=>{const r=gel.getBoundingClientRect(); if(r.height<=0)return;
-      const ty=r.top+r.height/2; if(ty<_pr.top-6||ty>_pr.bottom+6)return;
-      const tx=_pr.left, pos=gel.classList.contains("pos"), col=pos?"57,245,166":"255,77,99", hot=gel.classList.contains("hot");
-      fctx.strokeStyle=`rgba(${col},${hot?0.75:0.2})`; fctx.lineWidth=hot?1.8:1;
-      fctx.setLineDash([5,6]); fctx.lineDashOffset=-T2*22;
-      const cx=(nodeX+tx)/2; fctx.beginPath(); fctx.moveTo(nodeX,midY); fctx.bezierCurveTo(cx,midY,cx,ty,tx,ty); fctx.stroke();
-      if(hot){fctx.beginPath();fctx.arc(tx,ty,3,0,6.28);fctx.fillStyle=`rgba(${col},1)`;fctx.fill();}
-      fctx.setLineDash([]);});
+  // branching money-flow: node -> sector hub -> its top movers, with packets travelling the threads
+  const flow=(reduce?0:(time*0.0004)%1), hubX=nodeX+(F.x1-nodeX)*0.42;
+  for(const ft of FLOWTARGETS){
+    if(ft.hubY<FLOWTOP-10||ft.hubY>FLOWBOT+10) continue;
+    const col=ft.pos?"57,245,166":"255,77,99", hot=ft.el.classList.contains("hot");
+    const hubY=Math.max(FLOWTOP+2,Math.min(FLOWBOT-2,ft.hubY));
+    drawThread(nodeX,midY,hubX,hubY,col,hot,flow,0);
+    ft.cards.forEach((cy,ci)=>{const y=Math.max(FLOWTOP+2,Math.min(FLOWBOT-2,cy));drawThread(hubX,hubY,F.x1,y,col,hot,flow,ci+1);});
+    fctx.beginPath();fctx.arc(hubX,hubY,hot?3.4:2.1,0,6.28);
+    fctx.fillStyle=`rgba(${col},${hot?1:0.6})`;fctx.shadowColor=`rgba(${col},0.7)`;fctx.shadowBlur=hot?10:4;fctx.fill();fctx.shadowBlur=0;
   }
+}
+function drawThread(x0,y0,x1,y1,col,hot,flow,seed){
+  const cx=(x0+x1)/2;
+  fctx.strokeStyle=`rgba(${col},${hot?0.5:0.14})`; fctx.lineWidth=hot?1.6:0.9;
+  fctx.beginPath();fctx.moveTo(x0,y0);fctx.bezierCurveTo(cx,y0,cx,y1,x1,y1);fctx.stroke();
+  const np=hot?3:2;
+  for(let k=0;k<np;k++){const t=(flow+seed*0.17+k/np)%1, mt=1-t;
+    const bx=mt*mt*mt*x0+3*mt*mt*t*cx+3*mt*t*t*cx+t*t*t*x1;
+    const by=mt*mt*mt*y0+3*mt*mt*t*y0+3*mt*t*t*y1+t*t*t*y1;
+    fctx.beginPath();fctx.arc(bx,by,hot?2.4:1.5,0,6.28);
+    fctx.fillStyle=`rgba(${col},${hot?1:0.8})`;fctx.shadowColor=`rgba(${col},0.85)`;fctx.shadowBlur=hot?9:4;fctx.fill();fctx.shadowBlur=0;}
+}
+function refreshFlowTargets(){
+  const panel=$("cardsPanel"); if(!panel){FLOWTARGETS=[];return;}
+  const pr=panel.getBoundingClientRect(); FLOWTOP=pr.top; FLOWBOT=pr.bottom;
+  FLOWTARGETS=[...document.querySelectorAll(".secgrp")].map((el)=>{
+    const r=el.getBoundingClientRect(), hdr=el.querySelector(".sgh"), hr=hdr?hdr.getBoundingClientRect():r;
+    const cards=[...el.querySelectorAll(".tcard")].slice(0,4).map((c)=>{const cr=c.getBoundingClientRect();return cr.top+cr.height/2;});
+    return {el, pos:el.classList.contains("pos"), hubY:hr.top+hr.height/2, cards};
+  });
 }
 function segDist(px,py,x1,y1,x2,y2){const dx=x2-x1,dy=y2-y1,l=dx*dx+dy*dy||1;let t=((px-x1)*dx+(py-y1)*dy)/l;t=clamp(t,0,1);return Math.hypot(px-(x1+t*dx),py-(y1+t*dy));}
 function nearestStrand(mx,my){let best=null,bd=13;for(const s of STRANDS){const p=s._pts;if(!p)continue;for(let i=1;i<p.length;i++){const d=segDist(mx,my,p[i-1][0],p[i-1][1],p[i][0],p[i][1]);if(d<bd){bd=d;best=s;}}}return best;}
@@ -503,7 +522,7 @@ function render(d){
   $("sectorFlow").innerHTML=(d.sectors||[]).map(secFlowGroup).join("");
   document.querySelectorAll(".tcard").forEach(el=>el.addEventListener("click",(e)=>{e.stopPropagation();openSheet(el.dataset.sym);}));
 
-  buildStrands(d); sizeFx();
+  buildStrands(d); sizeFx(); refreshFlowTargets();
 }
 function card(x,side){
   const s=clamp((x.strength||0)/1.6,0,1), stars=clamp(Math.round(1+s*2),1,3);
@@ -532,7 +551,7 @@ function tcard(x, side){
 function secFlowGroup(s){
   const pos=(s.flow||0)>=0, side=pos?"buy":"sell";
   const list=(pos?s.buy:s.sell)||[];
-  const cards=list.slice(0,5).map(x=>tcard(x,side)).join("") || '<div class="empty">none today</div>';
+  const cards=list.slice(0,4).map(x=>tcard(x,side)).join("") || '<div class="empty">none today</div>';
   return `<div class="secgrp ${pos?'pos':'neg'}" data-sector="${esc(s.sector)}">
     <div class="sgh"><span class="sgn">${esc(s.sector)}</span><span class="sgf">${sgn(s.flow)}${fmt(s.flow,2)}</span></div>
     <div class="sgl">${cards}</div></div>`;
@@ -657,7 +676,8 @@ tip=document.createElement("div");tip.id="obtip";tip.hidden=true;document.body.a
 (function(){const mid=$("mid");
   mid.addEventListener("pointermove",(e)=>{const s=nearestStrand(e.clientX,e.clientY);setHover(s?s.symbol:null,s?{x:e.clientX,y:e.clientY}:null);mid.style.cursor=s?"pointer":"";});
   mid.addEventListener("pointerleave",()=>setHover(null));
-  mid.addEventListener("click",(e)=>{const s=nearestStrand(e.clientX,e.clientY);if(s){const el=cardFor(s.symbol);if(el)el.scrollIntoView({behavior:"smooth",block:"nearest"});openSheet(s.symbol);}});})();
+  mid.addEventListener("click",(e)=>{const s=nearestStrand(e.clientX,e.clientY);if(s){const el=cardFor(s.symbol);if(el)el.scrollIntoView({behavior:"smooth",block:"nearest"});openSheet(s.symbol);}});
+  const cp=$("cardsPanel"); if(cp)cp.addEventListener("scroll",refreshFlowTargets); addEventListener("resize",refreshFlowTargets);})();
 sizeFx(); loop(0); sparkLoop();
 load();
 setInterval(load,60000);
