@@ -4891,3 +4891,15 @@ td.sym>.tlogo{float:left;margin:1px 10px 0 0} td.sym>.tlogo+b{line-height:1.35}
 @media(max-width:1180px){.db-row{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:560px){.db-verdict b{font-size:15.5px} .db-bar{grid-template-columns:minmax(88px,38%) minmax(0,1fr) 50px} .db-split{grid-template-columns:minmax(0,1fr)}}
 .db-text .bc-chips,.db-text .bf-megas,.db-text .bc-more>h5:first-child{display:none}
+
+/* live news feed: a pulse on the stamp, ticking ages, ticker marks */
+.feed-stamp{display:inline-flex;align-items:center;gap:6px;font-weight:400;font-size:12px}
+.feed-stamp b{color:var(--p-rise-400);font-weight:600} .feed-stamp em{font-style:normal;color:var(--p-ember-400);font-weight:600}
+.feed-dot{position:relative;width:7px;height:7px;border-radius:50%;background:var(--p-rise-400);box-shadow:0 0 8px var(--p-rise-400);flex:none}
+.feed-dot::after{content:"";position:absolute;inset:-4px;border-radius:50%;border:1px solid var(--p-rise-400);animation:feedpulse 1.8s ease-out infinite}
+@keyframes feedpulse{from{transform:scale(.5);opacity:.9}to{transform:scale(1.7);opacity:0}}
+.feed-tk{display:inline-flex;align-items:center;gap:4px;cursor:pointer}
+.feed-item.fresh{animation:feedin .7s cubic-bezier(.32,.72,0,1),feedglow 6s ease-out}
+@keyframes feedglow{from{background:color-mix(in srgb,var(--p-ember-500) 22%,transparent)}to{background:var(--hi-bg)}}
+@media(prefers-reduced-motion:reduce){.feed-dot::after,.feed-item.fresh{animation:none}}
+.feed-panel h3{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center}

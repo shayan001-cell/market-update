@@ -3086,10 +3086,29 @@
     const items = feedItems(r).filter((h) => h.ai && ((h.ai.actionable && h.ai.actionable.p >= 0.5) || (h.ai.impact && h.ai.impact.score >= 1.5))).slice(0, 40);
     if (!items.length) return '<li class="muted" style="padding:8px 0">Nothing market-moving in the last hours. Headlines that cannot move prices are left out on purpose.</li>';
     return items.map((h) => { const a = h.ai; const d = a ? a.direction.choice : null; const dc = { bullish: "up", bearish: "down" }[d] || "flat";
-      return `<li class="feed-item ${h._new ? "fresh" : ""}"><div class="feed-meta"><samp>${esc(timeET(h.published).slice(6))}</samp>${(h.related_tickers || []).slice(0, 3).map((t) => `<span class="tag">${esc(t)}</span>`).join("")}${a ? `<span class="pill ${dc}">${arrow({ bullish: 1, bearish: -1 }[d] || 0)} ${d}</span><span class="muted">impact ${a.impact.score.toFixed(1)}</span>` : ""}</div>
+      return `<li class="feed-item ${h._new ? "fresh" : ""}"><div class="feed-meta"><samp data-age="${Date.parse(h.published) || ""}" title="${esc(timeET(h.published))} ET">${feedAge(Date.parse(h.published)) || esc(timeET(h.published).slice(6))}</samp>${(h.related_tickers || []).slice(0, 3).map((t) => `<span class="tag feed-tk" data-ticker-page="${esc(t)}">${tlogo(t, "sm")}${esc(t)}</span>`).join("")}${a ? `<span class="pill ${dc}">${arrow({ bullish: 1, bearish: -1 }[d] || 0)} ${d}</span><span class="muted">impact ${a.impact.score.toFixed(1)}</span>` : ""}</div>
         ${h.url ? `<a class="feed-h" href="${esc(h.url)}" target="_blank" rel="noopener">${esc(headText(h.headline))}</a>` : `<span class="feed-h">${esc(headText(h.headline))}</span>`}
         <div class="meta2">${esc(h.source || "")}${a && a.theme ? ` · ${pretty(a.theme.choice)}` : ""}</div></li>`; }).join("");
   }
+  // the feed shows it is alive: ages tick, a pulse marks the last check, new headlines slide in, and the list drifts on its own
+  const feedAge = (ms) => { if (!ms) return ""; const m = Math.max(0, Math.round((Date.now() - ms) / 60000)); return m < 1 ? "just now" : m < 60 ? m + " min ago" : m < 1440 ? Math.floor(m / 60) + " h ago" : Math.floor(m / 1440) + " d ago"; };
+  let feedCheckedAt = 0, feedNewN = 0, feedHold = 0, feedLast = 0, feedPos = 0;
+  function feedTick() {
+    const st = $("#feed-stamp"); if (!st || STATIC_MODE) return;
+    const sec = feedCheckedAt ? Math.round((Date.now() - feedCheckedAt) / 1000) : null;
+    st.innerHTML = `<i class="feed-dot"></i><b>Live</b> ${sec == null ? "connecting" : sec < 5 ? "checked just now" : "checked " + sec + "s ago"}${feedNewN ? ` · <em>${feedNewN} new</em>` : ""}`;
+    if (sec == null || sec % 15 === 0) document.querySelectorAll("#feed [data-age]").forEach((el) => { const v = feedAge(Number(el.getAttribute("data-age"))); if (v) el.textContent = v; });
+  }
+  function feedDrift(now) {                              // a slow upward drift; any touch, wheel or hover hands control back to the reader
+    requestAnimationFrame(feedDrift);
+    const el = $("#feed"); const dt = Math.min(100, now - (feedLast || now)); feedLast = now;
+    if (!el || document.hidden || now < feedHold || el.matches(":hover") || el.scrollHeight <= el.clientHeight + 4) { if (el) feedPos = el.scrollTop; return; }
+    if (Math.abs(el.scrollTop - feedPos) > 2) { feedPos = el.scrollTop; feedHold = now + 6000; return; }   // the reader moved it
+    feedPos += dt * 0.014; el.scrollTop = feedPos;
+    if (el.scrollTop + el.clientHeight >= el.scrollHeight - 1) { feedHold = now + 2500; setTimeout(() => { el.scrollTo({ top: 0, behavior: "smooth" }); feedPos = 0; }, 1800); feedHold = now + 4500; }
+  }
+  if (!STATIC_MODE && !(window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches)) requestAnimationFrame(feedDrift);
+  if (!STATIC_MODE) { setInterval(feedTick, 1000); ["wheel", "touchstart", "pointerdown", "keydown"].forEach((ev) => document.addEventListener(ev, (e) => { if (e.target && e.target.closest && e.target.closest("#feed")) feedHold = performance.now() + 8000; }, { passive: true, capture: true })); }
   async function pollNews() {
     if (STATIC_MODE || !report) return;
     try {
@@ -3098,8 +3117,9 @@
       items.forEach((x) => { x._new = newsSeen.size > 0 && !newsSeen.has(x.id); });
       items.forEach((x) => newsSeen.add(x.id));
       newsItems = items;
-      const el = $("#feed"); if (el) { el.innerHTML = feedHtml(report); }
-      const st = $("#feed-stamp"); if (st) st.textContent = "live · " + new Date().toTimeString().slice(0, 5);
+      const fresh = items.filter((x) => x._new).length; if (fresh) feedNewN = fresh;
+      const el = $("#feed"); if (el) { const keep = el.scrollTop; el.innerHTML = feedHtml(report); if (fresh) { el.scrollTo({ top: 0, behavior: "smooth" }); feedPos = 0; feedHold = performance.now() + 6000; } else el.scrollTop = keep; wireStocks(); }
+      feedCheckedAt = Date.now(); feedTick();
     } catch (e) { /* server restarting */ }
   }
   function secToday(r) {
@@ -3108,7 +3128,7 @@
     return `<aside class="today">
       ${discPanel()}
       <section class="panel"><h3>Today, ${esc(r.session_date)}</h3><ul class="list">${cal}</ul><div class="meta2" style="margin-top:6px">Earnings: ${earn}</div></section>
-      <section class="panel feed-panel"><h3>News that can move the market <span id="feed-stamp" class="muted" style="letter-spacing:0;text-transform:none">${STATIC_MODE ? "from the latest build" : "live · every headline read once, only the ones that matter stay"}</span></h3>
+      <section class="panel feed-panel"><h3>News that can move the market <span id="feed-stamp" class="muted feed-stamp" style="letter-spacing:0;text-transform:none">${STATIC_MODE ? "from the latest build" : '<i class="feed-dot"></i><b>Live</b> connecting'}</span></h3>
         <ul class="feed" id="feed">${feedHtml(r)}</ul></section>
     </aside>`;
   }
