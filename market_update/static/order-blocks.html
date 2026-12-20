@@ -47,6 +47,9 @@
   header .sub{color:var(--ob-muted);font-size:12px;margin-top:1px;}
   header .brk{flex-basis:100%;height:0;} header.top{flex-wrap:wrap;row-gap:8px;} header .ttl{min-width:0;}
   img.wlogo{background:#10151e !important;}
+  /* desktop: one header row, so the board keeps its height */
+  @media(min-width:1081px){header .brk,header .ttl{display:none;} header .ttl+.spacer{display:none;} header .state{order:8;} header .clock{order:9;} header.top{gap:12px;}}
+  @media(min-width:1081px) and (max-width:1699px){.appnav a{padding:8px 10px;} .appnav a:not(.on) svg{display:none;} header .state{display:none;}}
   /* the same menu bar as the rest of OneView */
   .appnav{display:flex;align-items:center;gap:2px;padding:5px;border-radius:22px;border:1px solid rgba(255,255,255,.08);
     background:linear-gradient(rgba(23,23,28,.92),rgba(18,18,22,.92));box-shadow:inset 0 1px 0 rgba(255,255,255,.06),0 10px 30px -18px rgba(0,0,0,.9);}
@@ -99,6 +102,40 @@
   }
   header .back{font-size:12px;color:var(--ob-muted);text-decoration:none;padding:6px 12px;border:1px solid var(--ob-line);border-radius:8px;}
   header .back:hover{color:var(--ob-ink);border-color:rgba(120,160,195,.4);}
+  /* ---- today's setup: direction, top three, the leader's zone ---- */
+  .setup{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr) minmax(0,1.4fr);gap:0;border-bottom:1px solid var(--ob-line);background:rgba(12,12,15,.72);position:relative;z-index:5;}
+  .setup:not([hidden]){display:grid;} .setup[hidden]{display:none;}
+  .su{display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:11px;row-gap:2px;align-items:center;padding:calc(8px*var(--s)) 20px;min-width:0;}
+  .su+.su{border-left:1px solid var(--ob-line);}
+  .su-n{grid-row:1/3;display:grid;place-items:center;width:24px;height:24px;border-radius:8px;font-family:"Geist Mono",monospace;font-size:12px;font-weight:600;color:var(--ob-ember);background:rgba(255,122,47,.13);box-shadow:inset 0 0 0 1px rgba(255,122,47,.24);}
+  .su-k{font-size:12px;color:var(--ob-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .su-v{font-size:max(13px,calc(14px*var(--s)));font-weight:600;color:var(--ob-ink);min-width:0;display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
+  .su-v .up{color:var(--ob-up-neon);} .su-v .dn{color:var(--ob-dn-neon);} .su-v .mx{color:#e0a44a;}
+  .su-v small{font-weight:400;font-size:12px;color:var(--ob-muted);}
+  .su-v>span:not(.su-bar){white-space:nowrap;} @media(max-width:1560px){.su-bar{display:none;}}
+  @media(min-width:1081px){.su{padding-top:calc(6px*var(--s));padding-bottom:calc(6px*var(--s));} .su-v{flex-wrap:nowrap;} .su-v small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;}}
+  .su-bar{display:inline-flex;width:64px;height:6px;border-radius:3px;overflow:hidden;background:rgba(255,255,255,.08);flex:none;}
+  .su-bar i{display:block;height:100%;background:var(--ob-up);} .su-bar i+i{background:var(--ob-dn);}
+  .su-chip{display:inline-flex;align-items:center;gap:6px;padding:4px 9px 4px 5px;border-radius:999px;border:1px solid var(--ob-line);background:rgba(255,255,255,.035);color:var(--ob-ink);font:inherit;font-size:13px;font-weight:600;cursor:pointer;}
+  .su-chip:hover{border-color:rgba(255,255,255,.22);background:rgba(255,255,255,.07);}
+  .su-chip img{width:18px;height:18px;border-radius:5px;background:#f3f6f9;object-fit:contain;padding:1px;}
+  .su-chip em{font-style:normal;font-family:"Geist Mono",monospace;font-size:12px;font-weight:500;}
+  .su-chip.lead{border-color:rgba(255,122,47,.45);}
+  .su-z{font-family:"Geist Mono",monospace;font-size:13px;}
+  .su-go{margin-left:auto;padding:5px 11px;border-radius:999px;border:1px solid rgba(255,122,47,.4);background:rgba(255,122,47,.12);color:#ffb38a;font:inherit;font-size:12px;font-weight:600;cursor:pointer;white-space:nowrap;}
+  .su-go:hover{background:rgba(255,122,47,.2);}
+  .su-chip:focus-visible,.su-go:focus-visible{outline:2px solid var(--ob-ember);outline-offset:2px;}
+  @media(max-width:1080px){.setup:not([hidden]){grid-template-columns:1fr;} .su{padding:9px 12px;} .su+.su{border-left:0;border-top:1px solid var(--ob-line);} .su-go{margin-left:0;}}
+  /* phones: no doubled title, controls on one swipe row, the three setup steps as a swipe strip */
+  @media(max-width:700px){
+    header.top .ttl{display:none;} header.top{row-gap:6px !important;padding-top:8px !important;padding-bottom:8px !important;}
+    header.top #modes{flex:0 0 auto;order:20;} header.top #mkts{flex:1 1 0;min-width:0;order:21;overflow-x:auto;scrollbar-width:none;flex-wrap:nowrap;} header.top #mkts::-webkit-scrollbar{display:none;} header.top #flag{order:22;flex:0 0 auto;}
+    header.top .mkts button{padding:7px 10px;font-size:12.5px;white-space:nowrap;flex:0 0 auto;} header.top .ttl+.spacer{display:none;}
+    .setup:not([hidden]){display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;gap:8px;padding:8px 12px;background:none;border-bottom:0;}
+    .setup::-webkit-scrollbar{display:none;}
+    .su{flex:0 0 84%;scroll-snap-align:start;border:1px solid var(--ob-line) !important;border-radius:12px;background:rgba(20,20,25,.8);padding:9px 12px;}
+    .su:last-child{flex-basis:92%;}
+  }
   /* ---- status strip ---- */
   .strip{display:flex;align-items:center;gap:22px;padding:7px 20px;border-bottom:1px solid var(--ob-line);
     font-family:"Geist Mono",monospace;font-size:11px;letter-spacing:.6px;flex-wrap:wrap;
@@ -437,6 +474,7 @@
     <span class="flag" id="flag" role="img" aria-label="Market flag"></span>
   </header>
 
+  <section class="setup" id="setup" hidden aria-label="Today's setup"></section>
   <div class="strip" id="strip" hidden>
     <span class="headline" id="headline"></span>
     <span class="eod" id="eod" hidden>End-of-day data only: this shows the last five sessions and updates after each close, not live during the day.</span>
@@ -503,6 +541,7 @@ document.addEventListener("load", (e) => { const im = e.target; if (!im || im.ta
       const d = g.getImageData(0, 0, 16, 16).data; let n = 0, l = 0; for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 40) { n++; l += 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]; }
       tone = n < 6 ? "none" : n < 250 && l / n > 205 ? "dk" : "lt"; } catch (err) {} LOGO_TONE[im.src] = tone; }
   if (tone === "none") im.remove(); else if (tone === "dk") im.classList.add("wlogo"); }, true);
+document.addEventListener("DOMContentLoaded",()=>setTimeout(()=>{const a=document.querySelector(".appnav a.on, .appnav a[aria-current]"); if(a&&innerWidth<=700&&a.scrollIntoView) a.scrollIntoView({inline:"center",block:"nearest"});},80));
 let MARKET = "us", CUR = "$", SESSION = ["9:30", "11:00", "12:30", "14:00", "16:00"];
 try { MARKET = localStorage.getItem("ob_market") || "us"; } catch (e) {}
 const tkr = (sym) => String(sym).replace(/\.(TO|NS|KA)$/, "");                    // the exchange suffix is for the data source, not the reader
@@ -516,7 +555,7 @@ let STRANDS = [], NODE = {u:0,d:0,c:0}, HOVER=null, tip=null, PATHMAX=1, S=1, DV
 const BULL_MAX=9, BEAR_MAX=6;
 const fx = $("fx"), fctx = fx.getContext("2d"), fx2 = $("fx2"), c2 = fx2.getContext("2d"), PK2 = new Map();
 let W=0,H=0,DPR=Math.min(2,devicePixelRatio||1);
-function sizeFx(){S=Math.max(0.85,Math.min(1.7,Math.min(innerWidth/1440,innerHeight/860)));document.documentElement.style.setProperty("--s",S.toFixed(3));const m=$("mid"); const r=m&&!m.hidden?m.getBoundingClientRect():fx.getBoundingClientRect();
+function sizeFx(){S=Math.max(0.85,Math.min(1.7,Math.min(innerWidth/1440,innerHeight/960)));document.documentElement.style.setProperty("--s",S.toFixed(3));const m=$("mid"); const r=m&&!m.hidden?m.getBoundingClientRect():fx.getBoundingClientRect();
   W=innerWidth;H=innerHeight;fx.width=W*DPR;fx.height=H*DPR;fctx.setTransform(DPR,0,0,DPR,0,0);
   fx2.width=W*DPR;fx2.height=H*DPR;c2.setTransform(DPR,0,0,DPR,0,0);
   // flow region = bounding box of the middle column when present, else center band
@@ -750,18 +789,47 @@ async function load(){
   if(d.status)return showMsg("The board is warming up. Refresh in a moment.");
   render(d);
 }
-function setPanels(on){["strip","sectorsPanel","mid","cardsPanel"].forEach(id=>$(id).hidden=!on);$("msg").style.display=on?"none":"";}
+function setPanels(on){["strip","sectorsPanel","mid","cardsPanel"].forEach(id=>$(id).hidden=!on);$("msg").style.display=on?"none":"";if(!on&&$("setup"))$("setup").hidden=true;}
 function showMsg(t){setPanels(false);$("msg").textContent=t;}
 function showSignin(){setPanels(false);$("msg").innerHTML='Order Blocks is for signed-in members.<br><a class="btn" href="'+(BACK||"/")+'">Sign in on OneView</a>';}
 
 function countTo(el,to){const from=+el.textContent||0,t0=performance.now(),dur=reduce?0:800;
   function step(t){const k=dur?clamp((t-t0)/dur,0,1):1;el.textContent=Math.round(from+(to-from)*(1-Math.pow(1-k,3)));if(k<1)requestAnimationFrame(step);}requestAnimationFrame(step);}
 
+// Today's setup, in the order a trader reads it: which side has the day, the three strongest names on that side,
+// then the leader's zone and where price sits against it. Arithmetic on the same board data; no new data source.
+function setupHtml(d){
+  const br=d.breadth||{}, nb=br.bullish||0, ns=br.bearish||0, tot=nb+ns;
+  if(!tot) return "";
+  const share=Math.round(nb/tot*100), daily=d.dataMode==="daily";
+  const dir = nb>=ns*1.5&&nb-ns>=3 ? "up" : ns>=nb*1.5&&ns-nb>=3 ? "dn" : "mx";
+  const side = dir==="dn" ? "bearish" : dir==="up" ? "bullish" : (nb>=ns?"bullish":"bearish");
+  const word = dir==="up" ? "Buyers have the day" : dir==="dn" ? "Sellers have the day" : "No clear side";
+  const s1=`<div class="su"><span class="su-n">1</span><span class="su-k">Which way is money leaning${daily?" (last five sessions)":""}</span>
+    <span class="su-v"><span class="${dir}">${word}</span><span class="su-bar" aria-hidden="true"><i style="width:${share}%"></i><i style="width:${100-share}%"></i></span><small>${nb} up · ${ns} down${br.choppy?` · ${br.choppy} two-way`:""}</small></span></div>`;
+  // names whose zone still holds come first: a zone price has already broken through is no setup
+  const holds=(x)=>x.block.invalidation==null||(side==="bullish"?x.last>=x.block.invalidation:x.last<=x.block.invalidation);
+  const pool=((side==="bullish"?d.bull:d.bear)||[]).filter(x=>x.block&&!x.eventRisk)
+    .map(x=>({...x,rank:(x.strength||0)*(0.5+((x.conviction||{}).score||0))*(holds(x)?1:0.01)})).sort((a,b)=>b.rank-a.rank).slice(0,3);
+  if(!pool.length) return `<div class="su" style="grid-column:1/-1"><span class="su-n">1</span><span class="su-k">Which way is money leaning</span><span class="su-v"><span class="${dir}">${word}</span><small>No name has a clean zone yet. Wait for one to form.</small></span></div>`;
+  const chips=pool.map((x,i)=>`<button type="button" class="su-chip${i?"":" lead"}" data-su="${esc(x.symbol)}" title="${esc((x.conviction||{}).label||"")} · strength ${fmt(x.strength,2)}"><img src="https://financialmodelingprep.com/image-stock/${encodeURIComponent(x.symbol)}.png" alt="" loading="lazy" crossorigin="anonymous" referrerpolicy="no-referrer" onerror="this.remove()">${esc(tkr(x.symbol))}<em class="${x.changePct>=0?"up":"dn"}">${sgn(x.changePct)}${fmt(x.changePct,1)}%</em></button>`).join("");
+  const s2=`<div class="su"><span class="su-n">2</span><span class="su-k">Strongest three ${side==="bullish"?"being bought":"being sold"}${dir==="mx"?" (market is mixed, so weaker odds)":""}</span><span class="su-v">${chips}</span></div>`;
+  const L=pool[0], b=L.block, bull=side==="bullish";
+  const inZone=L.last>=b.zone_lo&&L.last<=b.zone_hi, dist=b.zone?(L.last-b.zone)/b.zone*100:0, a=Math.abs(dist).toFixed(1);
+  const st = inZone ? `<span class="up">in the zone now</span><small>the retest the method waits for</small>`
+    : (bull?dist<0:dist>0) ? `<span class="dn">${a}% through the zone</span><small>the zone has failed; skip it</small>`
+    : Math.abs(dist)<=1.5 ? `<span class="mx">${a}% ${dist>=0?"above":"below"} the zone</span><small>close to a retest; watch it</small>`
+    : `<span class="mx">${a}% ${dist>=0?"above":"below"} the zone</span><small>wait for a ${bull?"pullback":"bounce"} into it</small>`;
+  const s3=`<div class="su"><span class="su-n">3</span><span class="su-k">${esc(tkr(L.symbol))} zone <span class="su-z">${CUR}${fmt(b.zone_lo)}–${fmt(b.zone_hi)}</span> · wrong ${bull?"below":"above"} <span class="su-z">${CUR}${fmt(b.invalidation)}</span></span>
+    <span class="su-v">${st}<button type="button" class="su-go" data-su="${esc(L.symbol)}">Open the full read</button></span></div>`;
+  return s1+s2+s3;
+}
 function render(d){
+  const su=$("setup"); if(su){ su.innerHTML=setupHtml(d); su.hidden=!su.innerHTML; su.querySelectorAll("[data-su]").forEach(el=>el.addEventListener("click",()=>{hideCard();openSheet(el.dataset.su);})); }
   const daily=d.dataMode==="daily";
   $("dataNote").textContent=daily
-    ? "Value traded in the latest session, biggest first. This market only has end-of-day prices, so the lines show the last five sessions, not today minute by minute. Buying and selling are read from price direction, not from actual orders."
-    : "Dollar volume traded today, biggest first. From Yahoo 5-minute price and volume bars, which can be delayed. Buying and selling are read from price direction, not from actual orders.";
+    ? "Most value traded in the latest session, biggest first. End-of-day prices only; buying and selling are read from price direction, not actual orders."
+    : "Most value traded today, biggest first. Read from delayed price and volume bars, not actual orders.";
   $("eod").hidden=!daily;
   BOARD=d; CUR=d.currency||"$"; if(d.sessionLabels)SESSION=d.sessionLabels; if(d.market)MARKET=d.market; markPills();
   setPanels(true);
