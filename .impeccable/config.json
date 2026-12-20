@@ -38,6 +38,15 @@
         ],
         "createdAt": "2026-12-20T13:53:35.127Z",
         "reason": "OneView brand mono (tokens.css), used app-wide; page must match the existing design system"
+      },
+      {
+        "rule": "pulsing-dot",
+        "value": "*",
+        "files": [
+          "market_update/static/order-blocks.html"
+        ],
+        "createdAt": "2026-12-20T17:28:59.559Z",
+        "reason": "user requested: asked for money shown as packets moving along the sector-to-stock threads; the dots are that flow animation, not a status indicator"
       }
     ]
   }
