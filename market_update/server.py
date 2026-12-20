@@ -1200,6 +1200,57 @@ async def auth_request(request: Request, payload: dict[str, Any] = Body(...)) ->
     return resp
 
 
+DEVICE_LINK_MINUTES = 5
+_NODE_QR = "const q=require('qrcode');q.toString(process.env.MU_QR_TEXT,{type:'svg',margin:2,errorCorrectionLevel:'M'},(e,s)=>{if(e){process.exit(1)}process.stdout.write(s)})"
+
+
+def _qr_svg(text: str) -> str:
+    """The link as a QR picture, drawn by the QR library that the WhatsApp tool already has on this Mac.
+    Returns "" when that is not available; the page then shows the link to copy instead."""
+    import shutil
+    import subprocess
+    here = Path(__file__).resolve().parents[1] / "tools" / "whatsapp"
+    node = shutil.which("node") or next((n for n in ("/usr/local/bin/node", "/opt/homebrew/bin/node") if os.path.exists(n)), "")
+    if not node or not (here / "node_modules" / "qrcode").is_dir():
+        return ""
+    try:
+        out = subprocess.run([node, "-e", _NODE_QR], cwd=str(here), env={**os.environ, "MU_QR_TEXT": text}, capture_output=True, text=True, timeout=8)
+        return out.stdout if out.returncode == 0 and out.stdout.lstrip().startswith("<svg") else ""
+    except Exception:  # noqa: BLE001
+        return ""
+
+
+@app.post("/api/auth/device-link")
+async def auth_device_link(request: Request) -> JSONResponse:
+    """The owner, signed in at this machine's own keyboard, approves another device: a one-time link (and QR picture)
+    that signs that device in as owner. It replaces the emailed link, which the mail service has been refusing.
+    Refused for everyone else and for every request that arrives through a public address."""
+    email = _require_admin(request)
+    if not _on_this_mac(request):
+        raise HTTPException(status_code=403, detail="Open OneView on the Mac that runs it (http://127.0.0.1:8000) to approve another device.")
+    token = "dv_" + secrets.token_urlsafe(32)
+    db.create_token(token, email, DEVICE_LINK_MINUTES * 60)
+    db.log_activity(email, "device_link", "made on this machine")
+    origin = (os.environ.get("MU_PUBLIC_URL") or "https://oneview.tail816da6.ts.net").rstrip("/")
+    link = f"{origin}/auth/verify?token={token}"
+    qr = await asyncio.to_thread(_qr_svg, link)
+    return JSONResponse({"link": link, "qr": qr, "expires_in_s": DEVICE_LINK_MINUTES * 60}, headers={"Cache-Control": "no-store"})
+
+
+@app.get("/api/auth/devices")
+async def auth_devices(request: Request) -> JSONResponse:
+    email = _require_admin(request)
+    return JSONResponse({"devices": db.owner_devices(email, _raw_session(request)), "local": _on_this_mac(request)}, headers={"Cache-Control": "no-store"})
+
+
+@app.post("/api/auth/devices/signout-others")
+async def auth_devices_signout(request: Request) -> JSONResponse:
+    email = _require_admin(request)
+    n = db.close_other_sessions(email, _raw_session(request))
+    db.log_activity(email, "devices_signed_out", f"{n} other browsers")
+    return JSONResponse({"status": "ok", "closed": n}, headers={"Cache-Control": "no-store"})
+
+
 _PAGE = """<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>OneView · sign-in link</title>
 <link rel="icon" href="/static/brand/favicon.png">
 <style>html,body{{margin:0;min-height:100dvh;background:#080E1D;color:#F5F7FC;font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI","Helvetica Neue",Arial,sans-serif}}
@@ -1219,6 +1270,11 @@ async def auth_verify(request: Request, token: str = "") -> Response:
     rec = db.consume_token(token) if token else None
     if rec and rec.get("used_at") and rec["used_at"] < time.time() - 2:
         rec = None                                    # already used earlier
+    device = token.startswith("dv_")                  # made by the owner on this machine for another device
+    if rec and device and rec["expires"] < time.time():
+        return HTMLResponse(_PAGE.format(eyebrow="Link expired", title="This device link has run out",
+                                         body=f"Device links work once, for {DEVICE_LINK_MINUTES} minutes. Make a new one in the Admin view on the Mac that runs OneView.",
+                                         action="", foot=""), status_code=410)
     if rec and rec["expires"] < time.time():
         # Expired: send a fresh link to the same address on the spot, then say so.
         email = rec["email"]
@@ -1244,15 +1300,16 @@ async def auth_verify(request: Request, token: str = "") -> Response:
     db.touch_login(email)
     if not (db.profile(email) or {}).get("tickers"):
         db.set_watchlist(email, list(config.DEFAULT_WATCHLIST))        # a new desk starts with the default seven
-    db.log_activity(email, "login", request.headers.get("user-agent", "")[:80])
+    db.log_activity(email, "login", ("approved device · " if device else "") + request.headers.get("user-agent", "")[:80])
     cookie = _sign(f"{email}|{time.time() + SESSION_DAYS * 86400}")
     db.open_session(cookie, email, SESSION_DAYS * 86400, request.headers.get("user-agent"))
+    mark = "&device=1" if device else ""              # the page keeps an approved device signed in through quiet spells
     # The public copy lives on another origin (GitHub Pages): send the user back there with the session in the
     # URL fragment (never sent to servers), which the page stores as a bearer token. Same-origin users get the cookie.
     public = os.environ.get("MU_SITE_URL", "").rstrip("/")            # the public page (GitHub Pages) when it differs from this server
     if public and public != _public_url(request).rstrip("/"):
-        return RedirectResponse(f"{public}/?signed_in=1#st={cookie}", status_code=303)
-    resp = RedirectResponse("/?signed_in=1", status_code=303)
+        return RedirectResponse(f"{public}/?signed_in=1{mark}#st={cookie}", status_code=303)
+    resp = RedirectResponse(f"/?signed_in=1{mark}", status_code=303)
     resp.set_cookie(SESSION_COOKIE, cookie, max_age=SESSION_DAYS * 86400, httponly=True, samesite="lax")
     return resp
 
@@ -2897,6 +2954,59 @@ async def api_dayzone_market(request: Request) -> JSONResponse:
     except Exception as e:  # noqa: BLE001
         log.warning("day zone market: %s", e)
         return JSONResponse({"status": "error"}, status_code=502)
+    return JSONResponse(out, headers={"Cache-Control": "no-store"})
+
+
+@app.get("/order-blocks", response_class=HTMLResponse)
+async def order_blocks_page() -> HTMLResponse:
+    """Order Blocks board: a standalone, brand-styled page. Market data loads from /api/order-blocks."""
+    path = config.STATIC_DIR / "order-blocks.html"
+    return HTMLResponse(path.read_text(), headers={"Cache-Control": "no-store"})
+
+
+@app.get("/api/order-blocks")
+async def api_order_blocks(request: Request) -> JSONResponse:
+    """Bullish/Bearish boards: US names ranked by one-directional intraday strength, each with its order-block zone."""
+    if not _session_email(request):
+        raise HTTPException(status_code=401, detail="sign in first")
+    from . import orderblocks
+    try:
+        out = await asyncio.to_thread(orderblocks.board)
+    except Exception as e:  # noqa: BLE001
+        log.warning("order blocks board: %s", e)
+        return JSONResponse({"status": "error"}, status_code=502)
+    return JSONResponse(out, headers={"Cache-Control": "no-store"})
+
+
+@app.get("/api/order-blocks/{sym}")
+async def api_order_blocks_symbol(sym: str, request: Request) -> JSONResponse:
+    """5-minute candles and order-block levels for one name (the popup chart)."""
+    if not _session_email(request):
+        raise HTTPException(status_code=401, detail="sign in first")
+    from . import orderblocks
+    sym = re.sub(r"[^A-Z0-9.\-]", "", sym.upper())[:12]
+    try:
+        out = await asyncio.to_thread(orderblocks.symbol_detail, sym)
+    except Exception as e:  # noqa: BLE001
+        log.warning("order blocks %s: %s", sym, e)
+        return JSONResponse({"status": "error"}, status_code=502)
+    if out is None:
+        return JSONResponse({"status": "unavailable"}, status_code=404)
+    return JSONResponse(out, headers={"Cache-Control": "no-store"})
+
+
+@app.get("/api/gexmap/{sym}")
+async def api_gexmap(sym: str, request: Request) -> JSONResponse:
+    """Gamma map for one name: option positions by strike and expiry beside the price. Yahoo's delayed chains, no model calls."""
+    if not _session_email(request):
+        raise HTTPException(status_code=401, detail="sign in first")
+    from . import gexmap
+    sym = re.sub(r"[^A-Z0-9.\-]", "", sym.upper())[:12]
+    try:
+        out = await asyncio.to_thread(gexmap.read, sym)
+    except Exception as e:  # noqa: BLE001
+        log.warning("gamma map %s: %s", sym, e)
+        return JSONResponse({"status": "error", "symbol": sym}, status_code=502)
     return JSONResponse(out, headers={"Cache-Control": "no-store"})
 
 

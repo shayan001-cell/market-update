@@ -1,0 +1,87 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>OneView film</title>
+<!-- 40 s, 1920x1080 stage (captured at 2x = 3840x2160), 24 fps. window.render(t) is pure: the same t always draws the same frame.
+     Built by assemble.py. Figures come from data.js, the logo from assets.js (both written by build_data.py). -->
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@500;600&family=Sora:wght@500;600;700&display=swap" rel="stylesheet">
+<script src="data.js"></script><script src="assets.js"></script>
+<style>
+/*ROOT*/
+:root{--gold:#E7C27A;--gold2:#F3DCA6;--gold6:#B8935A}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:1920px;height:1080px;overflow:hidden;background:#000;font-family:"Geist",sans-serif;color:var(--z100);-webkit-font-smoothing:antialiased}
+.up{color:var(--rise)} .down{color:var(--fall)} .flat{color:var(--z400)} .warn{color:var(--warn)}
+#bg{position:absolute;inset:0;background:linear-gradient(180deg,transparent 22%,rgba(36,91,255,var(--ga,.1)) var(--gy,50%),transparent 78%),var(--z980)}
+#cv{position:absolute;left:0;top:0;width:1920px;height:1080px}
+.scene{position:absolute;inset:0;overflow:hidden}
+#flash{position:absolute;inset:0;background:var(--sig2);z-index:50;pointer-events:none;opacity:0}
+#blk{position:absolute;inset:0;background:#000;z-index:70;pointer-events:none;opacity:0}
+#vig{position:absolute;inset:0;background:radial-gradient(ellipse 80% 80% at 50% 50%,transparent 52%,rgba(0,0,0,.78));z-index:30;pointer-events:none}
+#grain{position:absolute;inset:-4px;z-index:60;pointer-events:none;opacity:.055;background-size:256px 256px;mix-blend-mode:screen}
+
+/* the logo, 0 to 5 s and 34 to 40 s */
+.lgw{position:absolute;transform-origin:50% 50%} .lgw img{position:absolute;left:0;top:0;width:100%;height:100%}
+.shine{position:absolute;inset:0;opacity:0;-webkit-mask-size:100% 100%;mask-size:100% 100%;-webkit-mask-repeat:no-repeat;mask-repeat:no-repeat;background:linear-gradient(105deg,transparent 42%,rgba(255,255,255,.7) 49%,rgba(243,220,166,.5) 52%,transparent 58%);background-size:320% 100%;background-repeat:no-repeat}
+#lg0{left:360px;top:371px;width:1200px;height:338px}
+#lg4{left:460px;top:236px;width:1000px;height:282px}
+#end .stm{position:absolute;left:0;right:0;top:600px;display:flex;justify-content:center;gap:44px;font:600 40px/1.1 var(--disp);letter-spacing:.12em;text-transform:uppercase;white-space:nowrap;color:var(--z100)} #end .stm span{opacity:0}
+#end .stm span:last-child{color:var(--gold2)}
+#end .rule{position:absolute;left:50%;top:694px;height:1px;background:linear-gradient(90deg,transparent,var(--gold) 50%,transparent);transform:translateX(-50%);opacity:.8}
+#end .dots{position:absolute;left:0;right:0;top:738px;display:flex;justify-content:center;gap:34px} #end .dots i{width:9px;height:9px;border-radius:50%;background:var(--gold2);opacity:0}
+#end .fine{position:absolute;left:0;right:0;top:986px;text-align:center;font:400 24px/1 "Geist",sans-serif;color:var(--z400);opacity:0}
+
+/* captions */
+.capc{position:absolute;left:0;right:0;bottom:118px;text-align:center;font:600 68px/1.1 var(--disp);letter-spacing:-.04em;color:var(--z100);opacity:0;white-space:nowrap}
+.capc b{font-weight:600;color:var(--gold2)}
+#scr1{position:absolute;left:0;right:0;bottom:0;height:430px;background:linear-gradient(transparent,rgba(5,5,7,.86) 55%,rgba(5,5,7,.96));pointer-events:none}
+
+/*DASHCSS*/
+#world{transform-style:preserve-3d} #dash{transform-style:preserve-3d}
+#dash.refl{-webkit-box-reflect:below 26px linear-gradient(transparent 62%,rgba(0,0,0,.22))}
+#sweep{position:absolute;top:-200px;bottom:-200px;width:520px;background:linear-gradient(90deg,transparent 0%,rgba(243,220,166,.09) 38%,rgba(185,204,255,.11) 62%,transparent 100%);transform:skewX(-12deg);opacity:0;pointer-events:none;z-index:40}
+#capscrim{position:absolute;left:0;right:0;bottom:0;height:430px;background:linear-gradient(transparent,rgba(5,5,7,.9) 52%,var(--z980));pointer-events:none}
+#topscrim{position:absolute;left:0;right:0;top:0;height:170px;background:linear-gradient(rgba(5,5,7,.92),transparent);pointer-events:none}
+#bug{position:absolute;left:110px;top:54px;width:196px}
+.cap{position:absolute;left:110px;bottom:92px;width:1500px;opacity:0}
+.cap h2{font:600 64px/1.08 var(--disp);letter-spacing:-.04em} .cap h2 b{font-weight:600;color:var(--gold2)}
+.cap.mid{left:0;right:0;width:auto;bottom:84px;text-align:center}
+#xh{position:absolute;top:0;bottom:0;width:1.5px;margin-left:-.75px;background:rgba(243,220,166,.8);opacity:0}
+#xd{position:absolute;width:15px;height:15px;margin:-7.5px 0 0 -7.5px;border-radius:50%;background:var(--z50);box-shadow:0 0 0 3px var(--z900),0 0 0 4.5px var(--gold);opacity:0}
+#xt{position:absolute;top:-6px;padding:9px 13px;border-radius:11px;background:var(--z860);box-shadow:inset 0 0 0 1px var(--z760),0 14px 30px -14px rgba(0,0,0,.9);white-space:nowrap;opacity:0;transform:translateX(16px)}
+#xt b{display:block;font:500 13px/1.2 "Geist",sans-serif;color:var(--z400)} #xt span{display:block;margin-top:3px;font:600 21px/1.1 var(--num);color:var(--z100)}
+/* 22 to 26: a quick tour of the menu: twelve real pages on a wall, a highlight sweeping across them in menu order */
+#tour{position:absolute;inset:0;opacity:0}
+#tour .tscr{position:absolute;inset:0;background:rgba(5,6,10,.88)}
+#tour .wall{position:absolute;inset:0;transform-origin:50% 42%}
+.tt{position:absolute;width:404px;opacity:0;transform-origin:50% 60%}
+.tt span{display:block;height:31px;font:500 19px/1 "Geist",sans-serif;letter-spacing:.005em;color:var(--z400);white-space:nowrap}
+.tt span b{font-weight:600;color:var(--z100)}
+.tt i{display:block;width:404px;height:227px;border-radius:13px;filter:brightness(1.42) contrast(1.04) saturate(1.08);background-color:var(--z900);background-size:cover;background-position:left top;box-shadow:0 0 0 1px rgba(255,255,255,.10),0 26px 50px -26px rgba(0,0,0,.95)}
+.tt em{position:absolute;left:-3px;top:28px;width:410px;height:233px;border-radius:16px;box-shadow:0 0 0 2px var(--gold2),0 0 0 6px rgba(231,194,122,.16);opacity:0}
+</style></head><body>
+<div id="bg"></div>
+<canvas id="cv"></canvas>
+
+<section class="scene" id="cover" style="z-index:60;background:#05060a;opacity:0"><div class="lgw" style="left:360px;top:371px;width:1200px;height:338px"><img id="cvi" alt="OneView"></div></section>
+
+<section class="scene" id="s0"><div id="s0d" style="position:absolute;inset:0;background:#05060a;opacity:0"></div><div class="lgw" id="lg0"><img id="lg0i" alt="OneView"><div class="shine"></div></div></section>
+
+<section class="scene" id="s1"><div id="scr1"></div>
+  <div class="capc" data-a="6.0" data-b="8.5">Every second, markets move.</div>
+  <div class="capc" data-a="8.9" data-b="11.4">Every movement <b>tells a story.</b></div>
+</section>
+
+<section class="scene" id="s2">
+  <div id="world"><div id="dash"><div id="sweep"></div></div></div>
+  <div id="topscrim"></div><div id="capscrim"></div>
+  <div id="tour"><div class="tscr"></div><div class="wall" id="twall"></div></div>
+  <img id="bug" alt="">
+  <div id="caps"></div>
+</section>
+
+<section class="scene" id="end">
+  <div class="lgw" id="lg4"><img id="lg4i" alt="OneView"><div class="shine"></div></div>
+  <div class="stm"><span>See the Market.</span><span>Understand the Risk.</span><span>Trade with Clarity.</span></div>
+  <div class="rule"></div><div class="dots"><i></i><i></i><i></i></div>
+  <p class="fine">Information, not advice.</p>
+</section>
+
+<div id="vig"></div><div id="flash"></div><div id="grain"></div><div id="blk"></div>

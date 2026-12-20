@@ -1,0 +1,85 @@
+TITLE
+OneView Clean: Signals, Trade Tracker and Checklist
+
+SHORT DESCRIPTION (first lines shown in the script list)
+A clean-chart signal tool. It prints BUY/SELL only when the trend turns and at least 3 of 5 independent checks agree, then follows the trade for you (stop, two targets, stop to break-even, exit) and explains the market in plain words in a side table.
+
+─────────────────────────────
+
+OVERVIEW
+OneView Clean keeps the chart uncluttered. Trend, higher-timeframe trend, market structure, momentum, buying versus selling volume, price location and key levels are all calculated in the background. The chart only shows what a trader acts on:
+• BUY / SELL labels, with the number of checks that agree (for example "BUY 4/5")
+• Trade marks: T1 ✓, T2 ✓ done, EXIT, STOP
+• One stop line, shown only while a trade is open
+• A side table that says what to do now in plain language
+
+It is built for traders who want one decision view instead of a stack of indicators, and it is written so that someone new to trading can follow it.
+
+HOW A SIGNAL IS BUILT
+1. Trigger: an ATR-based trend line (ATR length 10) flips direction. The Sensitivity setting (1 to 10) sets how far the line sits from price: higher sensitivity means a tighter line, and so more and earlier signals.
+2. Confirmation: at the moment of the flip, five checks are counted for that direction:
+   • Trend: the same trend line on a higher timeframe (4 hours by default), using its last closed bar.
+   • Structure: the direction of the last swing break (pivots of 20 bars). A close above the last swing high counts as bullish; a close below the last swing low counts as bearish.
+   • Momentum: a double-smoothed measure of where price sits in its recent 10-bar range, compared with its own 3-bar average (rising or falling).
+   • Buyers / sellers: an estimate of buying versus selling volume. Each lower-timeframe bar inside the chart bar counts as buying or selling by its direction. The check uses the slope of that day's cumulative delta over 5 bars. On symbols without volume it falls back to price versus a 50-period EMA.
+   • Price level: where price sits in the current swing range. Buys are not taken in the top 30% of the range, and sells are not taken in the bottom 30%.
+3. A BUY or SELL prints only when at least 3 of the 5 checks agree. You can raise this minimum in the settings. The label shows the score, so "BUY 5/5" had every check in agreement.
+
+Why these parts together: the trend flip gives the timing, and the five checks filter out flips that go against the bigger trend, against structure, against momentum, against the volume, or into the wrong end of the range. Each check measures something different (direction on a higher timeframe, swing structure, speed, participation, location), so agreement between them means more than any single one.
+
+HOW THE TRADE IS TRACKED
+• Entry: the close of the signal bar.
+• Stop: the trend line's level at entry. Risk (1R) is the distance from entry to stop.
+• Target 1 is at 1R and Target 2 at 2R.
+• When Target 1 is hit, the stop moves to the entry price, so from then on the trade cannot lose. The table says so.
+• The trade ends at Target 2, at the stop, or with an EXIT when price closes through a trailing stop (ATR 10 multiplied by the trend setting plus 1.5), meaning the trend has turned against the trade.
+• Only one trade is followed at a time; a new signal starts a new trade.
+
+THE SIDE TABLE
+• What to do: WAIT, BUY/SELL forming (wait for the candle to close), HOLD, EXIT forming (price is past the stop; the trade ends at the close unless it recovers), or how the last trade ended.
+• Trade: where it was entered, how long ago, where to get out, both targets (✓ when hit), and the profit or loss so far.
+• Volume now, Who is trading, Trend health and Volume says: see the next section.
+• Market: who is in control and how many of the five checks agree.
+• Bigger picture: the trend on 15m, 1H, 4H and Daily.
+• Checks: ✓ or ✗ for each of the five checks, for the side that is leading.
+• Ceiling above / floor below: the nearest level among yesterday's and last week's high and low, the recent swing high and low, and the latest untested buyers' and sellers' zones (the candle a swing break started from).
+• Price is: cheap, in the middle or expensive within the swing range.
+Choose "Compact" in the settings to keep only the top rows.
+
+VOLUME, IN PLAIN WORDS (information only)
+Four rows explain the volume behind the move. They do not change the signals, the stop or the targets.
+• Volume now: this candle's volume against a normal candle at the same time of day, averaged over about 20 sessions. While the candle is still open, the volume so far is projected to the full candle.
+  Under 70% = quiet, 70–130% = normal, 130–200% = building, 200–300% = heavy, over 300% = very heavy.
+• Who is trading: how far buying volume is ahead of selling volume in this candle, estimated from the smaller candles inside it. On 1-minute charts it comes from where the candle closed in its range. Within ±20% is an even fight.
+• Trend health (10 bars): volume on candles moving your way against volume on candles moving the other way. Over 1.3× = healthy, under 0.8× = weakening.
+• Volume 15m 1H 4H D: volume expansion on four timeframes. Each one's last finished candle is compared with its own 20-candle average: 100% = normal, ▲ = expanding (130% or more), ▼ = drying up (under 70%). "Expanding" means two or more timeframes are at 130% or more; "Drying up" means three or more are under 70%.
+• Volume says: one sentence that sums up the three rows (quiet, fading, pressure against you, absorption, very heavy volume, or on your side).
+Hover over any row for its explanation. In testing on 20 active names, volume on its own did not reliably predict whether a move continues; trend health gave a small edge. Treat these rows as context, not as signals.
+
+REAL TIME AND REPAINTING
+• Confirmed signals and trade marks are placed at the bar close and do not repaint.
+• While a bar is still open, a faded "BUY?" or "SELL?" label shows that a signal is forming, and the table says "wait for the candle to close". If the condition goes away before the close, the label disappears. You can switch this preview off.
+• Higher-timeframe values use the last closed higher-timeframe bar.
+
+ALERTS
+• Named alerts: OneView BUY, OneView SELL, OneView target 1, OneView exit / stop.
+• For bots and webhooks, create one alert on "Any alert() function call". Each message is JSON with the ticker, timeframe, signal (buy, sell, target1, target2, exit, stopped), score, price, stop and both targets.
+
+SETTINGS
+• Sensitivity, minimum confluence (1 to 5), higher timeframe, live-bar preview, trade marks.
+• Table position, Compact (default) or Full table, text size, stop line, optional entry and target lines.
+• Table look: see-through with an adjustable background opacity (30% by default, 0 = fully clear, 100 = solid) so the candles stay visible behind the table, or solid.
+• Colours, and the position of the OneView mark in the chart corner (or off).
+
+LIMITATIONS
+• The buyers/sellers check estimates volume direction from lower-timeframe bars. It is not bid/ask or tick data. The quality of the estimate depends on the symbol's volume data.
+• Targets at 1R and 2R are fixed multiples of the initial risk. They are not predictions of where price will go.
+• No combination of checks removes risk. Signals fail, especially in fast news-driven moves and in tight, choppy ranges.
+
+DISCLAIMER
+This script is an analysis tool for information and education only. It is not financial advice or a recommendation to buy or sell any security. Past signals do not guarantee future results. Test it on paper or with small size, and make your own decisions.
+
+─────────────────────────────
+
+SUGGESTED TAGS
+signals, trend, market structure, order flow, volume, trade management, stop loss, take profit, dashboard, non-repainting

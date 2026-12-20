@@ -1,0 +1,51 @@
+Subject: Your market desk: OneView, and the new Day Trader Zone
+
+ONEVIEW
+One screen for your daily stock work
+
+Hi,
+
+OneView is the market desk I built for my own trading, and I’d like you to use it alongside what we practise in class. It puts the things I check every day on one screen, in plain words, so the time goes into thinking and not into hunting for data.
+
+It was designed for the fundamentals first: what a company does and who it depends on, who is buying or selling it, when it reports, and what the wider market is doing around it. The reads sit beside the numbers they come from, so you can always see why.
+
+Open OneView: https://shayan001-cell.github.io/market-update/
+(Sign in with your email. No password.)
+
+WHAT IS INSIDE
+- Overview: The market in one look: the four big indexes, the mood, the vital signs and a map of the largest companies.
+- Watchlist: Your own names in one table, each read three ways: for a day trade, a swing trade and the long term. Chart, levels and your notes sit beside it.
+- Markets: The bigger picture, ten US themes split into sectors, every analysed stock, a volume scanner, and the earnings calendar.
+- Research: A company map built from SEC filings, insider and big-holder activity, hedge funds’ option bets, and an honest report card for any StockTwits trader you follow.
+- Intraday: A fresh read of the session every 15 minutes while the market is open.
+
+NEW: DAY TRADER ZONE
+This is new, and it is the part I most want you to try. The Day Trader Zone answers the questions a trader asks before every trade, in the order they should be asked. Pick a stock, pick how long you hold (30 minutes, 1 hour or 4 hours), and the whole page reads it for that length of trade.
+
+1. Is it a good time? Where the session is, how much of a normal day’s move is used, volume against normal, the next data release.
+2. Which way is it leaning? Three charts side by side: the bigger picture, your trade, and the timing chart. You see at once whether they agree.
+3. How far can it go? The usual move for your trade length in dollars, measured on the stock’s own history, with the next ceiling and floor.
+
+It works at every level:
+- New to trading: Stay on the Trade plan tab. Three steps, plain sentences, and a checklist that shows what lines up and what does not.
+- Getting comfortable: Open the Chart tab: candles sized to your trade, with every level named and marked in reach, a stretch or far.
+- Experienced: Volume by price, the day’s average with its bands, option levels on the index funds, sector strength and time-of-day statistics.
+
+SET UP YOUR WATCHLIST IN A MINUTE
+1. Open OneView and enter your email. There is no password and nothing to install.
+2. Choose Watchlist in the menu.
+3. Type a ticker or a company name in the box and press Enter. Stocks, ETFs and crypto all work.
+4. Click any name to see its chart, its levels and the three reads. Add a note so you remember what you were watching for.
+
+A SIMPLE DAILY ROUTINE
+- Before the open: Overview for the market’s mood, then your Watchlist for what changed overnight.
+- During the session: Day Trader Zone on the one or two names you are working on.
+- After the close: Research on anything that caught your eye: who owns it, who is buying, when it reports.
+
+Use it every day for a week and bring your questions to class. Tell me what is confusing or missing: I am still building it, and what you find hard is exactly what I want to fix.
+
+Shayan
+
+Open OneView: https://shayan001-cell.github.io/market-update/
+
+OneView describes the market; it does not tell anyone what to buy or sell. It is information and education, not financial advice. You are getting this note because you are part of my Trading Framework workshop. Reply “stop” and I will not email you about OneView again.

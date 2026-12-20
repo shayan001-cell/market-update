@@ -1,0 +1,375 @@
+// This Pine Script® code is subject to the terms of the Mozilla Public License 2.0 at https://mozilla.org/MPL/2.0/
+// © OneView. Original code. Information only, not financial advice.
+//@version=6
+indicator("OneView Price Action Concepts", shorttitle = "OV PAC", overlay = true, max_lines_count = 500, max_labels_count = 500, max_boxes_count = 500, max_bars_back = 1000)
+
+// ═══════════════════════════════ Inputs ═══════════════════════════════
+string G_MS = "Market structure"
+bool   iInt     = input.bool(true, "Internal structure", group = G_MS, inline = "i")
+int    iIntLen  = input.int(5, "length", minval = 2, maxval = 20, group = G_MS, inline = "i")
+bool   iSwg     = input.bool(true, "Swing structure", group = G_MS, inline = "s")
+int    iSwgLen  = input.int(25, "length", minval = 8, maxval = 100, group = G_MS, inline = "s")
+string iShow    = input.string("BOS + CHoCH", "Show", options = ["BOS + CHoCH", "CHoCH only", "BOS only"], group = G_MS)
+bool   iPoints  = input.bool(true, "Swing points (HH / HL / LH / LL)", group = G_MS)
+
+string G_OB = "Order blocks"
+bool   iOB      = input.bool(true, "Order blocks", group = G_OB, inline = "ob")
+int    iOBn     = input.int(3, "show last", minval = 1, maxval = 10, group = G_OB, inline = "ob")
+string iOBfrom  = input.string("Swing", "Built from", options = ["Swing", "Internal"], group = G_OB)
+bool   iBreaker = input.bool(true, "Keep broken blocks as breaker blocks", group = G_OB)
+
+string G_FV = "Imbalances"
+bool   iFvg     = input.bool(true, "Fair value gaps", group = G_FV, inline = "f")
+int    iFvgN    = input.int(6, "show last", minval = 1, maxval = 30, group = G_FV, inline = "f")
+float  iFvgThr  = input.float(0.15, "Minimum gap (x ATR)", minval = 0.0, step = 0.05, group = G_FV)
+
+string G_LQ = "Liquidity"
+bool   iEq      = input.bool(true, "Equal highs / lows", group = G_LQ, inline = "e")
+float  iEqThr   = input.float(0.15, "tolerance (x ATR)", minval = 0.01, step = 0.01, group = G_LQ, inline = "e")
+bool   iSweep   = input.bool(true, "Liquidity sweeps", group = G_LQ)
+
+string G_ZN = "Zones and levels"
+bool   iPD      = input.bool(true, "Premium / discount zones", group = G_ZN)
+bool   iPDay    = input.bool(true, "Previous day high / low", group = G_ZN, inline = "l")
+bool   iPWeek   = input.bool(true, "Previous week", group = G_ZN, inline = "l")
+bool   iPMonth  = input.bool(false, "Previous month", group = G_ZN, inline = "l")
+
+string G_VP = "Volume profile"
+bool   iVP      = input.bool(true, "Volume profile (recent bars)", group = G_VP, inline = "v")
+int    iVPbars  = input.int(200, "bars", minval = 50, maxval = 900, group = G_VP, inline = "v")
+int    iVProws  = input.int(24, "Rows", minval = 8, maxval = 60, group = G_VP, inline = "v2")
+int    iVPw     = input.int(40, "width (bars)", minval = 10, maxval = 150, group = G_VP, inline = "v2")
+
+string G_C = "Colours"
+color cBull = input.color(#2BD99F, "Bullish", group = G_C, inline = "c")
+color cBear = input.color(#FF5C7A, "Bearish", group = G_C, inline = "c")
+color cNeu  = input.color(#9AA0AA, "Neutral", group = G_C, inline = "c")
+color cVP   = input.color(#5B8CFF, "Profile", group = G_C, inline = "c")
+
+float atr = ta.atr(200)
+float atr14 = ta.atr(14)
+
+// ═══════════════════════════════ Market structure ═══════════════════════════════
+type Pivot
+    float price
+    int   bar
+    bool  crossed = true
+
+// Returns: bull break, bear break, was it a change of character, broken level, bar the level came from,
+// the live (unbroken) swing high and low, and the latest swing high/low with their bars.
+structure(int len, bool show, bool swing) =>
+    var Pivot top = Pivot.new(na, na, true)
+    var Pivot btm = Pivot.new(na, na, true)
+    var float prevTop = na
+    var float prevBtm = na
+    var int trend = 0
+    float ph = ta.pivothigh(high, len, len)
+    float pl = ta.pivotlow(low, len, len)
+    if not na(ph)
+        if swing and iPoints and show
+            string t = na(prevTop) ? "H" : ph > prevTop ? "HH" : "LH"
+            label.new(bar_index - len, ph, t, style = label.style_label_down, color = color.new(cNeu, 100), textcolor = t == "HH" ? cBull : cBear, size = size.tiny)
+        prevTop := ph
+        top.price := ph
+        top.bar := bar_index - len
+        top.crossed := false
+    if not na(pl)
+        if swing and iPoints and show
+            string t = na(prevBtm) ? "L" : pl < prevBtm ? "LL" : "HL"
+            label.new(bar_index - len, pl, t, style = label.style_label_up, color = color.new(cNeu, 100), textcolor = t == "HL" ? cBull : cBear, size = size.tiny)
+        prevBtm := pl
+        btm.price := pl
+        btm.bar := bar_index - len
+        btm.crossed := false
+    bool  bullB = false
+    bool  bearB = false
+    bool  choch = false
+    float lvl   = na
+    int   from  = na
+    if not top.crossed and close > top.price
+        choch := trend < 0
+        bullB := true
+        lvl := top.price
+        from := top.bar
+        top.crossed := true
+        trend := 1
+    if not btm.crossed and close < btm.price
+        choch := trend > 0
+        bearB := true
+        lvl := btm.price
+        from := btm.bar
+        btm.crossed := true
+        trend := -1
+    bool wanted = iShow == "BOS + CHoCH" or (iShow == "CHoCH only" and choch) or (iShow == "BOS only" and not choch)
+    if show and wanted and (bullB or bearB)
+        color c = bullB ? cBull : cBear
+        line.new(from, lvl, bar_index, lvl, color = swing ? c : color.new(c, 30), style = swing ? line.style_solid : line.style_dashed, width = swing ? 2 : 1)
+        label.new(int(math.avg(from, bar_index)), lvl, choch ? "CHoCH" : "BOS", style = bullB ? label.style_label_down : label.style_label_up,
+             color = color.new(c, 100), textcolor = c, size = swing ? size.small : size.tiny)
+    [bullB, bearB, choch, lvl, from, trend, top.crossed ? na : top.price, btm.crossed ? na : btm.price, prevTop, top.bar, prevBtm, btm.bar]
+
+[iBull, iBear, iChoch, iLvl, iFrom, iTrend, iLiveTop, iLiveBtm, iTop, iTopBar, iBtm, iBtmBar] = structure(iIntLen, iInt, false)
+[sBull, sBear, sChoch, sLvl, sFrom, sTrend, sLiveTop, sLiveBtm, sTop, sTopBar, sBtm, sBtmBar] = structure(iSwgLen, iSwg, true)
+
+// ═══════════════════════════════ Order blocks ═══════════════════════════════
+// On a break, the block is the last candle against the move inside the leg that broke: the lowest candle
+// before a bullish break, the highest before a bearish one.
+findOB(bool bull, int from) =>
+    int n = math.max(1, math.min(bar_index - from, 300))
+    int bi = 1
+    float best = bull ? low[1] : high[1]
+    for i = 1 to n
+        if bull ? low[i] < best : high[i] > best
+            best := bull ? low[i] : high[i]
+            bi := i
+    [high[bi], low[bi], bar_index - bi]
+
+var array<box> bullOB = array.new<box>()
+var array<box> bearOB = array.new<box>()
+var array<box> brk    = array.new<box>()   // breaker blocks
+var array<bool> brkBull = array.new<bool>() // true = a broken bearish block, now support
+
+bool obBullBreak = iOBfrom == "Swing" ? sBull : iBull
+bool obBearBreak = iOBfrom == "Swing" ? sBear : iBear
+int  obFrom      = iOBfrom == "Swing" ? sFrom : iFrom
+bool newBullOB = false
+bool newBearOB = false
+
+if iOB and obBullBreak and not na(obFrom)
+    [t, b, x] = findOB(true, obFrom)
+    bullOB.push(box.new(x, t, bar_index + 10, b, border_color = color.new(cBull, 40), bgcolor = color.new(cBull, 85), text = "Bull OB", text_size = size.tiny, text_color = color.new(cBull, 20), text_halign = text.align_right))
+    newBullOB := true
+    if bullOB.size() > iOBn
+        box.delete(bullOB.shift())
+if iOB and obBearBreak and not na(obFrom)
+    [t, b, x] = findOB(false, obFrom)
+    bearOB.push(box.new(x, t, bar_index + 10, b, border_color = color.new(cBear, 40), bgcolor = color.new(cBear, 85), text = "Bear OB", text_size = size.tiny, text_color = color.new(cBear, 20), text_halign = text.align_right))
+    newBearOB := true
+    if bearOB.size() > iOBn
+        box.delete(bearOB.shift())
+
+if bullOB.size() > 0
+    for i = bullOB.size() - 1 to 0
+        box bx = bullOB.get(i)
+        if close < box.get_bottom(bx)
+            bullOB.remove(i)
+            if iBreaker
+                box.set_bgcolor(bx, color.new(cBear, 90))
+                box.set_border_color(bx, color.new(cBear, 50))
+                box.set_border_style(bx, line.style_dashed)
+                box.set_text(bx, "Breaker")
+                box.set_text_color(bx, color.new(cBear, 20))
+                brk.push(bx)
+                brkBull.push(false)
+            else
+                box.delete(bx)
+        else
+            box.set_right(bx, bar_index + 10)
+if bearOB.size() > 0
+    for i = bearOB.size() - 1 to 0
+        box bx = bearOB.get(i)
+        if close > box.get_top(bx)
+            bearOB.remove(i)
+            if iBreaker
+                box.set_bgcolor(bx, color.new(cBull, 90))
+                box.set_border_color(bx, color.new(cBull, 50))
+                box.set_border_style(bx, line.style_dashed)
+                box.set_text(bx, "Breaker")
+                box.set_text_color(bx, color.new(cBull, 20))
+                brk.push(bx)
+                brkBull.push(true)
+            else
+                box.delete(bx)
+        else
+            box.set_right(bx, bar_index + 10)
+if brk.size() > 0
+    for i = brk.size() - 1 to 0
+        box bx = brk.get(i)
+        bool sup = brkBull.get(i)
+        if (sup and close < box.get_bottom(bx)) or (not sup and close > box.get_top(bx)) or brk.size() - i > iOBn * 2
+            box.delete(bx)
+            brk.remove(i)
+            brkBull.remove(i)
+        else
+            box.set_right(bx, bar_index + 10)
+
+// ═══════════════════════════════ Fair value gaps ═══════════════════════════════
+bool bullF = low > high[2] and close[1] > high[2] and (low - high[2]) >= atr14 * iFvgThr
+bool bearF = high < low[2] and close[1] < low[2] and (low[2] - high) >= atr14 * iFvgThr
+var array<box> fvgUp = array.new<box>()
+var array<box> fvgDn = array.new<box>()
+if iFvg and bullF and barstate.isconfirmed
+    fvgUp.push(box.new(bar_index - 2, low, bar_index + 5, high[2], border_color = color.new(cBull, 100), bgcolor = color.new(cBull, 80), text = "FVG", text_size = size.tiny, text_color = color.new(cBull, 30), text_halign = text.align_right))
+    if fvgUp.size() > iFvgN
+        box.delete(fvgUp.shift())
+if iFvg and bearF and barstate.isconfirmed
+    fvgDn.push(box.new(bar_index - 2, low[2], bar_index + 5, high, border_color = color.new(cBear, 100), bgcolor = color.new(cBear, 80), text = "FVG", text_size = size.tiny, text_color = color.new(cBear, 30), text_halign = text.align_right))
+    if fvgDn.size() > iFvgN
+        box.delete(fvgDn.shift())
+if fvgUp.size() > 0
+    for i = fvgUp.size() - 1 to 0
+        box bx = fvgUp.get(i)
+        if low <= box.get_bottom(bx)
+            box.delete(bx)
+            fvgUp.remove(i)
+        else
+            box.set_right(bx, bar_index + 5)
+if fvgDn.size() > 0
+    for i = fvgDn.size() - 1 to 0
+        box bx = fvgDn.get(i)
+        if high >= box.get_top(bx)
+            box.delete(bx)
+            fvgDn.remove(i)
+        else
+            box.set_right(bx, bar_index + 5)
+
+// ═══════════════════════════════ Liquidity: equal highs / lows and sweeps ═══════════════════════════════
+float eph = ta.pivothigh(high, 3, 3)
+float epl = ta.pivotlow(low, 3, 3)
+var float lastEph = na
+var int   lastEphBar = na
+var float lastEpl = na
+var int   lastEplBar = na
+bool eqh = false
+bool eql = false
+if not na(eph)
+    if iEq and not na(lastEph) and math.abs(eph - lastEph) < atr14 * iEqThr
+        line.new(lastEphBar, lastEph, bar_index - 3, eph, color = color.new(cBear, 20), style = line.style_dotted)
+        label.new(int(math.avg(lastEphBar, bar_index - 3)), math.max(eph, lastEph), "EQH", style = label.style_label_down, color = color.new(cBear, 100), textcolor = cBear, size = size.tiny)
+        eqh := true
+    lastEph := eph
+    lastEphBar := bar_index - 3
+if not na(epl)
+    if iEq and not na(lastEpl) and math.abs(epl - lastEpl) < atr14 * iEqThr
+        line.new(lastEplBar, lastEpl, bar_index - 3, epl, color = color.new(cBull, 20), style = line.style_dotted)
+        label.new(int(math.avg(lastEplBar, bar_index - 3)), math.min(epl, lastEpl), "EQL", style = label.style_label_up, color = color.new(cBull, 100), textcolor = cBull, size = size.tiny)
+        eql := true
+    lastEpl := epl
+    lastEplBar := bar_index - 3
+
+// A sweep: price trades through an unbroken swing level and closes back on the other side.
+bool sweepHi = iSweep and not na(sLiveTop) and high > sLiveTop and close < sLiveTop
+bool sweepLo = iSweep and not na(sLiveBtm) and low < sLiveBtm and close > sLiveBtm
+plotshape(sweepHi, "Sweep of a swing high", shape.xcross, location.abovebar, cBear, size = size.tiny, text = "sweep", textcolor = cBear)
+plotshape(sweepLo, "Sweep of a swing low", shape.xcross, location.belowbar, cBull, size = size.tiny, text = "sweep", textcolor = cBull)
+
+// ═══════════════════════════════ Premium / discount ═══════════════════════════════
+var float tTop = na
+var int   tTopBar = na
+var float tBtm = na
+var int   tBtmBar = na
+if sTopBar != sTopBar[1] and not na(sTop)
+    tTop := sTop
+    tTopBar := sTopBar
+if sBtmBar != sBtmBar[1] and not na(sBtm)
+    tBtm := sBtm
+    tBtmBar := sBtmBar
+if not na(tTop) and high > tTop
+    tTop := high
+    tTopBar := bar_index
+if not na(tBtm) and low < tBtm
+    tBtm := low
+    tBtmBar := bar_index
+
+var box pBox = na
+var box eBox = na
+var box dBox = na
+if iPD and barstate.islast and not na(tTop) and not na(tBtm)
+    box.delete(pBox)
+    box.delete(eBox)
+    box.delete(dBox)
+    float rng = tTop - tBtm
+    int   lft = math.min(tTopBar, tBtmBar)
+    float mid = tBtm + rng / 2
+    pBox := box.new(lft, tTop, bar_index + 10, tTop - rng * 0.05, border_color = na, bgcolor = color.new(cBear, 88), text = "Premium", text_size = size.tiny, text_color = color.new(cBear, 20), text_halign = text.align_right)
+    eBox := box.new(lft, mid + rng * 0.025, bar_index + 10, mid - rng * 0.025, border_color = na, bgcolor = color.new(cNeu, 88), text = "Equilibrium", text_size = size.tiny, text_color = cNeu, text_halign = text.align_right)
+    dBox := box.new(lft, tBtm + rng * 0.05, bar_index + 10, tBtm, border_color = na, bgcolor = color.new(cBull, 88), text = "Discount", text_size = size.tiny, text_color = color.new(cBull, 20), text_halign = text.align_right)
+
+// ═══════════════════════════════ Previous day / week / month levels ═══════════════════════════════
+[pdh, pdl] = request.security(syminfo.tickerid, "D", [high[1], low[1]], lookahead = barmerge.lookahead_on)
+[pwh, pwl] = request.security(syminfo.tickerid, "W", [high[1], low[1]], lookahead = barmerge.lookahead_on)
+[pmh, pml] = request.security(syminfo.tickerid, "M", [high[1], low[1]], lookahead = barmerge.lookahead_on)
+
+drawLevel(bool show, float price, string txt, color c) =>
+    var line  ln = na
+    var label lb = na
+    if show and barstate.islast and not na(price)
+        line.delete(ln)
+        label.delete(lb)
+        ln := line.new(bar_index - 30, price, bar_index + 12, price, color = c, style = line.style_dashed)
+        lb := label.new(bar_index + 12, price, txt, style = label.style_label_left, color = color.new(c, 100), textcolor = c, size = size.tiny)
+
+drawLevel(iPDay, pdh, "PDH", color.new(cNeu, 0))
+drawLevel(iPDay, pdl, "PDL", color.new(cNeu, 0))
+drawLevel(iPWeek, pwh, "PWH", color.new(#E8BD68, 0))
+drawLevel(iPWeek, pwl, "PWL", color.new(#E8BD68, 0))
+drawLevel(iPMonth, pmh, "PMH", color.new(#C08CFF, 0))
+drawLevel(iPMonth, pml, "PML", color.new(#C08CFF, 0))
+
+// ═══════════════════════════════ Volume profile of the recent bars ═══════════════════════════════
+float vpHi = ta.highest(high, iVPbars)
+float vpLo = ta.lowest(low, iVPbars)
+var array<box> vpBoxes = array.new<box>()
+var line vpPoc = na
+if iVP and barstate.islast and vpHi > vpLo
+    for b in vpBoxes
+        box.delete(b)
+    vpBoxes.clear()
+    line.delete(vpPoc)
+    int   n    = math.min(iVPbars, bar_index + 1)
+    float step = (vpHi - vpLo) / iVProws
+    array<float> vols = array.new<float>(iVProws, 0.0)
+    for i = 0 to n - 1
+        int r = math.max(0, math.min(iVProws - 1, int((hlc3[i] - vpLo) / step)))
+        vols.set(r, vols.get(r) + nz(volume[i]))
+    float mx = vols.max()
+    if mx > 0
+        int poc = vols.indexof(mx)
+        float total = vols.sum()
+        int up = poc
+        int dn = poc
+        float acc = vols.get(poc)
+        while acc < total * 0.7 and (up < iVProws - 1 or dn > 0)
+            float vUp = up < iVProws - 1 ? vols.get(up + 1) : -1.0
+            float vDn = dn > 0 ? vols.get(dn - 1) : -1.0
+            if vUp >= vDn
+                up += 1
+                acc += vUp
+            else
+                dn -= 1
+                acc += vDn
+        int x0 = bar_index + 20
+        for r = 0 to iVProws - 1
+            float v = vols.get(r)
+            int w = math.max(1, int(math.round(iVPw * v / mx)))
+            bool inVA = r >= dn and r <= up
+            vpBoxes.push(box.new(x0, vpLo + step * (r + 1), x0 + w, vpLo + step * r, border_color = color.new(cVP, 100),
+                 bgcolor = r == poc ? color.new(#E8BD68, 20) : inVA ? color.new(cVP, 45) : color.new(cVP, 78)))
+        float pocPx = vpLo + step * (poc + 0.5)
+        vpPoc := line.new(bar_index - n + 1, pocPx, x0 + iVPw, pocPx, color = color.new(#E8BD68, 20), style = line.style_dotted)
+
+// ═══════════════════════════════ Alerts ═══════════════════════════════
+alertcondition(sBull and not sChoch, "Swing BOS up", "OneView PAC: bullish swing break of structure on {{ticker}} {{interval}}")
+alertcondition(sBear and not sChoch, "Swing BOS down", "OneView PAC: bearish swing break of structure on {{ticker}} {{interval}}")
+alertcondition(sBull and sChoch, "Swing CHoCH up", "OneView PAC: bullish swing change of character on {{ticker}} {{interval}}")
+alertcondition(sBear and sChoch, "Swing CHoCH down", "OneView PAC: bearish swing change of character on {{ticker}} {{interval}}")
+alertcondition(iBull and iChoch, "Internal CHoCH up", "OneView PAC: bullish internal change of character on {{ticker}} {{interval}}")
+alertcondition(iBear and iChoch, "Internal CHoCH down", "OneView PAC: bearish internal change of character on {{ticker}} {{interval}}")
+alertcondition(newBullOB, "New bullish order block", "OneView PAC: new bullish order block on {{ticker}} {{interval}}")
+alertcondition(newBearOB, "New bearish order block", "OneView PAC: new bearish order block on {{ticker}} {{interval}}")
+alertcondition(bullF, "Bullish FVG", "OneView PAC: bullish fair value gap on {{ticker}} {{interval}}")
+alertcondition(bearF, "Bearish FVG", "OneView PAC: bearish fair value gap on {{ticker}} {{interval}}")
+alertcondition(sweepHi, "Sweep of a swing high", "OneView PAC: swing high swept on {{ticker}} {{interval}}")
+alertcondition(sweepLo, "Sweep of a swing low", "OneView PAC: swing low swept on {{ticker}} {{interval}}")
+alertcondition(eqh or eql, "Equal highs / lows", "OneView PAC: equal highs or lows formed on {{ticker}} {{interval}}")
+
+f_json(string ev) =>
+    '{"source":"OneView PAC","ticker":"' + syminfo.ticker + '","tf":"' + timeframe.period + '","event":"' + ev + '","price":' + str.tostring(close) + '}'
+if sBull
+    alert(f_json(sChoch ? "swing_choch_up" : "swing_bos_up"), alert.freq_once_per_bar_close)
+if sBear
+    alert(f_json(sChoch ? "swing_choch_down" : "swing_bos_down"), alert.freq_once_per_bar_close)
+if sweepHi
+    alert(f_json("sweep_high"), alert.freq_once_per_bar_close)
+if sweepLo
+    alert(f_json("sweep_low"), alert.freq_once_per_bar_close)

@@ -1,0 +1,18 @@
+*OneView: a free market desk for your daily stock work*
+
+One screen that shows the company, the money behind it and how it is trading right now, in plain words.
+
+*What is inside*
+• Overview: the market in one look
+• Watchlist: your stocks, read for a day trade, a swing trade and the long term
+• Markets: themes, sectors, a volume scanner, earnings
+• Research: who owns a company and who is buying it
+
+*New: Day Trader Zone*
+Pick a stock and how long you hold (30 min, 1 hour, 4 hours). It answers three questions: is it a good time, which way is it leaning, how far can it go.
+
+*Start in a minute*
+https://shayan001-cell.github.io/market-update/
+Enter your email. No password, nothing to install, free.
+
+Information and education, not financial advice.

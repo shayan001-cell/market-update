@@ -1,0 +1,407 @@
+// This Pine Script® code is subject to the terms of the Mozilla Public License 2.0 at https://mozilla.org/MPL/2.0/
+// © OneView. Original code. Information only, not financial advice.
+//@version=6
+indicator("OneView Clean", shorttitle = "OV Clean", overlay = true, max_labels_count = 300, max_lines_count = 10, max_bars_back = 1000)
+
+// Everything is calculated in the background: trend, higher-timeframe trend, market structure and order blocks,
+// momentum, money and order flow, range location and key levels. The chart only shows the signals, and the side
+// table shows what matters now.
+
+// ═══════════════════════════════ Inputs ═══════════════════════════════
+string G_S = "Signals"
+float  iSens = input.float(5.0, "Sensitivity", minval = 1.0, maxval = 10.0, step = 0.5, group = G_S,
+     tooltip = "Higher = more and earlier signals. Lower = fewer, later ones.")
+int    iMin  = input.int(3, "Minimum confluence (out of 5)", minval = 1, maxval = 5, group = G_S,
+     tooltip = "A buy or sell prints only when at least this many of the five checks agree: higher-timeframe trend, market structure, momentum, order flow and price location.")
+bool   iLive = input.bool(true, "Show a forming signal on the live bar", group = G_S,
+     tooltip = "A faded label with a question mark while the bar is still open. It becomes a signal only if it holds at the close, so confirmed signals never repaint.")
+bool   iExit = input.bool(true, "Trade marks (T1, T2, EXIT, STOP)", group = G_S)
+string iHtf  = input.timeframe("240", "Higher timeframe", group = G_S)
+
+string G_V = "Display"
+bool   iTable = input.bool(true, "Side table", group = G_V, inline = "t")
+string iPos   = input.string("Middle right", "", options = ["Middle right", "Top right", "Bottom right", "Middle left", "Top left", "Bottom left"], group = G_V, inline = "t")
+string iRows  = input.string("Full", "Table", options = ["Full", "Compact"], group = G_V, inline = "r")
+string iTxt   = input.string("Small", "text", options = ["Tiny", "Small", "Normal"], group = G_V, inline = "r")
+bool   iStop  = input.bool(true, "Stop line while in a trade", group = G_V, inline = "l")
+bool   iPlan  = input.bool(false, "Entry and target lines", group = G_V, inline = "l")
+string iLogo  = input.string("Bottom right", "OneView logo", options = ["Bottom right", "Top right", "Bottom left", "Top left", "Off"], group = G_V)
+
+string G_C = "Colours"
+color cBull = input.color(#2BD99F, "Buy", group = G_C, inline = "c")
+color cBear = input.color(#FF5C7A, "Sell", group = G_C, inline = "c")
+color cNeu  = input.color(#9AA0AA, "Neutral", group = G_C, inline = "c")
+color cWarn = input.color(#E8BD68, "Caution", group = G_C, inline = "c")
+
+// ═══════════════════════════════ 1. Trend engine ═══════════════════════════════
+float factor = 1.0 + (10.0 - iSens) * 0.5
+[stLine, stDir] = ta.supertrend(factor, 10)
+bool upTrend = stDir < 0
+bool flipUp  = stDir < 0 and stDir[1] > 0
+bool flipDn  = stDir > 0 and stDir[1] < 0
+float atr10 = ta.atr(10)
+float atr14 = ta.atr(14)
+float ema50 = ta.ema(close, 50)
+
+f_dir() =>
+    [_l, _d] = ta.supertrend(3.0, 10)
+    _d[1]
+htfDir(simple string tf) => request.security(syminfo.tickerid, tf, f_dir(), lookahead = barmerge.lookahead_on)
+float dHtf = htfDir(iHtf)
+float d15  = htfDir("15")
+float d60  = htfDir("60")
+float d240 = htfDir("240")
+float dD   = htfDir("D")
+
+// ═══════════════════════════════ 2. Market structure and order blocks ═══════════════════════════════
+int SW = 20
+float ph = ta.pivothigh(high, SW, SW)
+float pl = ta.pivotlow(low, SW, SW)
+var float  swH = na
+var int    swHbar = na
+var bool   swHx = true
+var float  swL = na
+var int    swLbar = na
+var bool   swLx = true
+var int    sTrend = 0
+var string sLast = "none yet"
+var int    sLastBar = na
+var float  obBT = na   // demand zone (bullish order block) top / bottom
+var float  obBB = na
+var float  obST = na   // supply zone (bearish order block) top / bottom
+var float  obSB = na
+if not na(ph)
+    swH := ph
+    swHbar := bar_index - SW
+    swHx := false
+if not na(pl)
+    swL := pl
+    swLbar := bar_index - SW
+    swLx := false
+if not swHx and close > swH
+    sLast := sTrend < 0 ? "CHoCH" : "BOS"
+    sTrend := 1
+    swHx := true
+    sLastBar := bar_index
+    int n = math.max(1, math.min(bar_index - swHbar, 300))
+    float lo = low[1]
+    int bi = 1
+    for i = 1 to n
+        if low[i] < lo
+            lo := low[i]
+            bi := i
+    obBT := high[bi]
+    obBB := low[bi]
+if not swLx and close < swL
+    sLast := sTrend > 0 ? "CHoCH" : "BOS"
+    sTrend := -1
+    swLx := true
+    sLastBar := bar_index
+    int n = math.max(1, math.min(bar_index - swLbar, 300))
+    float hi = high[1]
+    int bi = 1
+    for i = 1 to n
+        if high[i] > hi
+            hi := high[i]
+            bi := i
+    obST := high[bi]
+    obSB := low[bi]
+if not na(obBB) and close < obBB
+    obBT := na
+    obBB := na
+if not na(obST) and close > obST
+    obST := na
+    obSB := na
+
+// Where price sits in the current swing range: 0 = bottom (cheap), 100 = top (expensive)
+var float rTop = na
+var float rBot = na
+if not na(ph)
+    rTop := ph
+if not na(pl)
+    rBot := pl
+rTop := na(rTop) ? na : math.max(rTop, high)
+rBot := na(rBot) ? na : math.min(rBot, low)
+float pdPct = na(rTop) or na(rBot) or rTop == rBot ? 50.0 : (close - rBot) / (rTop - rBot) * 100
+
+// ═══════════════════════════════ 3. Momentum ═══════════════════════════════
+float hi10 = ta.highest(high, 10)
+float lo10 = ta.lowest(low, 10)
+float mom  = ta.ema(ta.ema(close - math.avg(hi10, lo10), 10), 3)
+float rng  = ta.ema(ta.ema(hi10 - lo10, 10), 3)
+float hw   = rng == 0 ? 50.0 : math.max(0.0, math.min(100.0, 50 + 100 * mom / rng))
+float hwS  = ta.sma(hw, 3)
+
+// ═══════════════════════════════ 4. Order flow (buying vs selling volume from lower-timeframe bars) ═══════════════════════════════
+int tfs = timeframe.in_seconds()
+simple string ltf = tfs <= 300 ? "1" : tfs <= 3600 ? "5" : tfs <= 14400 ? "15" : tfs <= 86400 ? "60" : "240"
+[cA, oA, vA] = request.security_lower_tf(syminfo.tickerid, ltf, [close, open, volume])
+float buyV  = 0.0
+float sellV = 0.0
+int nIn = cA.size()
+if nIn > 0
+    float pc = nz(close[1], open)
+    for i = 0 to nIn - 1
+        float c = cA.get(i)
+        float o = oA.get(i)
+        float v = nz(vA.get(i))
+        float d = c > o ? 1.0 : c < o ? -1.0 : c > pc ? 1.0 : c < pc ? -1.0 : 0.0
+        if d > 0
+            buyV += v
+        else if d < 0
+            sellV += v
+        else
+            buyV += v / 2
+            sellV += v / 2
+        pc := c
+else if not na(volume)
+    buyV  := close >= open ? volume : 0.0
+    sellV := close >= open ? 0.0 : volume
+float delta = buyV - sellV
+float tot   = buyV + sellV
+float dPct  = tot > 0 ? delta / tot * 100 : 0.0
+bool  newDay = timeframe.change("D")
+var float cvd = 0.0
+cvd := (newDay ? 0.0 : cvd) + delta
+float cvdSlope = cvd - nz(cvd[5])
+float cumTot   = ta.cum(tot)
+bool  hasFlow  = cumTot > 0
+
+// ═══════════════════════════════ 5. The five checks ═══════════════════════════════
+bool vHtfL  = dHtf < 0
+bool vHtfS  = dHtf > 0
+bool vStrL  = sTrend > 0
+bool vStrS  = sTrend < 0
+bool vMomL  = hw > hwS
+bool vMomS  = hw < hwS
+bool vFlowL = hasFlow ? cvdSlope > 0 : close > ema50
+bool vFlowS = hasFlow ? cvdSlope < 0 : close < ema50
+bool vLocL  = pdPct < 70      // not buying at the top of the range
+bool vLocS  = pdPct > 30      // not selling at the bottom
+int scoreL = (vHtfL ? 1 : 0) + (vStrL ? 1 : 0) + (vMomL ? 1 : 0) + (vFlowL ? 1 : 0) + (vLocL ? 1 : 0)
+int scoreS = (vHtfS ? 1 : 0) + (vStrS ? 1 : 0) + (vMomS ? 1 : 0) + (vFlowS ? 1 : 0) + (vLocS ? 1 : 0)
+int bias   = scoreL - scoreS
+
+// ═══════════════════════════════ Signals ═══════════════════════════════
+bool buyRaw  = flipUp and scoreL >= iMin
+bool sellRaw = flipDn and scoreS >= iMin
+bool buySig  = buyRaw and barstate.isconfirmed
+bool sellSig = sellRaw and barstate.isconfirmed
+
+if buySig
+    label.new(bar_index, low, "BUY " + str.tostring(scoreL) + "/5", yloc = yloc.belowbar, style = label.style_label_up, color = cBull, textcolor = #0B0E14, size = size.small)
+if sellSig
+    label.new(bar_index, high, "SELL " + str.tostring(scoreS) + "/5", yloc = yloc.abovebar, style = label.style_label_down, color = cBear, textcolor = #0B0E14, size = size.small)
+// A forming signal on the live bar: drawn fresh on every tick and dropped if the condition goes away.
+if iLive and barstate.isrealtime and not barstate.isconfirmed
+    if buyRaw
+        label.new(bar_index, low, "BUY? " + str.tostring(scoreL) + "/5", yloc = yloc.belowbar, style = label.style_label_up, color = color.new(cBull, 65), textcolor = color.white, size = size.small)
+    if sellRaw
+        label.new(bar_index, high, "SELL? " + str.tostring(scoreS) + "/5", yloc = yloc.abovebar, style = label.style_label_down, color = color.new(cBear, 65), textcolor = color.white, size = size.small)
+
+// ═══════════════════════════════ Trade tracking: in, stop, targets, out ═══════════════════════════════
+float trailMult = factor + 1.5
+float tLong  = close - atr10 * trailMult
+float tShort = close + atr10 * trailMult
+var float trail = na
+if flipUp or (upTrend and na(trail))
+    trail := tLong
+else if flipDn or (not upTrend and na(trail))
+    trail := tShort
+else
+    trail := upTrend ? math.max(trail, tLong) : math.min(trail, tShort)
+
+var int    tDir    = 0        // 1 = in a buy, -1 = in a sell
+var float  tEntry  = na
+var float  tStop   = na
+var float  tT1     = na
+var float  tT2     = na
+var bool   tT1Hit  = false
+var string tState  = "none"   // none, open, closed
+var string tResult = ""       // how the last trade ended
+var float  tExit   = na
+var int    tBar    = na
+var int    tEndBar = na
+var int    tScore  = 0
+bool evT1 = false
+bool evT2 = false
+bool evStop = false
+bool evExit = false
+if buySig or sellSig
+    tDir    := buySig ? 1 : -1
+    tEntry  := close
+    tStop   := stLine
+    float risk = math.max(math.abs(close - stLine), syminfo.mintick)
+    tT1     := close + tDir * risk
+    tT2     := close + tDir * risk * 2
+    tT1Hit  := false
+    tState  := "open"
+    tResult := ""
+    tExit   := na
+    tBar    := bar_index
+    tEndBar := na
+    tScore  := buySig ? scoreL : scoreS
+else if tState == "open"
+    bool stopHit = tDir == 1 ? low <= tStop : high >= tStop
+    bool t2Hit   = tDir == 1 ? high >= tT2 : low <= tT2
+    bool t1Hit   = tDir == 1 ? high >= tT1 : low <= tT1
+    if stopHit
+        tState  := "closed"
+        tResult := tT1Hit ? "Closed at entry after target 1" : "Stopped out"
+        tExit   := tStop
+        tEndBar := bar_index
+        evStop  := not tT1Hit
+        evExit  := tT1Hit
+    else if t2Hit
+        tState  := "closed"
+        tResult := "Target 2 reached, trade done"
+        tExit   := tT2
+        tEndBar := bar_index
+        evT2    := true
+    else if t1Hit and not tT1Hit
+        tT1Hit := true
+        tStop  := tEntry            // lock it in: from here the trade cannot lose
+        evT1   := true
+    else if barstate.isconfirmed and (tDir == 1 ? close < trail : close > trail)
+        tState  := "closed"
+        tResult := "Exited: the trend turned"
+        tExit   := close
+        tEndBar := bar_index
+        evExit  := true
+bool  inTrade = tState == "open"
+float pnlPct  = na(tEntry) ? na : ((inTrade ? close : tExit) - tEntry) / tEntry * 100 * tDir
+
+if iExit
+    if evT1
+        label.new(bar_index, tDir == 1 ? high : low, "T1 ✓", yloc = tDir == 1 ? yloc.abovebar : yloc.belowbar, style = label.style_none, textcolor = cBull, size = size.small)
+    if evT2
+        label.new(bar_index, tDir == 1 ? high : low, "T2 ✓ done", yloc = tDir == 1 ? yloc.abovebar : yloc.belowbar, style = label.style_none, textcolor = cBull, size = size.small)
+    if evStop
+        label.new(bar_index, tDir == 1 ? low : high, "STOP", yloc = tDir == 1 ? yloc.belowbar : yloc.abovebar, style = tDir == 1 ? label.style_label_up : label.style_label_down, color = color.new(cBear, 30), textcolor = color.white, size = size.tiny)
+    if evExit
+        label.new(bar_index, tDir == 1 ? high : low, "EXIT", yloc = tDir == 1 ? yloc.abovebar : yloc.belowbar, style = tDir == 1 ? label.style_label_down : label.style_label_up, color = color.new(cNeu, 20), textcolor = #0B0E14, size = size.tiny)
+
+// The one line on the chart: where to get out, only while in a trade.
+float stopLine = inTrade ? (tDir == 1 ? math.max(tStop, trail) : math.min(tStop, trail)) : na
+plot(iStop ? stopLine : na, "Stop (get out here)", tDir == 1 ? color.new(cBull, 25) : color.new(cBear, 25), 2, plot.style_linebr, display = display.pane)
+
+var line lE  = na
+var line lT1 = na
+var line lT2 = na
+if barstate.islast
+    line.delete(lE)
+    line.delete(lT1)
+    line.delete(lT2)
+    if iPlan and inTrade
+        lE  := line.new(tBar, tEntry, bar_index + 8, tEntry, color = color.new(cNeu, 20), style = line.style_dashed)
+        lT1 := line.new(tBar, tT1, bar_index + 8, tT1, color = color.new(cBull, 30), style = line.style_dotted)
+        lT2 := line.new(tBar, tT2, bar_index + 8, tT2, color = color.new(cBull, 10), style = line.style_dotted)
+
+// ═══════════════════════════════ Key levels ═══════════════════════════════
+[pdh, pdl] = request.security(syminfo.tickerid, "D", [high[1], low[1]], lookahead = barmerge.lookahead_on)
+[pwh, pwl] = request.security(syminfo.tickerid, "W", [high[1], low[1]], lookahead = barmerge.lookahead_on)
+
+f_near(array<float> lv, array<string> nm, bool above) =>
+    float best = na
+    string bn = ""
+    for [i, p] in lv
+        if not na(p) and (above ? p > close : p < close)
+            if na(best) or math.abs(p - close) < math.abs(best - close)
+                best := p
+                bn := nm.get(i)
+    [best, bn]
+
+// ═══════════════════════════════ Side table ═══════════════════════════════
+string tablePos = iPos == "Middle right" ? position.middle_right : iPos == "Top right" ? position.top_right : iPos == "Bottom right" ? position.bottom_right : iPos == "Middle left" ? position.middle_left : iPos == "Top left" ? position.top_left : position.bottom_left
+string ts = iTxt == "Tiny" ? size.tiny : iTxt == "Normal" ? size.normal : size.small
+var table tb = table.new(tablePos, 2, 13, bgcolor = color.new(#0B0E14, 6), frame_color = color.new(#2A2E39, 0), frame_width = 1, border_color = color.new(#161A22, 0), border_width = 1)
+
+row(int r, string k, string v, color vc) =>
+    table.cell(tb, 0, r, k, text_color = color.new(#8B93A1, 0), text_size = ts, text_halign = text.align_left)
+    table.cell(tb, 1, r, v, text_color = vc, text_size = ts, text_halign = text.align_right)
+
+f_arrow(float d) => na(d) ? "·" : d < 0 ? "▲" : "▼"
+f_px(float p) => na(p) ? "–" : str.tostring(p, format.mintick)
+f_ck(bool up, bool okUp, bool okDn, string nm) => ((up ? okUp : okDn) ? "✓ " : "✗ ") + nm
+f_ago(int b) => na(b) ? "" : bar_index - b == 0 ? "this bar" : str.tostring(bar_index - b) + " bars ago"
+
+if iTable and barstate.islast
+    table.clear(tb, 0, 0, 1, 12)
+    string tfTxt = timeframe.isintraday ? (tfs < 3600 ? str.tostring(tfs / 60) + "m" : str.tostring(tfs / 3600) + "h") : timeframe.period
+    table.cell(tb, 0, 0, "OneView", text_color = color.white, text_size = ts, text_halign = text.align_left)
+    table.cell(tb, 1, 0, syminfo.ticker + " · " + tfTxt + (barstate.isrealtime ? "  ● live" : ""), text_color = barstate.isrealtime ? cBull : cNeu, text_size = ts, text_halign = text.align_right)
+
+    // 1. What to do now, in plain words
+    bool forming = (buyRaw or sellRaw) and barstate.isrealtime and not barstate.isconfirmed
+    bool justClosed = tState == "closed" and not na(tEndBar) and bar_index - tEndBar <= 3
+    string todo = forming ? (buyRaw ? "BUY forming · wait for the candle to close" : "SELL forming · wait for the candle to close")
+         : inTrade ? (tT1Hit ? "HOLD · target 1 hit, stop moved to entry" : (tDir == 1 ? "HOLD the buy" : "HOLD the sell"))
+         : justClosed ? str.upper(tResult)
+         : "WAIT · no trade right now"
+    color todoCol = forming ? cWarn : inTrade ? (tDir == 1 ? cBull : cBear) : justClosed ? (str.contains(tResult, "Stopped") ? cBear : cNeu) : cNeu
+    table.cell(tb, 0, 1, "What to do", text_color = color.white, text_size = ts, text_halign = text.align_left)
+    table.cell(tb, 1, 1, todo, text_color = #0B0E14, bgcolor = todoCol, text_size = ts, text_halign = text.align_center)
+
+    // 2. The trade, tracked
+    string side = tDir == 1 ? "Bought" : "Sold"
+    row(2, "Trade", tDir == 0 ? "none yet" : side + " at " + f_px(tEntry) + " · " + f_ago(tBar), tDir == 0 ? cNeu : color.white)
+    row(3, "Get out if price hits", inTrade ? f_px(stopLine) + (tT1Hit ? "  (at entry: no loss)" : "") : "–", inTrade ? cBear : cNeu)
+    row(4, "Targets", tDir == 0 ? "–" : "1st " + f_px(tT1) + (tT1Hit ? " ✓" : "") + "   2nd " + f_px(tT2) + (str.contains(tResult, "Target 2") ? " ✓" : ""), cBull)
+    string pnlTxt = na(pnlPct) ? "–" : (pnlPct >= 0 ? "+" : "") + str.tostring(pnlPct, "#.##") + "%" + (inTrade ? " so far" : " · " + tResult)
+    row(5, inTrade ? "Profit / loss" : "Last trade", pnlTxt, na(pnlPct) ? cNeu : pnlPct >= 0 ? cBull : cBear)
+
+    // 3. Why: the five checks behind the signal and the bigger picture
+    string bw = bias >= 3 ? "Buyers in control" : bias >= 1 ? "Leaning up" : bias <= -3 ? "Sellers in control" : bias <= -1 ? "Leaning down" : "No clear side"
+    row(6, "Market", bw + " · " + str.tostring(math.max(scoreL, scoreS)) + " of 5 agree", bias > 0 ? cBull : bias < 0 ? cBear : cNeu)
+    row(7, "Bigger picture 15m 1H 4H D", f_arrow(d15) + "  " + f_arrow(d60) + "  " + f_arrow(d240) + "  " + f_arrow(dD),
+         (d15 < 0 ? 1 : 0) + (d60 < 0 ? 1 : 0) + (d240 < 0 ? 1 : 0) + (dD < 0 ? 1 : 0) >= 3 ? cBull : (d15 > 0 ? 1 : 0) + (d60 > 0 ? 1 : 0) + (d240 > 0 ? 1 : 0) + (dD > 0 ? 1 : 0) >= 3 ? cBear : cNeu)
+    if iRows == "Full"
+        bool up = bias >= 0
+        row(8, "Checks (" + (up ? "for a buy" : "for a sell") + ")", f_ck(up, vHtfL, vHtfS, "trend") + "  " + f_ck(up, vStrL, vStrS, "structure") + "  " + f_ck(up, vMomL, vMomS, "momentum"), cNeu)
+        row(9, "", f_ck(up, vFlowL, vFlowS, "buyers/sellers") + "  " + f_ck(up, vLocL, vLocS, "price level"), cNeu)
+        array<float>  lv = array.from(pdh, pdl, pwh, pwl, swH, swL, obST, obSB, obBT, obBB)
+        array<string> nm = array.from("yesterday's high", "yesterday's low", "last week's high", "last week's low", "recent high", "recent low", "sellers' zone", "sellers' zone", "buyers' zone", "buyers' zone")
+        [rPx, rNm] = f_near(lv, nm, true)
+        [sPx, sNm] = f_near(lv, nm, false)
+        row(10, "Ceiling above", na(rPx) ? "none near" : f_px(rPx) + "  " + rNm, cBear)
+        row(11, "Floor below", na(sPx) ? "none near" : f_px(sPx) + "  " + sNm, cBull)
+        row(12, "Price is", (pdPct > 70 ? "expensive" : pdPct < 30 ? "cheap" : "in the middle") + " (" + str.tostring(pdPct, "#") + "% of the range)", pdPct > 70 ? cBear : pdPct < 30 ? cBull : cNeu)
+
+
+// ═══════════════════════════════ OneView logo ═══════════════════════════════
+// Pine cannot load images, so the mark is drawn from table cells (16 x 19) with the name underneath.
+var array<string> LOGO = array.from(
+     "...........#....", "..........##....", "........####....", "......######....", "....########....",
+     "..#####..###...#", "######..####..##", "####..######.###", "###.########.###", "###.########.###",
+     "###...######.###", "###...######.###", "###...######.###", "###...######.###", "###...######.###",
+     "###...##########", "..#...########..", "......#######...", "......###.......")
+color cLogo = #1E6BFF
+string logoPos = iLogo == "Top right" ? position.top_right : iLogo == "Bottom left" ? position.bottom_left : iLogo == "Top left" ? position.top_left : position.bottom_right
+var table lg = table.new(logoPos, 16, 20, border_width = 0)
+if iLogo != "Off" and barstate.islastconfirmedhistory
+    for [r, rowTxt] in LOGO
+        for c = 0 to 15
+            bool on = str.substring(rowTxt, c, c + 1) == "#"
+            table.cell(lg, c, r, "", width = 0.22, height = 0.5, bgcolor = on ? cLogo : color.new(#000000, 100))
+    table.cell(lg, 0, 19, "OneView", text_color = color.new(#E8ECF4, 0), text_size = size.small, text_halign = text.align_center, bgcolor = color.new(#000000, 100))
+    table.merge_cells(lg, 0, 19, 15, 19)
+
+// ═══════════════════════════════ Alerts ═══════════════════════════════
+alertcondition(buySig, "OneView BUY", "OneView: BUY on {{ticker}} {{interval}} at {{close}}")
+alertcondition(sellSig, "OneView SELL", "OneView: SELL on {{ticker}} {{interval}} at {{close}}")
+alertcondition(evExit or evStop, "OneView exit / stop", "OneView: get out on {{ticker}} {{interval}} at {{close}}")
+alertcondition(evT1, "OneView target 1", "OneView: target 1 hit on {{ticker}} {{interval}}, stop moved to entry")
+
+f_json(string sig, int sc) =>
+    '{"source":"OneView","ticker":"' + syminfo.ticker + '","tf":"' + timeframe.period + '","signal":"' + sig + '","score":' + str.tostring(sc) +
+     ',"price":' + str.tostring(close) + ',"stop":' + str.tostring(tStop) + ',"t1":' + str.tostring(tT1) + ',"t2":' + str.tostring(tT2) + '}'
+if buySig
+    alert(f_json("buy", scoreL), alert.freq_once_per_bar_close)
+if sellSig
+    alert(f_json("sell", scoreS), alert.freq_once_per_bar_close)
+if evExit or evStop
+    alert(f_json(evStop ? "stopped" : "exit", 0), alert.freq_once_per_bar_close)
+if evT1
+    alert(f_json("target1", 0), alert.freq_once_per_bar_close)
+if evT2
+    alert(f_json("target2", 0), alert.freq_once_per_bar_close)

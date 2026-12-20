@@ -326,6 +326,23 @@ def touch_session(cookie_value: str, ttl_s: int) -> None:
         con.execute("UPDATE sessions SET last_seen = ?, expires = ? WHERE id = ? AND logged_in = 1", (now, now + ttl_s, _sid(cookie_value)))
 
 
+def owner_devices(email: str, current_cookie: str | None) -> list[dict[str, Any]]:
+    """Live verified sessions for one address: the browsers signed in as that owner. No session ids leave this function."""
+    cur = _sid(current_cookie) if current_cookie else ""
+    with connect() as con:
+        rows = con.execute("SELECT id, created, last_seen, user_agent FROM sessions WHERE email = ? AND logged_in = 1 AND verified = 1 AND expires > ? ORDER BY last_seen DESC",
+                           (email, time.time())).fetchall()
+    return [{"this": r["id"] == cur, "since": r["created"], "last_seen": r["last_seen"], "user_agent": r["user_agent"] or ""} for r in rows]
+
+
+def close_other_sessions(email: str, keep_cookie: str | None) -> int:
+    """Sign every other browser out of this address; the one asking stays in. Returns how many were closed."""
+    keep = _sid(keep_cookie) if keep_cookie else ""
+    with connect() as con:
+        cur = con.execute("UPDATE sessions SET logged_in = 0, last_seen = ? WHERE email = ? AND logged_in = 1 AND id != ?", (time.time(), email, keep))
+        return cur.rowcount
+
+
 def close_session(cookie_value: str | None) -> None:
     if not cookie_value:
         return

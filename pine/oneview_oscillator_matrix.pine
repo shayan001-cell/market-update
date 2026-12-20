@@ -1,0 +1,133 @@
+// This Pine Script® code is subject to the terms of the Mozilla Public License 2.0 at https://mozilla.org/MPL/2.0/
+// © OneView. Original code. Information only, not financial advice.
+//@version=6
+indicator("OneView Oscillator Matrix", shorttitle = "OV Osc", overlay = false, max_lines_count = 200, max_labels_count = 200)
+
+// ═══════════════════════════════ Inputs ═══════════════════════════════
+string G_H = "HyperWave (momentum)"
+int   iLen   = input.int(10, "Length", minval = 3, maxval = 60, group = G_H, inline = "h")
+int   iSig   = input.int(3, "Signal", minval = 1, maxval = 20, group = G_H, inline = "h")
+bool  iRev   = input.bool(true, "Reversal dots (crosses from the extremes)", group = G_H)
+bool  iDiv   = input.bool(true, "Divergences", group = G_H, inline = "d")
+int   iDivLb = input.int(5, "pivot length", minval = 2, maxval = 20, group = G_H, inline = "d")
+
+string G_M = "Money flow"
+bool  iMF    = input.bool(true, "Money flow", group = G_M, inline = "m")
+int   iMFlen = input.int(35, "length", minval = 5, maxval = 100, group = G_M, inline = "m")
+float iMFth  = input.float(20, "Overflow threshold", minval = 5, maxval = 45, group = G_M,
+     tooltip = "Money flow this far above or below 50 is marked as overflow: an unusually one-sided flow that often comes before a pause.")
+
+string G_X = "Confluence"
+bool  iConf  = input.bool(true, "Confluence meter (top strip)", group = G_X)
+bool  iTable = input.bool(true, "Read-out table", group = G_X)
+
+string G_C = "Colours"
+color cBull = input.color(#2BD99F, "Bullish", group = G_C, inline = "c")
+color cBear = input.color(#FF5C7A, "Bearish", group = G_C, inline = "c")
+color cNeu  = input.color(#9AA0AA, "Neutral", group = G_C, inline = "c")
+color cWave = input.color(#E8E8EA, "Wave", group = G_C, inline = "c")
+
+// ═══════════════════════════════ HyperWave: a double-smoothed position of price inside its recent range ═══════════════════════════════
+float hi  = ta.highest(high, iLen)
+float lo  = ta.lowest(low, iLen)
+float mom = ta.ema(ta.ema(close - math.avg(hi, lo), iLen), iSig)
+float rng = ta.ema(ta.ema(hi - lo, iLen), iSig)
+float hw  = rng == 0 ? 50.0 : math.max(0.0, math.min(100.0, 50 + 100 * mom / rng))
+float hwS = ta.sma(hw, iSig)
+
+bool hwUp = ta.crossover(hw, hwS)
+bool hwDn = ta.crossunder(hw, hwS)
+bool revUp  = iRev and hwUp and hw < 30
+bool revDn  = iRev and hwDn and hw > 70
+bool revUpS = revUp and hw < 15
+bool revDnS = revDn and hw > 85
+
+// ═══════════════════════════════ Money flow: volume-weighted flow, re-centred on 50 ═══════════════════════════════
+float cumVol = ta.cum(nz(volume))
+float mfiV   = ta.mfi(hlc3, iMFlen)
+float rsiV   = ta.rsi(close, iMFlen)
+bool  hasVol = cumVol > 0
+float mfRaw  = hasVol ? mfiV : rsiV
+float mf     = ta.ema(mfRaw, 5)
+bool  ovUp   = mf > 50 + iMFth
+bool  ovDn   = mf < 50 - iMFth
+
+// ═══════════════════════════════ Confluence: four votes, -4 to +4 ═══════════════════════════════
+float ema50 = ta.ema(close, 50)
+int score = (hw > 50 ? 1 : -1) + (hw > hwS ? 1 : -1) + (mf > 50 ? 1 : -1) + (close > ema50 ? 1 : -1)
+string confWord = score >= 4 ? "Strong bullish" : score >= 2 ? "Bullish" : score <= -4 ? "Strong bearish" : score <= -2 ? "Bearish" : "Mixed"
+
+// ═══════════════════════════════ Divergences on the wave ═══════════════════════════════
+float pH = ta.pivothigh(hw, iDivLb, iDivLb)
+float pL = ta.pivotlow(hw, iDivLb, iDivLb)
+var float lastPH = na
+var float lastPHpx = na
+var int   lastPHbar = na
+var float lastPL = na
+var float lastPLpx = na
+var int   lastPLbar = na
+bool bearDiv = false
+bool bullDiv = false
+if not na(pH)
+    float px = high[iDivLb]
+    if iDiv and not na(lastPH) and px > lastPHpx and pH < lastPH and pH > 55 and bar_index - iDivLb - lastPHbar < 80
+        line.new(lastPHbar, lastPH, bar_index - iDivLb, pH, color = cBear, width = 2)
+        label.new(bar_index - iDivLb, pH, "D", style = label.style_label_down, color = color.new(cBear, 100), textcolor = cBear, size = size.tiny)
+        bearDiv := true
+    lastPH := pH
+    lastPHpx := px
+    lastPHbar := bar_index - iDivLb
+if not na(pL)
+    float px = low[iDivLb]
+    if iDiv and not na(lastPL) and px < lastPLpx and pL > lastPL and pL < 45 and bar_index - iDivLb - lastPLbar < 80
+        line.new(lastPLbar, lastPL, bar_index - iDivLb, pL, color = cBull, width = 2)
+        label.new(bar_index - iDivLb, pL, "D", style = label.style_label_up, color = color.new(cBull, 100), textcolor = cBull, size = size.tiny)
+        bullDiv := true
+    lastPL := pL
+    lastPLpx := px
+    lastPLbar := bar_index - iDivLb
+
+// ═══════════════════════════════ Plots ═══════════════════════════════
+hline(80, "Overbought", color.new(cBear, 60), hline.style_dotted)
+hline(50, "Middle", color.new(cNeu, 70), hline.style_dotted)
+hline(20, "Oversold", color.new(cBull, 60), hline.style_dotted)
+
+pMid = plot(50, "Middle (fill base)", color.new(cNeu, 100), display = display.none)
+pMF  = plot(iMF ? mf : na, "Money flow", color.new(mf > 50 ? cBull : cBear, 40), 1)
+fill(pMF, pMid, iMF ? (mf > 50 ? color.new(cBull, ovUp ? 55 : 82) : color.new(cBear, ovDn ? 55 : 82)) : na, "Money flow area")
+
+pHW = plot(hw, "HyperWave", cWave, 2)
+pHS = plot(hwS, "HyperWave signal", color.new(cNeu, 30), 1)
+fill(pHW, pHS, hw > hwS ? color.new(cBull, 70) : color.new(cBear, 70), "Wave vs signal")
+
+plotshape(revUp and not revUpS ? hw : na, "Reversal up", shape.circle, location.absolute, cBull, size = size.tiny)
+plotshape(revUpS ? hw : na, "Strong reversal up", shape.circle, location.absolute, cBull, size = size.small)
+plotshape(revDn and not revDnS ? hw : na, "Reversal down", shape.circle, location.absolute, cBear, size = size.tiny)
+plotshape(revDnS ? hw : na, "Strong reversal down", shape.circle, location.absolute, cBear, size = size.small)
+plotshape(iMF and ovUp and not ovUp[1] ? 100 : na, "Overflow up", shape.diamond, location.absolute, color.new(cBull, 20), size = size.tiny)
+plotshape(iMF and ovDn and not ovDn[1] ? 0 : na, "Overflow down", shape.diamond, location.absolute, color.new(cBear, 20), size = size.tiny)
+
+color confCol = score >= 2 ? color.from_gradient(score, 2, 4, color.new(cBull, 50), cBull) : score <= -2 ? color.from_gradient(score, -4, -2, cBear, color.new(cBear, 50)) : color.new(cNeu, 60)
+plot(iConf ? 108 : na, "Confluence meter", confCol, 6, plot.style_linebr)
+
+// ═══════════════════════════════ Read-out ═══════════════════════════════
+var table t = table.new(position.top_right, 2, 4, bgcolor = color.new(#0B0E14, 8), frame_color = color.new(#2A2E39, 0), frame_width = 1, border_color = color.new(#1E222D, 0), border_width = 1)
+if iTable and barstate.islast
+    table.cell(t, 0, 0, "Confluence", text_color = color.new(#D1D4DC, 0), text_size = size.small, text_halign = text.align_left)
+    table.cell(t, 1, 0, confWord + " (" + (score > 0 ? "+" : "") + str.tostring(score) + ")", text_color = score >= 2 ? cBull : score <= -2 ? cBear : cNeu, text_size = size.small)
+    table.cell(t, 0, 1, "HyperWave", text_color = color.new(#D1D4DC, 0), text_size = size.small, text_halign = text.align_left)
+    table.cell(t, 1, 1, str.tostring(hw, "#") + (hw > 80 ? " overbought" : hw < 20 ? " oversold" : hw > hwS ? " rising" : " falling"), text_color = hw > hwS ? cBull : cBear, text_size = size.small)
+    table.cell(t, 0, 2, "Money flow", text_color = color.new(#D1D4DC, 0), text_size = size.small, text_halign = text.align_left)
+    table.cell(t, 1, 2, str.tostring(mf, "#") + (ovUp ? " overflow in" : ovDn ? " overflow out" : mf > 50 ? " inflow" : " outflow") + (hasVol ? "" : " (no volume: RSI)"), text_color = mf > 50 ? cBull : cBear, text_size = size.small)
+    table.cell(t, 0, 3, "Trend (EMA 50)", text_color = color.new(#D1D4DC, 0), text_size = size.small, text_halign = text.align_left)
+    table.cell(t, 1, 3, close > ema50 ? "Above" : "Below", text_color = close > ema50 ? cBull : cBear, text_size = size.small)
+
+// ═══════════════════════════════ Alerts ═══════════════════════════════
+alertcondition(revUp, "Reversal up", "OneView Oscillator: reversal up on {{ticker}} {{interval}}")
+alertcondition(revDn, "Reversal down", "OneView Oscillator: reversal down on {{ticker}} {{interval}}")
+alertcondition(bullDiv, "Bullish divergence", "OneView Oscillator: bullish divergence on {{ticker}} {{interval}}")
+alertcondition(bearDiv, "Bearish divergence", "OneView Oscillator: bearish divergence on {{ticker}} {{interval}}")
+alertcondition(score >= 4 and score[1] < 4, "Confluence turns strong bullish", "OneView Oscillator: confluence strong bullish on {{ticker}} {{interval}}")
+alertcondition(score <= -4 and score[1] > -4, "Confluence turns strong bearish", "OneView Oscillator: confluence strong bearish on {{ticker}} {{interval}}")
+alertcondition(ovUp and not ovUp[1], "Money flow overflow up", "OneView Oscillator: money flow overflow up on {{ticker}} {{interval}}")
+alertcondition(ovDn and not ovDn[1], "Money flow overflow down", "OneView Oscillator: money flow overflow down on {{ticker}} {{interval}}")

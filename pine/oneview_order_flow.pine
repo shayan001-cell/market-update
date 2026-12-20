@@ -1,0 +1,164 @@
+// This Pine Script® code is subject to the terms of the Mozilla Public License 2.0 at https://mozilla.org/MPL/2.0/
+// © OneView. Original code. Information only, not financial advice.
+//@version=6
+indicator("OneView Order Flow", shorttitle = "OV Flow", overlay = false, format = format.volume, max_boxes_count = 500, max_labels_count = 200)
+
+// ═══════════════════════════════ Inputs ═══════════════════════════════
+string G_D = "Data"
+string SRC_EST = "Intrabar estimate (any plan)"
+string SRC_FP  = "TradingView footprint (Premium plan)"
+string iSrc   = input.string(SRC_EST, "Buy / sell volume from", options = [SRC_EST, SRC_FP], group = G_D,
+     tooltip = "Estimate: each lower-timeframe bar's volume counts as buying or selling by its direction (works on any plan and market with volume). Footprint: TradingView's own traded volume per price, split into buy and sell (needs a Premium or Ultimate TradingView plan).")
+string iLtf   = input.timeframe("", "Intrabar timeframe for the estimate", group = G_D, tooltip = "Empty = automatic: 1 minute up to 5-minute charts, 5 minutes up to 1 hour, 15 up to 4 hours, 1 hour on daily.")
+int    iTicks = input.int(100, "Footprint row size (ticks)", minval = 1, group = G_D)
+int    iImb   = input.int(300, "Imbalance ratio (%)", minval = 110, group = G_D)
+int    iVA    = input.int(70, "Value area (%)", minval = 10, maxval = 100, group = G_D)
+
+string G_V = "Display"
+string iMode  = input.string("Delta columns", "Show", options = ["Delta columns", "Cumulative delta candles"], group = G_V)
+string iReset = input.string("Day", "Cumulative delta resets", options = ["Day", "Week", "Month", "Never"], group = G_V)
+bool   iMarks = input.bool(true, "Absorption, imbalance and divergence marks on the chart", group = G_V)
+bool   iPoc   = input.bool(true, "Each bar's POC on the chart (footprint)", group = G_V)
+int    iGrid  = input.int(0, "Footprint grid on the last N bars (0 = off, zoom in)", minval = 0, maxval = 8, group = G_V)
+bool   iTable = input.bool(true, "Read-out table", group = G_V)
+
+string G_C = "Colours"
+color cBull = input.color(#2BD99F, "Buying", group = G_C, inline = "c")
+color cBear = input.color(#FF5C7A, "Selling", group = G_C, inline = "c")
+color cNeu  = input.color(#9AA0AA, "Neutral", group = G_C, inline = "c")
+color cPoc  = input.color(#E8BD68, "POC", group = G_C, inline = "c")
+
+// ═══════════════════════════════ Buy and sell volume ═══════════════════════════════
+bool useFp = iSrc == SRC_FP
+int  tfs   = timeframe.in_seconds()
+simple string autoLtf = tfs <= 300 ? "1" : tfs <= 3600 ? "5" : tfs <= 14400 ? "15" : tfs <= 86400 ? "60" : "240"
+simple string ltf = iLtf == "" ? autoLtf : iLtf
+
+float buyV  = na
+float sellV = na
+float pocPx = na
+float vahPx = na
+float valPx = na
+int   stackB = 0
+int   stackS = 0
+
+footprint fp = na
+if useFp
+    fp := request.footprint(iTicks, iVA, iImb)
+if useFp and not na(fp)
+    buyV  := fp.buy_volume()
+    sellV := fp.sell_volume()
+    volume_row pr = fp.poc()
+    pocPx := math.avg(pr.up_price(), pr.down_price())
+    vahPx := fp.vah().up_price()
+    valPx := fp.val().down_price()
+    int runB = 0
+    int runS = 0
+    for r in fp.rows()
+        runB := r.has_buy_imbalance() ? runB + 1 : 0
+        runS := r.has_sell_imbalance() ? runS + 1 : 0
+        stackB := math.max(stackB, runB)
+        stackS := math.max(stackS, runS)
+
+[cA, oA, vA] = request.security_lower_tf(syminfo.tickerid, ltf, [close, open, volume])
+if not useFp
+    int n = cA.size()
+    if n > 0
+        float b  = 0.0
+        float s  = 0.0
+        float pc = nz(close[1], open)
+        for i = 0 to n - 1
+            float c = cA.get(i)
+            float o = oA.get(i)
+            float v = nz(vA.get(i))
+            float dir = c > o ? 1.0 : c < o ? -1.0 : c > pc ? 1.0 : c < pc ? -1.0 : 0.0
+            if dir > 0
+                b += v
+            else if dir < 0
+                s += v
+            else
+                b += v / 2
+                s += v / 2
+            pc := c
+        buyV  := b
+        sellV := s
+    else if not na(volume)
+        buyV  := close >= open ? volume : 0.0
+        sellV := close >= open ? 0.0 : volume
+
+float delta = nz(buyV) - nz(sellV)
+float tot   = nz(buyV) + nz(sellV)
+float dPct  = tot > 0 ? delta / tot * 100 : 0.0
+
+// ═══════════════════════════════ Cumulative delta ═══════════════════════════════
+bool chD = timeframe.change("D")
+bool chW = timeframe.change("W")
+bool chM = timeframe.change("M")
+bool rst = iReset == "Day" ? chD : iReset == "Week" ? chW : iReset == "Month" ? chM : false
+var float cvd = 0.0
+float cvdOpen = rst ? 0.0 : cvd
+cvd := cvdOpen + delta
+
+// ═══════════════════════════════ Marks ═══════════════════════════════
+float volAvg = ta.sma(tot, 20)
+float atr14  = ta.atr(14)
+float rngBar = high - low
+bool  bigVol = tot > nz(volAvg) * 2 and nz(volAvg) > 0
+bool  absorb = bigVol and rngBar < atr14 * 0.6 and math.abs(dPct) > 15          // heavy one-sided flow, price barely moved
+bool  imbUp  = dPct >= 60 and tot > nz(volAvg) * 1.5 and nz(volAvg) > 0
+bool  imbDn  = dPct <= -60 and tot > nz(volAvg) * 1.5 and nz(volAvg) > 0
+bool  divUp  = close < open and dPct > 25                                       // red candle, buyers in control
+bool  divDn  = close > open and dPct < -25                                      // green candle, sellers in control
+bool  stkUp  = useFp and stackB >= 3
+bool  stkDn  = useFp and stackS >= 3
+
+// ═══════════════════════════════ Plots (pane) ═══════════════════════════════
+color dCol = delta >= 0 ? color.from_gradient(dPct, 0, 60, color.new(cBull, 60), cBull) : color.from_gradient(dPct, -60, 0, cBear, color.new(cBear, 60))
+plot(iMode == "Delta columns" ? delta : na, "Delta", dCol, style = plot.style_columns)
+hline(0, "Zero", color.new(cNeu, 70), hline.style_dotted)
+bool cvdOn = iMode == "Cumulative delta candles"
+plotcandle(cvdOn ? cvdOpen : na, cvdOn ? math.max(cvdOpen, cvd) : na, cvdOn ? math.min(cvdOpen, cvd) : na, cvdOn ? cvd : na, "Cumulative delta",
+     color = cvd >= cvdOpen ? cBull : cBear, wickcolor = cNeu, bordercolor = cvd >= cvdOpen ? cBull : cBear)
+
+// ═══════════════════════════════ Marks and POC (price chart) ═══════════════════════════════
+plot(iPoc and useFp ? pocPx : na, "Bar POC", cPoc, 2, plot.style_circles, force_overlay = true)
+plotshape(iMarks and absorb and delta > 0, "Buying absorbed", shape.diamond, location.abovebar, cBear, size = size.tiny, text = "abs", textcolor = cBear, force_overlay = true)
+plotshape(iMarks and absorb and delta < 0, "Selling absorbed", shape.diamond, location.belowbar, cBull, size = size.tiny, text = "abs", textcolor = cBull, force_overlay = true)
+plotshape(iMarks and imbUp, "Buy imbalance bar", shape.triangleup, location.belowbar, color.new(cBull, 20), size = size.tiny, force_overlay = true)
+plotshape(iMarks and imbDn, "Sell imbalance bar", shape.triangledown, location.abovebar, color.new(cBear, 20), size = size.tiny, force_overlay = true)
+plotshape(iMarks and divUp, "Delta divergence up", shape.circle, location.belowbar, color.new(#E8BD68, 10), size = size.tiny, force_overlay = true)
+plotshape(iMarks and divDn, "Delta divergence down", shape.circle, location.abovebar, color.new(#E8BD68, 10), size = size.tiny, force_overlay = true)
+plotshape(iMarks and stkUp, "Stacked buy imbalances", shape.labelup, location.belowbar, cBull, text = "SI", textcolor = color.white, size = size.tiny, force_overlay = true)
+plotshape(iMarks and stkDn, "Stacked sell imbalances", shape.labeldown, location.abovebar, cBear, text = "SI", textcolor = color.white, size = size.tiny, force_overlay = true)
+
+// Footprint grid: sell x buy volume at each price row, on the last few bars.
+if useFp and not na(fp) and iGrid > 0 and bar_index > last_bar_index - iGrid
+    for r in fp.rows()
+        float bb = r.buy_volume()
+        float ss = r.sell_volume()
+        color bg = bb >= ss ? color.new(cBull, r.has_buy_imbalance() ? 45 : 82) : color.new(cBear, r.has_sell_imbalance() ? 45 : 82)
+        box.new(bar_index, r.up_price(), bar_index + 1, r.down_price(), border_color = color.new(cNeu, 85), bgcolor = bg,
+             text = str.tostring(ss, format.volume) + " x " + str.tostring(bb, format.volume), text_size = size.tiny, text_color = color.new(#E8E8EA, 0), force_overlay = true)
+
+// ═══════════════════════════════ Read-out ═══════════════════════════════
+var table t = table.new(position.top_right, 2, 5, bgcolor = color.new(#0B0E14, 8), frame_color = color.new(#2A2E39, 0), frame_width = 1, border_color = color.new(#1E222D, 0), border_width = 1)
+if iTable and barstate.islast
+    table.cell(t, 0, 0, "Buy volume", text_color = color.new(#D1D4DC, 0), text_size = size.small, text_halign = text.align_left)
+    table.cell(t, 1, 0, str.tostring(nz(buyV), format.volume), text_color = cBull, text_size = size.small)
+    table.cell(t, 0, 1, "Sell volume", text_color = color.new(#D1D4DC, 0), text_size = size.small, text_halign = text.align_left)
+    table.cell(t, 1, 1, str.tostring(nz(sellV), format.volume), text_color = cBear, text_size = size.small)
+    table.cell(t, 0, 2, "Delta this bar", text_color = color.new(#D1D4DC, 0), text_size = size.small, text_halign = text.align_left)
+    table.cell(t, 1, 2, (dPct > 0 ? "+" : "") + str.tostring(dPct, "#") + "%", text_color = dPct >= 0 ? cBull : cBear, text_size = size.small)
+    table.cell(t, 0, 3, "Cumulative delta", text_color = color.new(#D1D4DC, 0), text_size = size.small, text_halign = text.align_left)
+    table.cell(t, 1, 3, str.tostring(cvd, format.volume) + (cvd > nz(cvd[10]) ? " rising" : " falling"), text_color = cvd > nz(cvd[10]) ? cBull : cBear, text_size = size.small)
+    table.cell(t, 0, 4, "Source", text_color = color.new(#D1D4DC, 0), text_size = size.small, text_halign = text.align_left)
+    table.cell(t, 1, 4, useFp ? (na(fp) ? "footprint: no data on this plan or symbol" : "TradingView footprint") : "estimate from " + ltf + (str.contains(ltf, "S") or str.contains(ltf, "D") or str.contains(ltf, "W") ? "" : " min") + " bars", text_color = cNeu, text_size = size.small)
+
+// ═══════════════════════════════ Alerts ═══════════════════════════════
+alertcondition(absorb, "Absorption", "OneView Order Flow: absorption on {{ticker}} {{interval}}")
+alertcondition(imbUp, "Buy imbalance bar", "OneView Order Flow: buy imbalance on {{ticker}} {{interval}}")
+alertcondition(imbDn, "Sell imbalance bar", "OneView Order Flow: sell imbalance on {{ticker}} {{interval}}")
+alertcondition(divUp or divDn, "Delta divergence", "OneView Order Flow: delta divergence on {{ticker}} {{interval}}")
+alertcondition(stkUp, "Stacked buy imbalances", "OneView Order Flow: stacked buy imbalances on {{ticker}} {{interval}}")
+alertcondition(stkDn, "Stacked sell imbalances", "OneView Order Flow: stacked sell imbalances on {{ticker}} {{interval}}")
+alertcondition(ta.cross(cvd, 0), "Cumulative delta crosses zero", "OneView Order Flow: cumulative delta crossed zero on {{ticker}} {{interval}}")
