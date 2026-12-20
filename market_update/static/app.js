@@ -3892,10 +3892,11 @@
     research: '<svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6"/><path d="m15 15 5 5"/><path d="M8 11.5 10 9.5l1.5 1.5L13 9"/></svg>',
     chev: '<svg class="nv-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg>',
   };
+  const NAV_SHORT = { home: "Home", watch: "Watch", dayzone: "Day Zone" };   // one-word names for the phone tab bar
   const MENU = [
     { k: "home" },
     { k: "dayzone", zone: true },          // shown to whoever dzOpen() allows
-    { link: "/order-blocks", label: "Order Blocks", icon: '<svg viewBox="0 0 24 24"><rect x="3" y="12" width="4" height="8" rx="1"/><rect x="10" y="6" width="4" height="14" rx="1"/><rect x="17" y="3" width="4" height="17" rx="1"/></svg>' },
+    { link: "/order-blocks", label: "Order Blocks", short: "Blocks", icon: '<svg viewBox="0 0 24 24"><rect x="3" y="12" width="4" height="8" rx="1"/><rect x="10" y="6" width="4" height="14" rx="1"/><rect x="17" y="3" width="4" height="17" rx="1"/></svg>' },
     { g: "live", label: "Live", icon: '<svg viewBox="0 0 24 24"><path d="M3 12h4l2.5-6 4 12 2.5-6H21"/></svg>', items: [["live", "The session as it happens: 15-minute reads, SPY and QQQ, runners"], ["liveview", "Briefings, big money, the President's posts, the crowd, the bets"]] },
     { k: "watch" },
     { g: "markets", label: "Markets", icon: NAV_ICON.markets, items: [["macro", "The bigger picture: trend, rates, rotation"], ["theme", "Ten US themes, split into sectors"], ["stock", "Every analysed name in one table"], ["scan", "Unusual volume and low-float movers"], ["gex", "Option positions by strike, beside the price"], ["earnings", "Who reports this week, and how it landed"]] },
@@ -3938,13 +3939,13 @@
     navTray().innerHTML = "";
     closeNavPop();
     $("#nav").innerHTML = MENU.filter((m) => (m.zone ? dzOpen() : !(m.admin || m.ownerAccess) || isAdmin)).map((m) => {
-      if (m.link) return '<a class="side-item v-orderblocks" href="' + esc((API || "") + m.link + (API && authToken ? "#st=" + authToken : "")) + '" title="' + esc(m.label) + '" aria-label="' + esc(m.label) + '"><span class="nav-ico">' + m.icon + '</span><span class="side-label">' + esc(m.label) + '</span></a>';
-      if (m.dayZone) return '<button type="button" class="side-item v-dayzone" data-day-zone title="Day Trader Zone" aria-label="Day Trader Zone"><span class="nav-ico">' + ICONS.charts + '</span><span class="side-label">Day Trader Zone</span></button>';
+      if (m.link) return '<a class="side-item v-orderblocks" href="' + esc((API || "") + m.link + (API && authToken ? "#st=" + authToken : "")) + '" title="' + esc(m.label) + '" aria-label="' + esc(m.label) + '"><span class="nav-ico">' + m.icon + '</span><span class="side-label">' + esc(m.label) + '</span><span class="side-short" aria-hidden="true">' + esc(m.short || m.label) + '</span></a>';
+      if (m.dayZone) return '<button type="button" class="side-item v-dayzone" data-day-zone title="Day Trader Zone" aria-label="Day Trader Zone"><span class="nav-ico">' + ICONS.charts + '</span><span class="side-label">Day Trader Zone</span><span class="side-short" aria-hidden="true">Day Zone</span></button>';
       if (m.k) { const [k, l] = label(m.k); const on = currentView === k;
-        return `<button class="side-item v-${k} ${on ? "active" : ""}" data-view="${k}" title="${l}" aria-label="${l}" aria-current="${on ? "page" : "false"}"><span class="nav-ico">${ICONS[k]}</span><span class="side-label">${l}${k === "watch" && lists ? ` <span class="cnt">${activeList().length}</span>` : ""}</span></button>`; }
+        return `<button class="side-item v-${k} ${on ? "active" : ""}" data-view="${k}" title="${l}" aria-label="${l}" aria-current="${on ? "page" : "false"}"><span class="nav-ico">${ICONS[k]}</span><span class="side-label">${l}${k === "watch" && lists ? ` <span class="cnt">${activeList().length}</span>` : ""}</span><span class="side-short" aria-hidden="true">${NAV_SHORT[k] || l}</span></button>`; }
       const on = m.items.some(([k]) => k === currentView); const cur = on ? label(currentView)[1] : "";
       const liveDot = m.g === "live" && typeof inLiveWindow === "function" && inLiveWindow() ? '<i class="nv-live" aria-label="live"></i>' : "";
-      return `<button class="side-item nv-grp ${on ? "active" : ""} ${liveDot ? "is-live" : ""}" data-grp="${m.g}" aria-haspopup="menu" aria-expanded="false" title="${esc(m.label)}${cur ? ": " + esc(cur) : ""}" aria-label="${esc(m.label)}${cur ? ", now on " + esc(cur) : ""}"><span class="nav-ico">${m.icon}</span>${liveDot}<span class="side-label">${esc(m.label)}${cur ? `<em class="nv-cur">${esc(cur)}</em>` : ""}</span>${NAV_ICON.chev}</button>`;
+      return `<button class="side-item nv-grp ${on ? "active" : ""} ${liveDot ? "is-live" : ""}" data-grp="${m.g}" aria-haspopup="menu" aria-expanded="false" title="${esc(m.label)}${cur ? ": " + esc(cur) : ""}" aria-label="${esc(m.label)}${cur ? ", now on " + esc(cur) : ""}"><span class="nav-ico">${m.icon}</span>${liveDot}<span class="side-label">${esc(m.label)}${cur ? `<em class="nv-cur">${esc(cur)}</em>` : ""}</span><span class="side-short" aria-hidden="true">${esc(m.label)}</span>${NAV_ICON.chev}</button>`;
     }).join("");
     const gb = $("#guide-btn"); if (gb) { gb.onclick = () => switchView("guide"); gb.classList.toggle("on", currentView === "guide"); }
     fitNav();

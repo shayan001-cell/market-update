@@ -136,6 +136,51 @@
     .su{flex:0 0 84%;scroll-snap-align:start;border:1px solid var(--ob-line) !important;border-radius:12px;background:rgba(20,20,25,.8);padding:9px 12px;}
     .su:last-child{flex-basis:92%;}
   }
+  /* ---- phones and narrow windows: chart, then one line from the hub down into each sector, then across to its stocks ---- */
+  .mhub,.mcap{display:none;}
+  @media(max-width:1080px){
+    main .mid{height:40vh;min-height:250px;max-height:360px;} .replay{left:12px;width:72%;}
+    .mcap{display:block;position:absolute;left:12px;right:12px;top:8px;font-size:12px;line-height:1.3;color:var(--ob-muted);z-index:2;}
+    .cards-panel .cardhead{display:none;} .cards-panel{padding:0 12px 14px;}
+    .mhub{display:flex;align-items:center;gap:12px;padding:16px 0 12px;position:relative;}
+    .mhub-ring{position:relative;flex:none;width:48px;height:48px;border-radius:50%;display:grid;place-items:center;box-shadow:0 0 18px rgba(120,200,220,.22);}
+    .mhub-ring>span{width:38px;height:38px;border-radius:50%;background:#070c12;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.05;font-family:Sora,sans-serif;font-size:12px;}
+    .mhub-ring b.u,.mhub-t i.u{color:var(--ob-up-neon);} .mhub-ring b.d,.mhub-t i.d{color:var(--ob-dn-neon);}
+    .mhub-ring::before{content:"";position:absolute;left:23px;top:-16px;width:2px;height:16px;background:rgba(150,190,215,.4);}
+    .mhub-t{min-width:0;display:flex;flex-direction:column;gap:2px;} .mhub-t b{font-size:15px;font-weight:600;color:var(--ob-ink);} .mhub-t small{font-size:12px;line-height:1.35;color:var(--ob-muted);} .mhub-t i{font-style:normal;font-weight:600;}
+    #sectorFlow{position:relative;padding-left:40px;gap:7px;}
+    #sectorFlow::before,#sectorFlow::after{content:"";position:absolute;left:20px;top:-12px;width:8px;height:8px;border-radius:50%;background:#cfe6f3;box-shadow:0 0 8px rgba(190,225,245,.9);animation:trunk 5.2s linear infinite;z-index:2;}
+    #sectorFlow::after{animation-delay:-2.6s;}
+    main #sectorFlow .secgrp{position:relative;overflow:visible;}
+    #sectorFlow .secgrp .seccard{border-radius:7px 0 0 7px;position:relative;}
+    #sectorFlow .secgrp::before{content:"";position:absolute;left:-21px;top:-8px;bottom:0;width:2px;background:rgba(150,190,215,.4);}
+    #sectorFlow .secgrp:first-child::before{top:-12px;} #sectorFlow .secgrp:last-child::before{bottom:calc(100% - 19px);}
+    #sectorFlow .secgrp::after{content:"";position:absolute;left:-21px;top:19px;width:18px;height:2px;margin-top:-1px;border-radius:2px;}
+    #sectorFlow .secgrp.pos::after{background:linear-gradient(90deg,rgba(150,190,215,.4),var(--ob-up-neon));} #sectorFlow .secgrp.neg::after{background:linear-gradient(90deg,rgba(150,190,215,.4),var(--ob-dn-neon));}
+    #sectorFlow .seccard::before{content:"";position:absolute;left:-25px;top:18px;width:6px;height:6px;margin-top:-3px;border-radius:50%;animation:pkt2 1.9s linear infinite;}
+    #sectorFlow .secgrp.pos .seccard::before{background:var(--ob-up-neon);box-shadow:0 0 6px var(--ob-up-neon);} #sectorFlow .secgrp.neg .seccard::before{background:var(--ob-dn-neon);box-shadow:0 0 6px var(--ob-dn-neon);}
+    #sectorFlow .secgrp:nth-child(2n) .seccard::before{animation-delay:-.7s;} #sectorFlow .secgrp:nth-child(3n) .seccard::before{animation-delay:-1.3s;}
+    main #sectorFlow .secgrp{flex-direction:column;}
+    #sectorFlow .secgrp .seccard{flex:none;width:auto;border-radius:7px 7px 0 0;border-right:0;border-bottom:1px solid rgba(90,130,165,.16);padding:7px 10px;}
+    #sectorFlow .seccard>div{display:flex;align-items:baseline;gap:8px;flex:1;min-width:0;} #sectorFlow .secflow{margin:0 0 0 auto;white-space:nowrap;}
+    .secname{font-size:14px;} .secflow{font-size:12px;} .chip .tk{font-size:13px;} .chip .tp{font-size:12px;}
+    #sectorFlow .stklist{padding:8px 8px 8px 10px;gap:5px;}
+    #sectorFlow .stklist::before,#sectorFlow .stklist::after{display:none;}
+    .stklist .tcard.chip{min-height:32px;align-items:center;padding:4px 7px;gap:5px;}
+  }
+  @keyframes trunk{0%{top:-12px;opacity:0}6%{opacity:1}92%{opacity:1}100%{top:calc(100% - 26px);opacity:0}}
+  @keyframes pkt2{0%{transform:translateX(0);opacity:0}20%{opacity:1}80%{opacity:1}100%{transform:translateX(17px);opacity:0}}
+  @media(prefers-reduced-motion:reduce){#sectorFlow::before,#sectorFlow::after,#sectorFlow .seccard::before{animation:none;display:none;}}
+  .appnav a i{font-style:normal;} .appnav a b{display:none;font-weight:inherit;}
+  /* phones: the menu is a tab bar at the bottom, every section visible at once (same as the rest of OneView) */
+  @media(max-width:700px){
+    .wrap{padding-bottom:calc(66px + env(safe-area-inset-bottom));} header.top{backdrop-filter:none;}
+    .appnav{position:fixed;left:0;right:0;bottom:0;z-index:25;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:2px;padding:6px 6px calc(6px + env(safe-area-inset-bottom));border:0;border-top:1px solid rgba(255,255,255,.1);border-radius:0;overflow:visible;
+      background:rgba(12,12,15,.94);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);box-shadow:0 -12px 30px rgba(0,0,0,.5);}
+    .appnav a{flex-direction:column;justify-content:center;gap:5px;min-width:0;min-height:50px;padding:6px 1px 5px;border-radius:12px;font-size:11px;line-height:1;letter-spacing:-.01em;}
+    header.top .brk{display:block !important;flex-basis:100%;height:0;order:19;}
+    .appnav a svg{width:21px;height:21px;} .appnav a i{display:none;} .appnav a b{display:inline;} .appnav a.on::after{display:none;}
+  }
   /* ---- status strip ---- */
   .strip{display:flex;align-items:center;gap:22px;padding:7px 20px;border-bottom:1px solid var(--ob-line);
     font-family:"Geist Mono",monospace;font-size:11px;letter-spacing:.6px;flex-wrap:wrap;
@@ -462,7 +507,7 @@
 <div class="wrap">
   <header class="top">
     <a class="brand" href="/" aria-label="OneView"><img src="/static/brand/oneview-logo.png?v=6" width="132" height="40" alt="OneView"></a>
-    <nav class="appnav" aria-label="OneView"><a class="" data-nav="home" href="/#view=home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11.5 12 4l9 7.5"/><path d="M5.5 10.5V20h13v-9.5"/><path d="M10 20v-5h4v5"/></svg><span>Overview</span></a><a class="" data-nav="dayzone" href="/#view=dayzone"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4v16h16"/><path d="M8 15v-4M12 15V7M16 15v-6"/><path d="M7 11h2M11 7h2M15 9h2"/></svg><span>Day Trader Zone</span></a><a class="on" aria-current="page" href="/order-blocks"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="12" width="4" height="8" rx="1"/><rect x="10" y="6" width="4" height="14" rx="1"/><rect x="17" y="3" width="4" height="17" rx="1"/></svg><span>Order Blocks</span></a><a class="" data-nav="liveview" href="/#view=liveview"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h4l2.5-6 4 12 2.5-6H21"/></svg><span>Live</span></a><a class="" data-nav="watch" href="/#view=watch"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5 14.6 9l6 .6-4.5 4 1.4 5.9L12 16.4 6.5 19.5 7.9 13.6l-4.5-4 6-.6z"/></svg><span>Watchlist</span></a><a class="" data-nav="theme" href="/#view=theme"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19h16"/><path d="M5 15l4-4 3 3 6-7"/><path d="M15 7h3v3"/></svg><span>Markets</span></a><a class="" data-nav="smart" href="/#view=smart"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6"/><path d="m15 15 5 5"/><path d="M8 11.5 10 9.5l1.5 1.5L13 9"/></svg><span>Research</span></a></nav>
+    <nav class="appnav" aria-label="OneView"><a class="" data-nav="home" href="/#view=home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11.5 12 4l9 7.5"/><path d="M5.5 10.5V20h13v-9.5"/><path d="M10 20v-5h4v5"/></svg><span><i>Overview</i><b>Home</b></span></a><a class="" data-nav="dayzone" href="/#view=dayzone"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4v16h16"/><path d="M8 15v-4M12 15V7M16 15v-6"/><path d="M7 11h2M11 7h2M15 9h2"/></svg><span>Day <i>Trader </i>Zone</span></a><a class="on" aria-current="page" href="/order-blocks"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="12" width="4" height="8" rx="1"/><rect x="10" y="6" width="4" height="14" rx="1"/><rect x="17" y="3" width="4" height="17" rx="1"/></svg><span><i>Order </i>Blocks</span></a><a class="" data-nav="liveview" href="/#view=liveview"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h4l2.5-6 4 12 2.5-6H21"/></svg><span>Live</span></a><a class="" data-nav="watch" href="/#view=watch"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5 14.6 9l6 .6-4.5 4 1.4 5.9L12 16.4 6.5 19.5 7.9 13.6l-4.5-4 6-.6z"/></svg><span>Watch<i>list</i></span></a><a class="" data-nav="theme" href="/#view=theme"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19h16"/><path d="M5 15l4-4 3 3 6-7"/><path d="M15 7h3v3"/></svg><span>Markets</span></a><a class="" data-nav="smart" href="/#view=smart"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6"/><path d="m15 15 5 5"/><path d="M8 11.5 10 9.5l1.5 1.5L13 9"/></svg><span>Research</span></a></nav>
     <div class="spacer"></div>
     <span class="state" id="state">—</span>
     <span class="clock mono" id="clock">—:—</span>
@@ -501,12 +546,14 @@
       <div class="axis"><span>+ strong</span><span>·</span><span>0</span><span>·</span><span>− weak</span></div>
       <div class="node"><div class="big" id="nodeBig">FLOW</div>
         <div class="pair"><span class="u" id="nodeU">0 ▲</span><span class="d" id="nodeD">0 ▼</span></div></div>
+      <div class="mcap">Each line is one stock today. Up is buying, down is selling.</div>
       <div class="midlabel" id="midLabel">09:30 → 16:00 ET</div>
       <div class="replay" id="replay"><button id="rpPlay" aria-label="Replay the day">▶</button><input type="range" id="rpT" min="0" max="100" value="100" aria-label="Time of day"><span id="rpLbl">now</span></div>
     </section>
 
     <section class="panel cards-panel" id="cardsPanel" hidden>
       <div class="cardhead">Flow by sector &rarr; top movers<span class="ln"></span></div>
+      <div class="mhub" id="mhub"></div>
       <div id="sectorFlow"></div>
     </section>
   </main>
@@ -572,7 +619,12 @@ function buildStrands(d){
     final:(p.final!=null?p.final:p.pts[p.pts.length-1]), raw:p.pts,
     phase:Math.random()*6.28, spd:0.6+Math.random()*0.9, pk:Math.random()<0.5?[pk()]:[pk(),pk()]}));
   NODE={u:d.breadth?d.breadth.bullish:0, d:d.breadth?d.breadth.bearish:0, c:d.breadth?d.breadth.choppy:0};
+  hubHtml();
 }
+// phones: the hub is part of the page, so the line can run from it down into every sector
+function hubHtml(){const el=$("mhub"); if(!el) return; const u=NODE.u,dn=NODE.d,c=NODE.c||0,t=Math.max(1,u+dn+c), a=u/t*360, b=(u+c)/t*360;
+  el.innerHTML='<span class="mhub-ring" style="background:conic-gradient(#39f5a6 0 '+a.toFixed(1)+'deg,#78879a '+a.toFixed(1)+'deg '+b.toFixed(1)+'deg,#ff4d63 '+b.toFixed(1)+'deg 360deg)"><span><b class="u">'+u+'</b><b class="d">'+dn+'</b></span></span>'
+    +'<span class="mhub-t"><b>Where today\u2019s money goes</b><small><i class="u">'+u+' stocks bought</i> \u00b7 <i class="d">'+dn+' sold</i>. Follow the line to each sector, then to its busiest stocks.</small></span>';}
 function ease(t){return t<.5?2*t*t:1-Math.pow(-2*t+2,2)/2;}
 // y along the strand: fan in from left edge -> pinch at node -> fan out to a side band on the right
 function strandY(s,t){
@@ -590,8 +642,8 @@ function drawFx(time){
   fctx.clearRect(0,0,W,H);
   const F=FLOW;
   const T=time*0.001, dt=Math.min(0.05,Math.max(0,(time-(drawFx._t||time))/1000)); drawFx._t=time;
-  const axL=74*S, axB=Math.max(56,50*S), padT=10;
-  const px0=F.x0+axL, px1=F.x0+(F.x1-F.x0)*0.58, nodeX=F.x0+(F.x1-F.x0)*0.66;
+  const NARROW=innerWidth<=1080, axL=NARROW?12:74*S, axB=NARROW?46:Math.max(56,50*S), padT=NARROW?30:10;
+  const px0=F.x0+axL, px1=NARROW?F.x1-26:F.x0+(F.x1-F.x0)*0.58, nodeX=F.x0+(F.x1-F.x0)*0.66;
   const py0=F.y0+padT, py1=F.y1-axB, midY=(py0+py1)/2, plotH=(py1-py0);
   const yv=(v)=>midY-(v/PATHMAX)*(plotH*0.46);
   // vertical grid
@@ -616,7 +668,7 @@ function drawFx(time){
       const wob=reduce?0:Math.sin(u*9+T*s.spd+s.phase)*2.6*S*Math.sin(Math.PI*Math.min(1,u*1.2));
       pts.push([px0+(px1-px0)*u, yv(s.raw[i])+wob]);}
     if(REPLAY<0.999)pts.length=Math.max(2,Math.round(1+(n-1)*REPLAY));   // replaying: the line only reaches the chosen time
-    else pts.push([nodeX, midY]);                         // live: converge into the node
+    else if(!NARROW) pts.push([nodeX, midY]);                         // live: converge into the node
     s._pts=pts;
     const hot=HOVER&&s.symbol===HOVER, dim=HOVER&&!hot;
     const str=Math.min(1,Math.abs(s.final)/PATHMAX);
@@ -648,6 +700,7 @@ function drawFx(time){
   fctx.fillText(BOARD&&BOARD.state==="open"?"now":"close",px1,py0+9*S);fctx.textAlign="left";
   // flow hub: a ring split by today's breadth (green buying, grey two-way, red selling) around a dark core, with a slow outer ring
   const R=30*S, tot=Math.max(1,NODE.u+NODE.d+(NODE.c||0));
+  if(!NARROW){
   const g=fctx.createRadialGradient(nodeX,midY,R*0.4,nodeX,midY,R*2.3);
   g.addColorStop(0,"rgba(150,210,220,.2)");g.addColorStop(1,"rgba(150,210,220,0)");
   fctx.fillStyle=g;fctx.beginPath();fctx.arc(nodeX,midY,R*2.3,0,6.2832);fctx.fill();
@@ -666,6 +719,7 @@ function drawFx(time){
   fctx.fillStyle="rgba(210,222,236,.9)";fctx.font="700 "+(11*S)+"px Sora,sans-serif";fctx.fillText("FLOW",nodeX,midY-R-17*S);
   fctx.font=Math.max(11,10*S)+"px 'Geist Mono',monospace";fctx.fillStyle="rgba(150,170,195,.85)";fctx.fillText("buying / selling",nodeX,midY+R+24*S);
   fctx.textAlign="left";
+  }
   // branching money-flow: node -> sector hub -> its top movers, with packets travelling the threads
   const flow=(reduce?0:(time*0.0004)%1);
   for(const ft of FLOWTARGETS){                              // node -> each sector icon-card (the card then branches to its stocks)
