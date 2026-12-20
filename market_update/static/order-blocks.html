@@ -472,10 +472,14 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 let TOKEN = null;
 try { const m = location.hash.match(/[#&]st=([A-Za-z0-9_\-.|=%]+)/);
   if (m) { TOKEN = decodeURIComponent(m[1]); sessionStorage.setItem("mu-token", TOKEN); history.replaceState(null, "", location.pathname + location.search);
-    if (document.referrer) sessionStorage.setItem("mu-back", document.referrer); }
+    // browsers only pass the referring site's origin across sites, so use the public site's full address when it is that site
+    let back = document.referrer || "";
+    try { const site = "__PUBLIC_URL__"; if (back && /^https?:/.test(site) && new URL(site).origin === new URL(back).origin) back = site + "/"; } catch (e) {}
+    if (back) sessionStorage.setItem("mu-back", back); }
   else TOKEN = sessionStorage.getItem("mu-token"); } catch (e) {}
 const AUTH = () => (TOKEN ? { credentials: "same-origin", headers: { Authorization: "Bearer " + TOKEN } } : { credentials: "same-origin" });
-try { const back = sessionStorage.getItem("mu-back"); if (back) addEventListener("DOMContentLoaded", () => document.querySelectorAll("a.back, a.brand").forEach((el) => { el.href = back; })); } catch (e) {}
+let BACK = ""; try { BACK = sessionStorage.getItem("mu-back") || ""; } catch (e) {}
+try { const back = /^https?:\/\//.test(BACK) ? BACK : (BACK = ""); if (back) addEventListener("DOMContentLoaded", () => document.querySelectorAll("a.back, a.brand").forEach((el) => { el.href = back; })); } catch (e) {}
 let MARKET = "us", CUR = "$", SESSION = ["9:30", "11:00", "12:30", "14:00", "16:00"];
 try { MARKET = localStorage.getItem("ob_market") || "us"; } catch (e) {}
 const tkr = (sym) => String(sym).replace(/\.(TO|NS|KA)$/, "");                    // the exchange suffix is for the data source, not the reader
@@ -725,7 +729,7 @@ async function load(){
 }
 function setPanels(on){["strip","sectorsPanel","mid","cardsPanel"].forEach(id=>$(id).hidden=!on);$("msg").style.display=on?"none":"";}
 function showMsg(t){setPanels(false);$("msg").textContent=t;}
-function showSignin(){setPanels(false);$("msg").innerHTML='Order Blocks is for signed-in members.<br><a class="btn" href="/">Sign in on OneView</a>';}
+function showSignin(){setPanels(false);$("msg").innerHTML='Order Blocks is for signed-in members.<br><a class="btn" href="'+(BACK||"/")+'">Sign in on OneView</a>';}
 
 function countTo(el,to){const from=+el.textContent||0,t0=performance.now(),dur=reduce?0:800;
   function step(t){const k=dur?clamp((t-t0)/dur,0,1):1;el.textContent=Math.round(from+(to-from)*(1-Math.pow(1-k,3)));if(k<1)requestAnimationFrame(step);}requestAnimationFrame(step);}

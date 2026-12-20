@@ -2976,7 +2976,7 @@ async def api_dayzone_market(request: Request) -> JSONResponse:
 async def order_blocks_page() -> HTMLResponse:
     """Order Blocks board: a standalone, brand-styled page. Market data loads from /api/order-blocks."""
     path = config.STATIC_DIR / "order-blocks.html"
-    return HTMLResponse(path.read_text(), headers={"Cache-Control": "no-store"})
+    return HTMLResponse(path.read_text().replace("__PUBLIC_URL__", config.PUBLIC_URL), headers={"Cache-Control": "no-store"})
 
 
 @app.get("/api/order-blocks")
