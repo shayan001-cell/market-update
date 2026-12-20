@@ -47,6 +47,24 @@
         ],
         "createdAt": "2026-12-20T17:28:59.559Z",
         "reason": "user requested: asked for money shown as packets moving along the sector-to-stock threads; the dots are that flow animation, not a status indicator"
+      },
+      {
+        "rule": "overused-font",
+        "value": "geist",
+        "files": [
+          "marketing/video/order-blocks/film.html"
+        ],
+        "createdAt": "2026-12-20T18:01:54.411Z",
+        "reason": "OneView brand font (tokens.css), used app-wide; the film must match the product it shows"
+      },
+      {
+        "rule": "overused-font",
+        "value": "geist mono",
+        "files": [
+          "marketing/video/order-blocks/film.html"
+        ],
+        "createdAt": "2026-12-20T18:01:54.445Z",
+        "reason": "OneView brand mono (tokens.css), used app-wide; the film must match the product it shows"
       }
     ]
   }

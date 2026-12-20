@@ -2986,7 +2986,8 @@ async def api_order_blocks(request: Request) -> JSONResponse:
         raise HTTPException(status_code=401, detail="sign in first")
     from . import orderblocks
     try:
-        out = await asyncio.to_thread(orderblocks.board)
+        market = request.query_params.get("market", "us").lower()
+        out = await asyncio.to_thread(orderblocks.board, market if market in orderblocks.MARKETS else "us")
     except Exception as e:  # noqa: BLE001
         log.warning("order blocks board: %s", e)
         return JSONResponse({"status": "error"}, status_code=502)
@@ -2999,9 +3000,10 @@ async def api_order_blocks_symbol(sym: str, request: Request) -> JSONResponse:
     if not _session_email(request):
         raise HTTPException(status_code=401, detail="sign in first")
     from . import orderblocks
-    sym = re.sub(r"[^A-Z0-9.\-]", "", sym.upper())[:12]
+    sym = re.sub(r"[^A-Z0-9.\-]", "", sym.upper())[:16]
+    market = request.query_params.get("market", "us").lower()
     try:
-        out = await asyncio.to_thread(orderblocks.symbol_detail, sym)
+        out = await asyncio.to_thread(orderblocks.symbol_detail, sym, market if market in orderblocks.MARKETS else "us")
     except Exception as e:  # noqa: BLE001
         log.warning("order blocks %s: %s", sym, e)
         return JSONResponse({"status": "error"}, status_code=502)

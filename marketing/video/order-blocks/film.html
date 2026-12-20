@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>OneView · Order Blocks film</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500;600&family=Sora:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{width:1920px;height:1080px;overflow:hidden;background:#05070a;color:#eef3f8;font-family:Geist,-apple-system,sans-serif}
+  #stage{position:absolute;inset:0;overflow:hidden;background:#05070a}
+  #demo{position:absolute;left:0;top:0;width:1920px;height:1080px;border:0;transform-origin:0 0;opacity:0;background:#05070a}
+  .layer{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;opacity:0;pointer-events:none}
+  .bg{background:radial-gradient(1200px 700px at 50% 42%, rgba(24,70,62,.38), transparent 62%),radial-gradient(900px 700px at 86% 96%, rgba(80,20,34,.28), transparent 60%),#05070a}
+  #logo img{width:640px;height:auto}
+  #logo .tag{margin-top:34px;font-family:"Geist Mono",monospace;font-size:26px;letter-spacing:.42em;text-transform:uppercase;color:#8fa0b6}
+  #title .eyebrow{font-family:"Geist Mono",monospace;font-size:28px;letter-spacing:.5em;text-transform:uppercase;color:#39f5a6}
+  #title h1{font-family:Sora,sans-serif;font-weight:800;font-size:190px;letter-spacing:-.04em;line-height:1;margin-top:26px}
+  #title h1 span{color:#39f5a6}
+  #title p{margin-top:34px;font-size:44px;color:#c9d5e3}
+  #where .lab{font-family:"Geist Mono",monospace;font-size:26px;letter-spacing:.4em;text-transform:uppercase;color:#8fa0b6;margin-bottom:44px}
+  #menu{display:flex;gap:14px;padding:16px 18px;border-radius:26px;background:rgba(12,18,26,.92);border:2px solid rgba(110,150,185,.28)}
+  #menu span{display:flex;align-items:center;gap:12px;font-family:Sora,sans-serif;font-weight:600;font-size:30px;color:#93a2b6;padding:18px 26px;border-radius:16px}
+  #menu span svg{width:30px;height:30px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+  #menu span.ob{color:#93a2b6}
+  #where h2{font-family:Sora,sans-serif;font-weight:700;font-size:64px;margin-top:60px;letter-spacing:-.02em}
+  #where h2 b{color:#39f5a6}
+  #where p{margin-top:18px;font-size:34px;color:#aebccd}
+  #cursor{position:absolute;left:0;top:0;width:44px;height:44px;opacity:0;z-index:9;pointer-events:none}
+  #cursor svg{width:44px;height:44px;filter:drop-shadow(0 4px 10px rgba(0,0,0,.6))}
+  #ring{position:absolute;left:0;top:0;width:20px;height:20px;margin:-10px 0 0 -10px;border-radius:50%;border:3px solid #39f5a6;opacity:0;z-index:8}
+  #cap{position:absolute;left:0;right:0;bottom:64px;display:flex;justify-content:center;opacity:0;z-index:7}
+  #cap div{font-family:Sora,sans-serif;font-weight:600;font-size:38px;letter-spacing:-.01em;color:#fff;padding:20px 38px;border-radius:20px;
+    background:rgba(5,8,12,.86);border:2px solid rgba(110,150,185,.3);box-shadow:0 18px 50px rgba(0,0,0,.55);max-width:1560px;text-align:center}
+  #cap b{color:#39f5a6} #cap i{font-style:normal;color:#ff6b7d}
+  #end img{width:460px;height:auto}
+  #end h1{font-family:Sora,sans-serif;font-weight:800;font-size:150px;letter-spacing:-.04em;margin-top:44px;line-height:1}
+  #end h1 span{color:#39f5a6}
+  #end p{margin-top:26px;font-size:46px;color:#c9d5e3}
+  #end .go{margin-top:46px;font-family:Sora,sans-serif;font-weight:700;font-size:38px;color:#04120c;background:#39f5a6;padding:20px 44px;border-radius:999px}
+  #end .fine{margin-top:44px;font-size:26px;color:#7f8ea3}
+  #vig{position:absolute;inset:0;box-shadow:inset 0 0 260px rgba(0,0,0,.7);pointer-events:none;z-index:6}
+  #flash{position:absolute;inset:0;background:#dff;opacity:0;z-index:10;pointer-events:none}
+</style>
+</head>
+<body>
+<div id="stage">
+  <iframe id="demo" src="/order-blocks"></iframe>
+  <div class="layer bg" id="title"><div class="eyebrow">New in OneView</div><h1>Order <span>Blocks</span></h1><p>See where the money is moving. Live.</p></div>
+  <div class="layer bg" id="where">
+    <div class="lab">Where to find it</div>
+    <div id="menu">
+      <span><svg viewBox="0 0 24 24"><path d="M4 11l8-6 8 6M6 10v10h12V10"/></svg>Home</span>
+      <span><svg viewBox="0 0 24 24"><path d="M4 19h16M5 15l4-4 3 3 6-7"/></svg>Day Trader Zone</span>
+      <span class="ob" id="obItem"><svg viewBox="0 0 24 24"><rect x="3" y="12" width="4" height="8" rx="1"/><rect x="10" y="6" width="4" height="14" rx="1"/><rect x="17" y="3" width="4" height="17" rx="1"/></svg>Order Blocks</span>
+      <span><svg viewBox="0 0 24 24"><path d="M3 12h4l2.5-6 4 12 2.5-6H21"/></svg>Live</span>
+      <span><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6"/><path d="m15 15 5 5"/></svg>Research</span>
+    </div>
+    <h2>OneView menu &rarr; <b>Order Blocks</b></h2>
+    <p>One click and you are in. Free for signed-in members.</p>
+  </div>
+  <div class="layer bg" id="end"><img src="/static/brand/oneview-logo.png" alt="OneView"><h1>Order <span>Blocks</span></h1><p>Live now in OneView. US &middot; Canada &middot; India &middot; Pakistan.</p><div class="go">Open OneView &rarr; Order Blocks</div><div class="fine">Pakistan shows end-of-day data. Information and education. Not financial advice.</div></div>
+  <div class="layer bg" id="logo" style="opacity:1"><img src="/static/brand/oneview-logo.png" alt="OneView"><div class="tag">See the market</div></div>
+  <div id="cap"><div id="capText"></div></div>
+  <div id="ring"></div>
+  <div id="cursor"><svg viewBox="0 0 24 24"><path d="M5 3l14 8-6 1.6L10 19z" fill="#fff" stroke="#05070a" stroke-width="1.2"/></svg></div>
+  <div id="vig"></div><div id="flash"></div>
+</div>
+<script>
+const DUR = 45, DEMO0 = 9.9, DEMO1 = 34.0, T_HOVER = 24.5, T_OPEN = 26.5, T_CLOSE = 31.0;
+const $ = (id) => document.getElementById(id);
+const cl = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
+const ss = (t) => { t = cl(t); return t * t * (3 - 2 * t); };
+const ramp = (t, a, b) => ss((t - a) / (b - a));
+const box = (t, a, b, f = 0.3) => Math.min(ramp(t, a, a + f), 1 - ramp(t, b - f, b));   // fade in at a, out at b
+const CAPS = [
+  [10.2, 13.2, "The companies trading <b>the most money</b> today"],
+  [13.4, 17.2, "Every line is a stock. <b>Green is buying</b>, <i>red is selling</i>"],
+  [17.5, 20.1, "They meet at the flow node, then split by sector"],
+  [20.3, 24.1, "Streams run into each sector's top stocks. <b>Brighter means more money</b>"],
+  [24.4, 26.3, "Hover any name for a quick view"],
+  [26.5, 30.8, "Click for the full picture: strength, news, the zone to watch"],
+  [31.0, 33.7, "Tell what is <b>real</b> from what is noise"],
+];
+// camera on the demo: [time, zoom, focus x, focus y] in the page's own 1920x1080 pixels
+const CAM = [[DEMO0, 1.06, 960, 540], [10.5, 1, 960, 540], [11.3, 1.7, 330, 420], [13.1, 1.7, 330, 600], [14.4, 1.6, 640, 500], [17.2, 1.75, 600, 470],
+  [18.4, 1.8, 800, 540], [20.1, 1.8, 870, 540], [21.4, 1.42, 1400, 400], [23.9, 1.42, 1400, 690], [24.7, 1.5, 1330, 840], [26.4, 1.5, 1330, 840],
+  [27.2, 1.15, 960, 500], [28.0, 1.62, 960, 400], [30.7, 1.62, 960, 650], [31.7, 1, 960, 540], [DEMO1, 1.05, 960, 540]];
+function cam(t) {
+  let i = 0; while (i < CAM.length - 2 && t > CAM[i + 1][0]) i++;
+  const a = CAM[i], b = CAM[i + 1], k = ss((t - a[0]) / (b[0] - a[0]));
+  const s = a[1] + (b[1] - a[1]) * k, fx = a[2] + (b[2] - a[2]) * k, fy = a[3] + (b[3] - a[3]) * k;
+  return { s, tx: cl(960 - fx * s, 1920 - 1920 * s, 0), ty: cl(540 - fy * s, 1080 - 1080 * s, 0) };
+}
+const done = {}; const once = (k, t, at, fn) => { if (t >= at && !done[k]) { done[k] = 1; try { fn(); } catch (e) { console.error("action " + k + ": " + e); } } };
+let SYM = "CSCO";
+window.setSymbol = (s) => { SYM = s; };
+const KN = [[0, 0], [2.0, 2.0], [3.8, 3.8], [7.11, 6.6], [11.35, 10.2], [15.3, 13.4], [20.35, 17.5], [24.0, 20.3], [30.03, 24.4], [32.6, 26.5], [38.29, 31.0], [41.71, 34.0], [47.8, 39.6], [53.5, 45]];
+function warp(tn) { for (let i = 1; i < KN.length; i++) if (tn <= KN[i][0]) { const a = KN[i - 1], b = KN[i]; return a[1] + (b[1] - a[1]) * (tn - a[0]) / (b[0] - a[0]); } return KN[KN.length - 1][1]; }
+window.render = (tn) => {
+  const t = warp(tn);            // scene clock; tn is real film time
+  const W = $("demo").contentWindow;
+  // scenes
+  $("logo").style.opacity = 1 - ramp(t, 1.7, 2.1);
+  $("logo").firstElementChild.style.transform = `scale(${1 + 0.06 * ss(t / 2)})`;
+  $("title").style.opacity = box(t, 1.8, 6.5, 0.3);
+  $("title").querySelector("h1").style.transform = `translateY(${(1 - ramp(t, 1.8, 2.5)) * 46}px) scale(${1 + 0.04 * ramp(t, 1.8, 6.5)})`;
+  $("title").querySelector("p").style.opacity = ramp(t, 3.6, 4.1);
+  $("where").style.opacity = box(t, 6.2, 10.1, 0.3);
+  const hit = ramp(t, 8.0, 8.2), ob = $("obItem");
+  ob.style.color = hit > 0.5 ? "#04120c" : "#93a2b6"; ob.style.background = `rgba(57,245,166,${hit})`; ob.style.boxShadow = `0 0 ${46 * hit}px rgba(57,245,166,${0.55 * hit})`;
+  $("end").style.opacity = ramp(t, DEMO1 - 0.2, DEMO1 + 0.35);
+  $("end").querySelector("h1").style.transform = `scale(${1 + 0.04 * ramp(t, DEMO1, DUR)})`;
+  $("flash").style.opacity = 0.5 * Math.max(box(t, 1.65, 2.05, 0.18), box(t, 9.7, 10.2, 0.2), box(t, DEMO1 - 0.3, DEMO1 + 0.25, 0.2));
+  // demo
+  const d = $("demo"), c = cam(cl(t, DEMO0, DEMO1));
+  d.style.opacity = ramp(t, DEMO0 - 0.2, DEMO0 + 0.35) * (1 - ramp(t, DEMO1 - 0.1, DEMO1 + 0.35));
+  d.style.transform = `translate(${c.tx}px,${c.ty}px) scale(${c.s})`;
+  if (W && W.__vt && t > DEMO0 - 1.5) {
+    once("count", t, DEMO0 + 0.2, () => W.eval('(()=>{const b=$("cBull"),r=$("cBear"),nb=+b.textContent,nr=+r.textContent;b.textContent=0;r.textContent=0;countTo(b,nb);countTo(r,nr);})()'));
+    W.__vt.step(tn);
+    const chip = `document.querySelector('.chip[data-sym="${SYM}"]')`;
+    if (t >= T_HOVER - 0.9 && t < T_OPEN + 0.5) {   // the pointer travels to the stock, the quick view opens, then a click
+      const r = W.eval(`(()=>{const e=${chip};if(!e)return null;const r=e.getBoundingClientRect();return [r.left+r.width*0.6,r.top+r.height*0.6];})()`);
+      if (r) { const k = ramp(t, T_HOVER - 0.9, T_HOVER); window._cur = { x: c.tx + (r[0] - 260 * (1 - k)) * c.s, y: c.ty + (r[1] + 150 * (1 - k)) * c.s }; }
+    }
+    once("hover", t, T_HOVER, () => W.eval(`${chip}.dispatchEvent(new MouseEvent("mouseenter"))`));
+    once("open", t, T_OPEN, () => W.eval(`(()=>{const e=${chip};e.dispatchEvent(new MouseEvent("mouseleave"));e.click();})()`));
+    if (t >= 28.6 && t < T_CLOSE) W.eval(`(()=>{const s=document.querySelector(".sheet");if(s)s.scrollTop=(s.scrollHeight-s.clientHeight)*${ss((t - 28.6) / 2.0)};})()`);
+    once("close", t, T_CLOSE, () => W.eval('$("overlay").classList.remove("on")'));
+  }
+  // cursor: menu click, then the hover and click on the stock
+  let cx = -100, cy = -100, co = 0, ro = 0, rs = 1;
+  if (t >= 6.8 && t < 9.9) { const r = ob.getBoundingClientRect(), k = ramp(t, 6.9, 7.9);
+    cx = 1300 + (r.left + r.width * 0.55 - 1300) * k; cy = 880 + (r.top + r.height * 0.6 - 880) * k; co = box(t, 6.8, 9.8, 0.25);
+    const rp = cl((t - 8.0) / 0.6); ro = t >= 8.0 ? (1 - rp) : 0; rs = 1 + rp * 5; }
+  else if (t >= T_HOVER - 0.9 && t < T_OPEN + 0.5 && window._cur) { cx = window._cur.x; cy = window._cur.y; co = box(t, T_HOVER - 0.9, T_OPEN + 0.5, 0.25);
+    const rp = cl((t - T_OPEN) / 0.5); ro = t >= T_OPEN ? (1 - rp) : 0; rs = 1 + rp * 5; }
+  $("cursor").style.opacity = co; $("cursor").style.transform = `translate(${cx - 8}px,${cy - 4}px)`;
+  $("ring").style.opacity = ro; $("ring").style.transform = `translate(${cx}px,${cy}px) scale(${rs})`;
+  // captions
+  let cap = null; for (const q of CAPS) if (t >= q[0] && t <= q[1]) cap = q;
+  if (cap) { if ($("capText").dataset.k !== cap[2]) { $("capText").innerHTML = cap[2]; $("capText").dataset.k = cap[2]; }
+    $("cap").style.opacity = box(t, cap[0], cap[1], 0.22); $("cap").style.transform = `translateY(${(1 - ramp(t, cap[0], cap[0] + 0.25)) * 18}px)`; }
+  else $("cap").style.opacity = 0;
+};
+window.ready = (async () => { await document.fonts.ready; await new Promise((r) => { const im = document.querySelector("#logo img"); im.complete ? r() : (im.onload = r, im.onerror = r); }); render(0); return true; })();
+</script>
+</body>
+</html>

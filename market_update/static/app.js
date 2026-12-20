@@ -3721,7 +3721,7 @@
     navTray().innerHTML = "";
     closeNavPop();
     $("#nav").innerHTML = MENU.filter((m) => (m.zone ? dzOpen() : !(m.admin || m.ownerAccess) || isAdmin)).map((m) => {
-      if (m.link) return '<a class="side-item v-orderblocks" href="' + m.link + '" title="' + esc(m.label) + '" aria-label="' + esc(m.label) + '"><span class="nav-ico">' + m.icon + '</span><span class="side-label">' + esc(m.label) + '</span></a>';
+      if (m.link) return '<a class="side-item v-orderblocks" href="' + esc((API || "") + m.link + (API && authToken ? "#st=" + authToken : "")) + '" title="' + esc(m.label) + '" aria-label="' + esc(m.label) + '"><span class="nav-ico">' + m.icon + '</span><span class="side-label">' + esc(m.label) + '</span></a>';
       if (m.dayZone) return '<button type="button" class="side-item v-dayzone" data-day-zone title="Day Trader Zone" aria-label="Day Trader Zone"><span class="nav-ico">' + ICONS.charts + '</span><span class="side-label">Day Trader Zone</span></button>';
       if (m.k) { const [k, l] = label(m.k); const on = currentView === k;
         return `<button class="side-item v-${k} ${on ? "active" : ""}" data-view="${k}" title="${l}" aria-label="${l}" aria-current="${on ? "page" : "false"}"><span class="nav-ico">${ICONS[k]}</span><span class="side-label">${l}${k === "watch" && lists ? ` <span class="cnt">${activeList().length}</span>` : ""}</span></button>`; }
