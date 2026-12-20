@@ -126,6 +126,16 @@
   .su-go:hover{background:rgba(255,122,47,.2);}
   .su-chip:focus-visible,.su-go:focus-visible{outline:2px solid var(--ob-ember);outline-offset:2px;}
   @media(max-width:1080px){.setup:not([hidden]){grid-template-columns:1fr;} .su{padding:9px 12px;} .su+.su{border-left:0;border-top:1px solid var(--ob-line);} .su-go{margin-left:0;}}
+  /* phones: no doubled title, controls on one swipe row, the three setup steps as a swipe strip */
+  @media(max-width:700px){
+    header.top .ttl{display:none;} header.top{row-gap:6px !important;padding-top:8px !important;padding-bottom:8px !important;}
+    header.top #modes{flex:0 0 auto;order:20;} header.top #mkts{flex:1 1 0;min-width:0;order:21;overflow-x:auto;scrollbar-width:none;flex-wrap:nowrap;} header.top #mkts::-webkit-scrollbar{display:none;} header.top #flag{order:22;flex:0 0 auto;}
+    header.top .mkts button{padding:7px 10px;font-size:12.5px;white-space:nowrap;flex:0 0 auto;} header.top .ttl+.spacer{display:none;}
+    .setup:not([hidden]){display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;gap:8px;padding:8px 12px;background:none;border-bottom:0;}
+    .setup::-webkit-scrollbar{display:none;}
+    .su{flex:0 0 84%;scroll-snap-align:start;border:1px solid var(--ob-line) !important;border-radius:12px;background:rgba(20,20,25,.8);padding:9px 12px;}
+    .su:last-child{flex-basis:92%;}
+  }
   /* ---- status strip ---- */
   .strip{display:flex;align-items:center;gap:22px;padding:7px 20px;border-bottom:1px solid var(--ob-line);
     font-family:"Geist Mono",monospace;font-size:11px;letter-spacing:.6px;flex-wrap:wrap;
@@ -531,6 +541,7 @@ document.addEventListener("load", (e) => { const im = e.target; if (!im || im.ta
       const d = g.getImageData(0, 0, 16, 16).data; let n = 0, l = 0; for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 40) { n++; l += 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]; }
       tone = n < 6 ? "none" : n < 250 && l / n > 205 ? "dk" : "lt"; } catch (err) {} LOGO_TONE[im.src] = tone; }
   if (tone === "none") im.remove(); else if (tone === "dk") im.classList.add("wlogo"); }, true);
+document.addEventListener("DOMContentLoaded",()=>setTimeout(()=>{const a=document.querySelector(".appnav a.on, .appnav a[aria-current]"); if(a&&innerWidth<=700&&a.scrollIntoView) a.scrollIntoView({inline:"center",block:"nearest"});},80));
 let MARKET = "us", CUR = "$", SESSION = ["9:30", "11:00", "12:30", "14:00", "16:00"];
 try { MARKET = localStorage.getItem("ob_market") || "us"; } catch (e) {}
 const tkr = (sym) => String(sym).replace(/\.(TO|NS|KA)$/, "");                    // the exchange suffix is for the data source, not the reader

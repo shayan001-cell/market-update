@@ -2454,13 +2454,25 @@
       ${dbMore("close", open, textHtml)}
     </article>`;
   }
+  let dayTabUser = null;
+  function dayTabNow(bs) {
+    if (dayTabUser) return dayTabUser;
+    const p = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", hour: "2-digit", minute: "2-digit", hour12: false, weekday: "short" }).formatToParts(new Date()); const g = (k) => (p.find((x) => x.type === k) || {}).value;
+    const m = (Number(g("hour")) % 24) * 60 + Number(g("minute")); const wk = !["Sat", "Sun"].includes(g("weekday"));
+    if (wk && m >= 990 && bs.close) return "close"; if (wk && m >= 570 && m < 990) return "direction"; return bs.morning ? "morning" : "direction";
+  }
+  document.addEventListener("click", (e) => { const b = e.target.closest && e.target.closest("[data-daytab]"); if (!b) return; dayTabUser = b.getAttribute("data-daytab"); const sec = b.closest(".dayboard"); if (sec) { sec.setAttribute("data-tab", dayTabUser); sec.querySelectorAll("[data-daytab]").forEach((x) => x.classList.toggle("on", x === b)); } });
+  // phone: keep the active menu item in view in the scrolling menu row
+  const navReveal = () => setTimeout(() => { const a = document.querySelector("#nav .side-item.active"); if (a && innerWidth <= 700 && a.scrollIntoView) a.scrollIntoView({ inline: "center", block: "nearest" }); }, 60);
+  window.addEventListener("hashchange", navReveal); window.addEventListener("load", navReveal);
   function secBrief(r) {
     const j = brief; if (!j) return "";
     const today = new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York" }).format(new Date());
     const isToday = j.date === today; const bs = j.briefs || {};
     const text = (slot, label, at) => (bs[slot] ? briefCardText(bs[slot], slot, label, at, isToday) : "");
     const nice = (() => { try { return new Date((j.date || today) + "T12:00:00").toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" }); } catch (e) { return j.date || ""; } })();
-    return `<section class="briefs dayboard"><div class="db-top"><h3>${isToday ? "Today" : "The last session"} in pictures</h3><span>${esc(nice)} · monitoring only, not advice</span></div>
+    const tab = dayTabNow(bs); const tb = (k, ico, l) => `<button type="button" class="${tab === k ? "on" : ""}" data-daytab="${k}">${dbIco(ico)}${l}</button>`;
+    return `<section class="briefs dayboard" data-tab="${tab}"><div class="db-tabs" role="group" aria-label="Part of the day">${tb("morning", "sun", "Morning")}${tb("direction", "pulse", "During the day")}${tb("close", "moon", "Close")}</div><div class="db-top"><h3>${isToday ? "Today" : "The last session"} in pictures</h3><span>${esc(nice)} · monitoring only, not advice</span></div>
       <div class="db-row">${dayMorning(bs.morning, isToday, text("morning", "Morning briefing", "07:00"))}${dayDirection(directionCardText())}${dayClose(bs.close, isToday, text("close", "After the close", "16:30"))}</div></section>`;
   }
   let crowd = null;

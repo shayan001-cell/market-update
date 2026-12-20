@@ -4903,3 +4903,41 @@ td.sym>.tlogo{float:left;margin:1px 10px 0 0} td.sym>.tlogo+b{line-height:1.35}
 @keyframes feedglow{from{background:color-mix(in srgb,var(--p-ember-500) 22%,transparent)}to{background:var(--hi-bg)}}
 @media(prefers-reduced-motion:reduce){.feed-dot::after,.feed-item.fresh{animation:none}}
 .feed-panel h3{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center}
+
+/* ============ phones: compact chrome, one thing per screen ============ */
+.db-tabs{display:none}
+@media(max-width:700px){
+  /* app shell: a single scrolling menu row with full labels, no doubled page title */
+  header.topbar{min-height:0 !important;padding:6px 10px 6px !important;row-gap:6px !important}
+  header.topbar .brand-logo{height:30px !important;width:auto}
+  header.topbar .topnav{display:flex !important;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none;-webkit-overflow-scrolling:touch;gap:2px;padding:4px !important;border-radius:16px !important;scroll-padding:0 24px}
+  header.topbar .topnav::-webkit-scrollbar{display:none}
+  header.topbar .topnav .side-item{flex:0 0 auto;flex-direction:row !important;align-items:center;gap:7px;min-height:40px !important;padding:8px 13px !important;border-radius:12px !important}
+  header.topbar .topnav .side-item .side-label{max-width:none !important;overflow:visible !important;white-space:nowrap;text-overflow:clip;font-size:13.5px !important;line-height:1}
+  header.topbar .topnav .side-item.active::after{display:none}
+  .ie-bar.app-ie{padding:4px 10px !important;gap:8px} .ie-bar.app-ie span{font-size:12px;line-height:1.25;text-align:left}
+  .hud-bar{min-height:0 !important;padding-top:0 !important;padding-bottom:0 !important} #hud-title{display:none}
+  .view .col-main{padding-left:10px !important;padding-right:10px !important}
+  /* Intraday view head: status and the two page tabs only */
+  .lv-head h2,.lv-head p{display:none} .lv-head .lv-sub{display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical;overflow:hidden;font-size:12px}
+  .lv-head{display:flex !important;flex-wrap:wrap;align-items:center;gap:6px 8px} .lv-head .lv-sub{flex:1 1 0;min-width:0} .lv-head .lv-tabs{flex:1 1 100%;margin:0 !important}
+  .lv-head .lv-tabs button{min-height:38px;padding-top:0;padding-bottom:0} .pulse.lv{padding:8px 0 !important;margin:0 0 8px !important;border:0 !important;background:none !important;box-shadow:none !important}
+  /* the day in pictures: one card at a time behind three tabs */
+  .db-top{margin:0 0 8px;gap:2px 10px} .db-top h3{font-size:15px}
+  .db-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;padding:4px;margin:0 0 8px;border-radius:14px;border:1px solid rgba(255,255,255,.09);background:rgba(255,255,255,.035);position:sticky;top:0;z-index:6;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+  .db-tabs button{display:flex;align-items:center;justify-content:center;gap:6px;min-height:40px;padding:0 6px;border:0;border-radius:10px;background:none;color:var(--p-zinc-400);font:500 13px Geist,sans-serif;white-space:nowrap;cursor:pointer}
+  .db-tabs button.on{background:rgba(255,255,255,.1);color:var(--p-zinc-100);box-shadow:inset 0 1px 0 rgba(255,255,255,.08)} .db-tabs button.on .db-ico{color:var(--p-ember-400)}
+  .dayboard[data-tab="morning"] .dcard:not([data-brief-slot="morning"]),.dayboard[data-tab="direction"] .dcard:not([data-brief-slot="direction"]),.dayboard[data-tab="close"] .dcard:not([data-brief-slot="close"]){display:none}
+  .dcard{padding:11px 11px 10px;gap:8px;border-radius:13px} .db-h .db-n{display:none}
+  .db-verdict{padding:9px 10px;gap:10px} .db-verdict>.db-ico{width:34px;height:34px;padding:8px;border-radius:10px} .db-verdict b{font-size:15.5px}
+  .dcard h5{margin:2px 0 -3px} .db-bars{gap:4px} .db-rate{padding:5px 9px}
+  .db-ladder{padding:7px 9px 6px} .db-ltrack{margin-top:18px}
+  .db-tiles{display:flex;overflow-x:auto;gap:6px;scrollbar-width:none;margin-right:-11px;padding-right:11px;scroll-snap-type:x proximity} .db-tiles::-webkit-scrollbar{display:none}
+  .db-tile{flex:0 0 auto;min-width:86px;scroll-snap-align:start}
+  .db-hist{height:42px} .db-toggle{min-height:36px}
+  .db-split{grid-template-columns:minmax(0,1fr) auto !important}
+  .db-key{font-size:12px}
+}
+@media(max-width:380px){.db-tabs button .db-ico{display:none} .db-bar{grid-template-columns:minmax(80px,36%) minmax(0,1fr) 48px}}
+@media(max-width:700px){.view.liveview .col-main{padding-top:6px !important}}
+@media(max-width:700px){.db-top h3{display:none} .db-top{margin:0 2px 6px}}
