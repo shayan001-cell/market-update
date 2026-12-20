@@ -2251,7 +2251,7 @@
   }
   const DIR = { higher: ["Higher into the close", "up"], lower: ["Lower into the close", "down"], sideways: ["Sideways into the close", "flat"] };
   const DIR_DRIVER = { trend_and_vwap: "price is on the same side of the day's average price as the 1-hour trend", level_break: "a level just gave way", level_hold: "a level held on the test", exhaustion: "the move is stretched and stalling", sentiment: "the crowd's mood is the deciding factor", no_edge: "nothing clear, so sideways is the honest read" };
-  function directionCard() {
+  function directionCardText() {
     const d = direction; const open = briefOpen === "direction";
     if (!d || d.status !== "ok" || !d.latest) return `<article class="bcard pending" data-brief-slot="direction"><div class="bcard-h"><b>Intraday direction</b><span class="muted">every 15 min</span></div><div class="muted">${d && d.market_state === "open" ? "First read of the session arrives within 15 minutes." : "Runs every 15 minutes while the market is open (09:30 to 16:00 ET): technicals plus the crowd's mood, scored after the close."}</div></article>`;
     const L = d.latest, f = L.facts || {}, sp = f.spy || {}, qq = f.qqq || {}, sm = f.sentiment || {};
@@ -2282,7 +2282,7 @@
     el.scrollIntoView({ block: "start", behavior: "smooth" });
     try { history.replaceState(null, "", "#view=" + currentView); } catch (e) {}
   }
-  function briefCard(b, slot, label, at, today) {
+  function briefCardText(b, slot, label, at, today) {
     if (!b) return `<article class="bcard pending" data-brief-slot="${slot}"><div class="bcard-h"><b>${label}</b><span class="muted">${at} ET</span></div><div class="muted">${slot === "morning" ? "Arrives at 07:00 every day." : slot === "midday" ? "Arrives at 13:00 on market days." : "Arrives after the close on market days."}</div></article>`;
     const tape = Object.fromEntries((b.tape || []).map((x) => [x.symbol, x]));
     const y = b.yields || {};
@@ -2327,12 +2327,141 @@
       <div class="bc-actions"><button type="button" class="lnk bc-toggle" data-brief-toggle="${slot}">${open ? "less" : "more"}</button>${share}</div>
     </article>`;
   }
+  // ======================= THE DAY IN PICTURES: morning, during the day, after the close =======================
+  // Each card leads with one plain verdict and draws the numbers; the written briefing sits behind "Read the full text".
+  const DB_ICO = {
+    up: '<svg viewBox="0 0 24 24"><path d="M5 17 12 7l7 10z"/></svg>', down: '<svg viewBox="0 0 24 24"><path d="M5 7l7 10 7-10z"/></svg>', flat: '<svg viewBox="0 0 24 24"><path d="M5 10.5h14v3H5z"/></svg>',
+    sun: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></svg>',
+    pulse: '<svg viewBox="0 0 24 24"><path d="M3 12h4l2.5-6 4 12 2.5-6H21"/></svg>',
+    moon: '<svg viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg>',
+    oil: '<svg viewBox="0 0 24 24"><path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z"/></svg>',
+    gold: '<svg viewBox="0 0 24 24"><path d="M8 9h8l2.5 6h-13zM3 21l2-5h6l2 5zM13 21l1.3-3.2"/><path d="M11 21h10l-2-5h-5"/></svg>',
+    btc: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 7.500h4a2 2 0 0 1 0 4.500h-4zM9.5 12h4.500a2.2 2.2 0 0 1 0 4.500H9.500zM9.5 7.500v9M11 6v1.500M13 6v1.500M11 16.500V18M13 16.500V18"/></svg>',
+    fear: '<svg viewBox="0 0 24 24"><path d="M4 16a8 8 0 0 1 16 0"/><path d="m12 16 4-5"/></svg>',
+    chart: '<svg viewBox="0 0 24 24"><path d="M4 19V5M4 19h16M8 15l3-4 3 2 4-6"/></svg>',
+    chip: '<svg viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10" rx="1.5"/><path d="M10 3v4M14 3v4M10 17v4M14 17v4M3 10h4M3 14h4M17 10h4M17 14h4"/></svg>',
+    rate: '<svg viewBox="0 0 24 24"><path d="M6 18 18 6"/><circle cx="7.5" cy="7.5" r="2.5"/><circle cx="16.5" cy="16.5" r="2.5"/></svg>',
+    check: '<svg viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.500L19 7.5"/></svg>', cross: '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg>',
+  };
+  const dbIco = (k, c) => `<span class="db-ico ${c || ""}">${DB_ICO[k] || ""}</span>`;
+  const DB_MOVE = { push_higher: ["Likely to keep rising", "up"], pullback_then_higher: ["Ran hot: a dip first is likely", "flat"], range_bound: ["Likely to move sideways", "flat"], break_lower: ["At risk of falling", "down"], rebound: ["Could bounce back", "up"] };
+  const DB_DIR = { higher: ["Leaning higher", "up"], lower: ["Leaning lower", "down"], sideways: ["Going sideways", "flat"] };
+  // one row per market: a bar growing right (green) or left (red) from a centre line
+  function dbBars(rows) {
+    rows = rows.filter((x) => x && isNum(x.v)); if (!rows.length) return "";
+    const cap = Math.max(0.6, ...rows.filter((x) => !x.clamp).map((x) => Math.abs(x.v)));
+    return `<div class="db-bars">${rows.map((x) => { const w = Math.max(3, Math.min(100, Math.abs(x.v) / cap * 100)); const k = cls(x.v);
+      return `<div class="db-bar"><span class="db-bl">${x.ico || ""}<b>${esc(x.l)}</b></span><span class="db-track"><i class="${k === "flat" ? "flat" : (k === "up" ? "r " : "l ") + (x.inv ? cls(x.v, true) : k)}" style="width:${(k === "flat" ? 3 : w / 2).toFixed(1)}%"></i></span><span class="db-bv ${x.inv ? cls(x.v, true) : k}">${fpct(x.v, 1)}</span></div>`; }).join("")}</div>`;
+  }
+  // where the price sits between the nearest floor and ceiling
+  function dbLadder(sym, name, x) {
+    if (!x || !isNum(x.last) || (!isNum(x.nearest_support) && !isNum(x.nearest_resistance))) return "";
+    const noHi = !isNum(x.nearest_resistance), noLo = !isNum(x.nearest_support);                 // at a fresh high there is no ceiling above (and the reverse at a fresh low)
+    const lo = noLo ? Math.min(x.last, x.nearest_resistance * 0.97) : x.nearest_support, hi = noHi ? Math.max(x.last, x.nearest_support * 1.03) : x.nearest_resistance;
+    if (hi <= lo) return ""; const pos = Math.max(0, Math.min(1, (x.last - lo) / (hi - lo)));
+    const a = (x.ai || {}).next_move; const mv = a ? DB_MOVE[a.choice] : null;
+    return `<div class="db-ladder"><div class="db-lh"><b>${tlogo(sym, "sm")}${esc(name)}</b>${mv ? `<span class="db-tag ${mv[1]}">${dbIco(mv[1])}${mv[0]}</span>` : ""}</div>
+      <div class="db-ltrack"><i style="left:${(8 + pos * 84).toFixed(1)}%"><em>${fnum(x.last)}</em></i></div>
+      <div class="db-lends"><span><small>Floor</small>${noLo ? "none below" : fnum(lo)}</span><span><small>Ceiling</small>${noHi ? "none: new high" : fnum(hi)}</span></div></div>`;
+  }
+  const dbTiles = (list) => list.filter((m) => m && isNum(m.chg_pct)).map((m) => { const k = cls(m.chg_pct); const a = Math.min(1, Math.abs(m.chg_pct) / 4);
+    return `<span class="db-tile ${k}" style="--a:${(0.1 + a * 0.3).toFixed(2)}" data-ticker-page="${esc(m.ticker)}" title="${esc(m.name || m.ticker)}">${tlogo(m.ticker, "sm")}<span><b>${esc(m.ticker)}</b><i>${fpct(m.chg_pct, 1)}</i></span></span>`; }).join("");
+  // share right as a ring
+  function dbRing(hits, n, word) {
+    if (!n) return ""; const f = hits / n, c = 2 * Math.PI * 15;
+    return `<div class="db-ring"><svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="15" class="t"/><circle cx="20" cy="20" r="15" class="f ${f >= 0.6 ? "up" : f >= 0.4 ? "flat" : "down"}" stroke-dasharray="${(c * f).toFixed(1)} ${c.toFixed(1)}" transform="rotate(-90 20 20)"/></svg><span><b>${Math.round(f * 100)}%</b><small>${hits} of ${n} ${word}</small></span></div>`;
+  }
+  // the session drawn as a line, with one marker per 15-minute read
+  function dbDayChart(rows) {
+    rows = (rows || []).filter((r) => isNum(r.spy) && isNum(r.ts)); if (rows.length < 2) return "";
+    const first = rows[0]; const hm = etTime(first.ts).split(":").map(Number); const open = first.ts - ((hm[0] * 60 + hm[1]) - 570) * 60, close = open + 390 * 60;
+    const pts = rows.map((r) => [r.ts, r.spy]); const end = rows[rows.length - 1].close_spy; if (isNum(end)) pts.push([close, end]);
+    const W = 340, H = 132, L = 6, R = 6, T = 14, B = 20;
+    let lo = Math.min(...pts.map((q) => q[1])), hi = Math.max(...pts.map((q) => q[1])); const pad = (hi - lo) * 0.18 || 1; lo -= pad; hi += pad;
+    const X = (t) => L + Math.max(0, Math.min(1, (t - open) / (close - open))) * (W - L - R), Y = (v) => T + (1 - (v - lo) / (hi - lo)) * (H - T - B);
+    const d = pts.map((q, i) => (i ? "L" : "M") + X(q[0]).toFixed(1) + " " + Y(q[1]).toFixed(1)).join(" ");
+    const up = pts[pts.length - 1][1] >= pts[0][1]; const k = up ? "up" : "down";
+    const area = d + ` L${X(pts[pts.length - 1][0]).toFixed(1)} ${H - B} L${X(pts[0][0]).toFixed(1)} ${H - B} Z`;
+    const marks = rows.map((r) => { const x = X(r.ts), y = Y(r.spy); const e = r.expected; const c = e === "higher" ? "up" : e === "lower" ? "down" : "flat"; const st = r.hit === 1 ? "hit" : r.hit === 0 ? "miss" : "";
+      const shape = e === "higher" ? `<path d="M${x - 4} ${y - 5}h8l-4 -7z"/>` : e === "lower" ? `<path d="M${x - 4} ${y + 5}h8l-4 7z"/>` : `<rect x="${x - 4}" y="${y - 9.5}" width="8" height="3" rx="1"/>`;
+      return `<g class="m ${c} ${st}"><title>${etTime(r.ts)} ET: expected ${esc(e || "no read")}${r.hit == null ? "" : r.hit ? ", turned out right" : ", turned out wrong"}</title>${shape}</g>`; }).join("");
+    const ticks = [[570, "9:30"], [720, "12:00"], [840, "2:00"], [960, "4:00"]].map(([m, l], i, arr) => `<text x="${X(open + (m - 570) * 60).toFixed(1)}" y="${H - 5}" text-anchor="${i === 0 ? "start" : i === arr.length - 1 ? "end" : "middle"}">${l}</text>`).join("");
+    const chg = (pts[pts.length - 1][1] / pts[0][1] - 1) * 100;
+    return `<div class="db-chart"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="S&P 500 through the session with a marker at each 15-minute read"><defs><linearGradient id="dbg-${k}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${up ? "#3DDC97" : "#FF6B85"}" stop-opacity=".3"/><stop offset="1" stop-color="${up ? "#3DDC97" : "#FF6B85"}" stop-opacity="0"/></linearGradient></defs>
+      <line class="base" x1="${L}" x2="${W - R}" y1="${Y(pts[0][1]).toFixed(1)}" y2="${Y(pts[0][1]).toFixed(1)}"/><g class="${k}"><path class="area" d="${area}" fill="url(#dbg-${k})"/><path class="ln" d="${d}"/><circle cx="${X(pts[pts.length - 1][0]).toFixed(1)}" cy="${Y(pts[pts.length - 1][1]).toFixed(1)}" r="3.2" class="dot"/></g>${marks}${ticks}</svg>
+      <div class="db-cfoot"><span><b class="${k}">${fpct(chg, 1)}</b> S&amp;P 500 since the first read</span><span class="db-key"><i class="up">▲</i>expected up <i class="down">▼</i>down <i class="flat">▬</i>sideways · bright = turned out right</span></div></div>`;
+  }
+  const dbHead = (n, ico, title, when) => `<div class="db-h"><span class="db-n">${n}</span>${dbIco(ico)}<b>${title}</b><span class="db-when">${when}</span></div>`;
+  const dbVerdict = (k, big, small) => `<div class="db-verdict ${k}">${dbIco(k, "big")}<div><b>${big}</b>${small ? `<small>${small}</small>` : ""}</div></div>`;
+  const dbMore = (slot, open, html) => `<div class="db-text">${html}</div><button type="button" class="db-toggle" data-brief-toggle="${slot}">${open ? "Hide the full text" : "Read the full text"}</button>`;
+
+  function dayMorning(b, today, textHtml) {
+    const open = briefOpen === "morning";
+    if (!b) return `<article class="dcard pending" data-brief-slot="morning">${dbHead(1, "sun", "Before the open", "07:00 ET")}<div class="db-wait">${dbIco("sun", "big")}<span>The morning picture arrives at 07:00 every day.</span></div></article>`;
+    const tape = Object.fromEntries((b.tape || []).map((x) => [x.symbol, x])); const v = (k) => (tape[k] || {}).chg_pct; const y = b.yields || {};
+    const es = v("ES=F"); const k = !isNum(es) ? "flat" : es > 0.25 ? "up" : es < -0.25 ? "down" : "flat";
+    const big = !isNum(es) ? "No read on the open yet" : k === "up" ? "Stocks point to a higher open" : k === "down" ? "Stocks point to a lower open" : "A flat open is expected";
+    const vix = v("^VIX"); const mood = isNum(vix) ? (vix <= -3 ? "fear is easing" : vix >= 3 ? "fear is rising" : "nerves are steady") : "";
+    const megas = (b.mega || []).slice(0, 10); const upN = megas.filter((m) => m.chg_pct > 0).length;
+    return `<article class="dcard ${open ? "open" : ""}" data-brief-slot="morning">
+      ${dbHead(1, "sun", "Before the open", `${esc((b.generated_at || "").slice(11, 16))} ET`)}
+      ${dbVerdict(k, big, [isNum(es) ? `S&P 500 futures ${fpct(es, 1)}` : "", mood].filter(Boolean).join(" · "))}
+      <h5>Overnight moves</h5>
+      ${dbBars([{ l: "US stocks", v: es, ico: dbIco("chart") }, { l: "Tech stocks", v: v("NQ=F"), ico: dbIco("chip") }, { l: "Oil", v: v("CL=F"), ico: dbIco("oil") }, { l: "Gold", v: v("GC=F"), ico: dbIco("gold") }, { l: "Bitcoin", v: v("BTC-USD"), ico: dbIco("btc") }, { l: "Fear gauge", v: vix, ico: dbIco("fear"), clamp: true, inv: true }])}
+      ${isNum(y["10y"]) ? `<div class="db-rate">${dbIco("rate")}<span>10-year interest rate</span><b>${fnum(y["10y"], 2)}%</b>${isNum(y["10y_chg_bp"]) && y["10y_chg_bp"] ? `<i class="${cls(y["10y_chg_bp"], true)}">${y["10y_chg_bp"] > 0 ? "up" : "down"} ${Math.abs(y["10y_chg_bp"])} bp</i>` : ""}</div>` : ""}
+      <h5>Where prices sit <span>between floor and ceiling</span></h5>
+      ${dbLadder("SPY", "S&P 500", (b.indexes || {}).SPY)}${dbLadder("QQQ", "Nasdaq 100", (b.indexes || {}).QQQ)}
+      ${megas.length ? `<h5>Biggest companies, pre-market <span>${upN} of ${megas.length} up</span></h5><div class="db-tiles">${dbTiles(megas)}</div>` : ""}
+      ${dbMore("morning", open, textHtml)}
+    </article>`;
+  }
+  function dayDirection(textHtml) {
+    const d = direction || {}; const open = briefOpen === "direction"; const live = d.market_state === "open";
+    const rows = (d.today || []).length ? d.today : ((d.last || {}).rows || []); const isPrev = !(d.today || []).length && rows.length > 0;
+    const days = ((d.stats || {}).by_day || []).filter((x) => x.scored).slice(0, 12).reverse();
+    const hist = days.length ? `<h5>How often the reads were right <span>last ${days.length} sessions</span></h5><div class="db-hist">${days.map((x) => { const f = x.hits / x.scored; return `<span title="${esc(x.day)}: ${x.hits} of ${x.scored} right"><i class="${f >= 0.6 ? "up" : f >= 0.4 ? "flat" : "down"}" style="height:${Math.max(8, Math.round(f * 100))}%"></i><small>${esc(x.day.slice(8))}</small></span>`; }).join("")}</div>` : "";
+    if (!rows.length) return `<article class="dcard pending ${open ? "open" : ""}" data-brief-slot="direction">${dbHead(2, "pulse", "During the day", "every 15 min")}<div class="db-wait">${dbIco("pulse", "big")}<span>${live ? "The first read of the session arrives within 15 minutes." : "A fresh read every 15 minutes while the market is open, 09:30 to 16:00 ET."}</span></div>${hist}</article>`;
+    const L = rows[rows.length - 1]; const m = DB_DIR[L.expected] || ["No clear read", "flat"];
+    const lv = convOf(L.confidence); const scored = rows.filter((r) => r.hit != null); const hits = scored.filter((r) => r.hit === 1).length;
+    const nUp = rows.filter((r) => r.expected === "higher").length, nDn = rows.filter((r) => r.expected === "lower").length, nSd = rows.length - nUp - nDn;
+    const when = isPrev ? `last session · ${esc(String((d.last || {}).day || "").slice(5))}` : `${etTime(L.ts)} ET · ${live ? (isNum(d.next_in_s) ? `next in ${Math.ceil(d.next_in_s / 60)} min` : "live") : "final read"}`;
+    return `<article class="dcard ${open ? "open" : ""}" data-brief-slot="direction">
+      ${dbHead(2, "pulse", "During the day", when)}
+      ${dbVerdict(m[1], m[0] + (live ? " into the close" : ""), `${live ? "Latest read" : "Final read"} · <span class="db-conv ${lv}" title="How sure the read is"><i></i><i></i><i></i></span> ${lv === "high" ? "strong" : lv === "med" ? "moderate" : "weak"} confidence`)}
+      ${dbDayChart(rows)}
+      <div class="db-split"><div class="db-mix" title="What the ${rows.length} reads expected"><div class="db-mixbar"><i class="up" style="flex:${nUp}"></i><i class="flat" style="flex:${nSd}"></i><i class="down" style="flex:${nDn}"></i></div><small><b class="up">${nUp}</b> up · <b>${nSd}</b> sideways · <b class="down">${nDn}</b> down</small></div>${dbRing(hits, scored.length, "reads right")}</div>
+      ${hist}
+      ${dbMore("direction", open, textHtml)}
+    </article>`;
+  }
+  function dayClose(b, today, textHtml) {
+    const open = briefOpen === "close";
+    if (!b) return `<article class="dcard pending" data-brief-slot="close">${dbHead(3, "moon", "After the close", "16:30 ET")}<div class="db-wait">${dbIco("moon", "big")}<span>The closing picture arrives after 16:30 ET on market days.</span></div></article>`;
+    const ses = b.session || {}; const ix = Object.fromEntries((ses.indexes || []).map((x) => [x.symbol, x])); const sc = b.scorecard || null;
+    const spy = isNum((sc || {}).spy_day_pct) ? sc.spy_day_pct : (ix.SPY || {}).chg_pct; const k = !isNum(spy) ? "flat" : spy > 0.15 ? "up" : spy < -0.15 ? "down" : "flat";
+    const big = !isNum(spy) ? "The session is in" : k === "up" ? "Stocks finished higher" : k === "down" ? "Stocks finished lower" : "Stocks finished about flat";
+    const br = ses.breadth || {}; const adv = br.adv, dec = br.dec;
+    const sectors = [...(ses.leaders || []), ...(ses.laggards || []).slice().reverse()].map((x) => ({ l: x.label, v: x.chg_pct, ico: secIco(x.label) }));
+    return `<article class="dcard ${open ? "open" : ""}" data-brief-slot="close">
+      ${dbHead(3, "moon", "After the close", `${esc((b.generated_at || "").slice(11, 16))} ET`)}
+      ${dbVerdict(k, big, isNum(spy) ? `S&P 500 ${fpct(spy, 1)} on the day` : "")}
+      <h5>The four big indexes</h5>
+      ${dbBars([{ l: "S&P 500", v: isNum(spy) ? spy : null, ico: dbIco("chart") }, { l: "Nasdaq 100", v: isNum((sc || {}).qqq_day_pct) ? sc.qqq_day_pct : (ix.QQQ || {}).chg_pct, ico: dbIco("chip") }, { l: "Small companies", v: (ix.IWM || {}).chg_pct, ico: dbIco("chart") }, { l: "Dow 30", v: (ix.DIA || {}).chg_pct, ico: dbIco("chart") }])}
+      ${isNum(adv) && isNum(dec) && adv + dec > 0 ? `<h5>Winners and losers <span>of ${br.n || adv + dec} stocks tracked</span></h5><div class="db-mix"><div class="db-mixbar tall"><i class="up" style="flex:${adv}"></i><i class="down" style="flex:${dec}"></i></div><small><b class="up">${adv}</b> went up · <b class="down">${dec}</b> went down</small></div>` : ""}
+      ${sectors.length ? `<h5>Best and worst sectors</h5>${dbBars(sectors)}` : ""}
+      ${(ses.movers || []).length ? `<h5>Biggest movers</h5><div class="db-tiles">${dbTiles(ses.movers.slice(0, 6))}</div>` : ""}
+      ${sc ? `<h5>Did our reads hold up?</h5><div class="db-split">${sc.morning_call ? `<div class="db-call ${sc.morning_hit === 1 ? "up" : sc.morning_hit === 0 ? "down" : "flat"}">${dbIco(sc.morning_hit === 1 ? "check" : sc.morning_hit === 0 ? "cross" : "flat")}<span><b>Morning call ${sc.morning_hit === 1 ? "was right" : sc.morning_hit === 0 ? "was wrong" : "had no direction"}</b><small>${esc((DB_MOVE[sc.morning_call] || [pretty(sc.morning_call)])[0])}</small></span></div>` : ""}${dbRing(sc.hits || 0, sc.scored || 0, "reads right")}</div>` : ""}
+      ${dbMore("close", open, textHtml)}
+    </article>`;
+  }
   function secBrief(r) {
     const j = brief; if (!j) return "";
     const today = new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York" }).format(new Date());
-    const isToday = j.date === today;
-    const cards = BRIEF_SLOTS.map(([slot, label, at]) => slot === "direction" ? directionCard() : briefCard((j.briefs || {})[slot], slot, label, at, isToday)).join("");
-    return `<section class="briefs"><div class="briefs-h"><h3>Briefings <span class="muted">${isToday ? "today" : esc(j.date || "")} · morning at 07:00, a direction read every 15 minutes of the session, after the close at 16:30 ET · monitoring only, not advice</span></h3></div><div class="briefs-row">${cards}</div></section>`;
+    const isToday = j.date === today; const bs = j.briefs || {};
+    const text = (slot, label, at) => (bs[slot] ? briefCardText(bs[slot], slot, label, at, isToday) : "");
+    const nice = (() => { try { return new Date((j.date || today) + "T12:00:00").toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" }); } catch (e) { return j.date || ""; } })();
+    return `<section class="briefs dayboard"><div class="db-top"><h3>${isToday ? "Today" : "The last session"} in pictures</h3><span>${esc(nice)} · monitoring only, not advice</span></div>
+      <div class="db-row">${dayMorning(bs.morning, isToday, text("morning", "Morning briefing", "07:00"))}${dayDirection(directionCardText())}${dayClose(bs.close, isToday, text("close", "After the close", "16:30"))}</div></section>`;
   }
   let crowd = null;
   async function pollCrowd() {

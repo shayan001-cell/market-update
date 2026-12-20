@@ -748,7 +748,13 @@ async def api_direction() -> JSONResponse:
     latest = state.get("direction")
     if not latest and today:
         latest = {"at": datetime.fromtimestamp(today[-1]["ts"], tz=config.ET).isoformat(), "expected": today[-1]["expected"], "confidence": today[-1]["confidence"], "driver": today[-1]["driver"], "facts": None}
-    return JSONResponse({"status": "ok" if latest else "none", "market_state": fetch.market_state(), "latest": latest, "today": today, "next_in_s": max(0, int(15 * 60 - (time.time() - state.get("direction_at", 0)))) if state.get("direction_at") else None,
+    last = None
+    if not today:
+        stats_days = [x["day"] for x in (await asyncio.to_thread(db.direction_stats, 10)).get("by_day", []) if x.get("day") and x["day"] < day]
+        if stats_days:
+            keep = ("ts", "spy", "expected", "confidence", "driver", "close_spy", "hit")
+            last = {"day": max(stats_days), "rows": [{k: r.get(k) for k in keep} for r in await asyncio.to_thread(db.day_directions, max(stats_days))]}
+    return JSONResponse({"status": "ok" if latest else "none", "market_state": fetch.market_state(), "latest": latest, "today": today, "last": last, "next_in_s": max(0, int(15 * 60 - (time.time() - state.get("direction_at", 0)))) if state.get("direction_at") else None,
                          "stats": await asyncio.to_thread(db.direction_stats, 30)}, headers={"Cache-Control": "no-store"})
 
 
