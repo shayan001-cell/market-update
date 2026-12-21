@@ -99,6 +99,36 @@ class PasswordAccounts(unittest.TestCase):
         self.assertEqual(call(server.auth_login, {"login": "pat.trader", "password": "river-stone-42"})[0], 401)
         self.assertEqual(call(server.auth_login, {"login": "pat.trader", "password": "new-harbour-77"})[0], 200)
 
+    def test_email_and_password_are_enough(self):
+        code, body, _ = call(server.auth_register, {"email": "sam@example.com", "password": "quiet-lantern-51", "agreed": True})
+        self.assertEqual(code, 200); self.assertTrue(body["token"])
+        self.assertEqual(db.credential("sam@example.com")["username"], "sam@example.com")
+        self.assertEqual(call(server.auth_login, {"login": "SAM@example.com", "password": "quiet-lantern-51"})[0], 200)
+        self.assertEqual(call(server.auth_register, {"email": "sam@example.com", "password": "quiet-lantern-51", "agreed": True})[0], 409)
+        self.assertEqual(call(server.auth_register, {"email": "kim@example.com", "password": "kim@example.com", "agreed": True})[0], 400)   # password = email
+
+    def test_welcome_email_goes_once_and_never_breaks_sign_up(self):
+        sent = []
+        mail.status = lambda: {"configured": True}
+        real_send, mail.send = mail.send, lambda to, subject, text, html=None, **kw: sent.append((to, subject, text, html)) or "test"
+        try:
+            self.assertTrue(asyncio.run(server._send_welcome("sam@example.com")))
+            to, subject, text, html = sent[0]
+            self.assertEqual(to, "sam@example.com"); self.assertIn("Welcome to OneView", subject)
+            for part in (text, html):
+                self.assertIn("sam@example.com", part); self.assertIn("Crypto, live 24/7", part); self.assertIn("not financial advice", part)
+            self.assertNotIn("password is", text.lower())                                                           # the password is never mailed
+            def boom(*a, **k): raise RuntimeError("smtp down")
+            mail.send = boom
+            self.assertFalse(asyncio.run(server._send_welcome("sam@example.com")))                                  # swallowed, logged
+            async def join():                                                                                       # the endpoint itself triggers it
+                r = await server.auth_register(req(), {"email": "lee@example.com", "password": "amber-meadow-63", "agreed": True})
+                await asyncio.gather(*list(server._bg_tasks)); return r.status_code
+            mail.send = lambda to, *a, **k: sent.append((to,)) or "test"
+            self.assertEqual(asyncio.run(join()), 200); self.assertEqual(sent[-1][0], "lee@example.com")
+        finally:
+            mail.send = real_send
+
     def test_owner_never_signs_in_with_a_password(self):
         db.ensure_user("owner@example.com")
         db.set_credential("owner@example.com", "boss", server._pw_hash("river-stone-42", b"0" * 16), (b"0" * 16).hex())   # even if a row existed

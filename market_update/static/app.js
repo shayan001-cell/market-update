@@ -4145,7 +4145,7 @@
   function inviteText() {
     const link = APP_URL || ((document.querySelector('meta[property="og:url"]') || {}).content || location.origin + "/").replace(/\/$/, "") + "/";
     return ["OneView - a clearer market desk for day trades, swing setups and long-term decisions", "", "Desk: " + link, "Group: " + WA_GROUP, "",
-      "Create your free account with your own User ID and password. Then you get:",
+      "Create your free account with your email and a password. Then you get:",
       "- A plain read on every stock you follow (strong setup, under a ceiling, conflicted, weak) with the reasons",
       "- Day trade, swing and long-term reads side by side on your watchlist",
       "- A volume scanner that runs every minute on 15m and 30m bars",
@@ -4377,7 +4377,7 @@
     ["Is this financial advice?", "No. Everything on OneView is market data, arithmetic over that data and model reads from typed questions. None of it is a recommendation to buy or sell anything, and you trade at your own risk."],
     ["What is the company map?", "Type a company and see who it buys from, who it sells to and who it builds with, read from its annual 10-K filing, with its money flow and weak points next to it."],
 
-    ["What does it cost?", "Nothing. There is no card and no trial that turns into a charge. You create a User ID and password, and that is it."],
+    ["What does it cost?", "Nothing. There is no card and no trial that turns into a charge. You sign up with your email and a password, and that is it."],
     ["How fresh is the data?", "Quotes and option chains can be delayed by up to 15 minutes, filings arrive when the SEC publishes them, and the live views refresh every 10 to 15 minutes during the session."],
     ["What do you keep about me?", "Your email, the display name you choose, your watchlists and settings, and a log of sign-ins and page activity so the site can be kept running. Nothing is sold, and nothing is shared beyond the services that run the site, such as the mail sender."],
   ];
@@ -4445,7 +4445,7 @@
       </div></section>
 
       <section class="lp-sec" id="lp-pricing"><div class="lp-wrap lp-price">
-        <div class="lp-head lp-rv"><span class="lp-k">Pricing</span><h2>Free. No card, no trial.</h2><p>OneView is free while it grows. Create your User ID and password and every tool on this page is yours.</p>
+        <div class="lp-head lp-rv"><span class="lp-k">Pricing</span><h2>Free. No card, no trial.</h2><p>OneView is free while it grows. Sign up with your email and a password and every tool on this page is yours.</p>
           <ul class="lp-assure">${["No card needed", "Nothing renews", "Leave any time", "Information, not advice"].map((x) => `<li>${lpIc(LP_IC.check)}${x}</li>`).join("")}</ul></div>
         <div class="lp-shell lp-rv" style="--d:100ms"><div class="lp-core lp-plan">
           <span class="lp-tag">Membership</span><div class="lp-amt"><b class="num">$0</b><span>per month</span></div>
@@ -4517,7 +4517,7 @@
     const ok = m.querySelector(".tm-ok"); if (ok) ok.focus();
   }
   document.addEventListener("click", (e) => { const t = e.target.closest("[data-terms]"); if (t) { e.preventDefault(); e.stopPropagation(); showTerms(); } }, true);
-  // ---- sign-in screen: User ID + password, create account, reset; email-only stays for members without a password
+  // ---- sign-in screen: email + password, create account, reset; email-only stays for members without a password
   let authMode = resetToken ? "reset" : "signin", authNote = "";
   const AU_IC = { eye: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>',
     eyeOff: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3l18 18"/><path d="M10.6 5.1A10.6 10.6 0 0 1 12 5c6.4 0 10 7 10 7a17 17 0 0 1-3.2 4"/><path d="M6.5 6.6A16.7 16.7 0 0 0 2 12s3.6 7 10 7a10 10 0 0 0 4.3-1"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>',
@@ -4532,24 +4532,23 @@
     const tabs = authMode === "signin" || authMode === "create" ? `<div class="au-tabs" role="tablist" aria-label="Sign in or create an account"><button type="button" role="tab" data-auth="signin" aria-selected="${authMode === "signin"}">Sign in</button><button type="button" role="tab" data-auth="create" aria-selected="${authMode === "create"}">Create account</button></div>` : `<button type="button" class="au-back" data-auth="signin">${AU_IC.back}<span>Back to sign in</span></button>`;
     const note = authNote || (signedOutNote === "idle" ? "You were signed out after 3 hours without activity. Sign in again to pick up where you left off." : signedOutNote ? "You are signed out. See you back soon." : "");
     const status = `<div id="login-status" class="gate-status au-status" role="status" aria-live="polite">${esc(note)}</div>`;
-    const body = authMode === "create" ? `<h1>Create your OneView account</h1><p class="au-lead">Choose a User ID and a password. It is free, and there is no card.</p>
+    const body = authMode === "create" ? `<h1>Create your OneView account</h1><p class="au-lead">Your email and a password are all you need. It is free, and there is no card.</p>
         <form id="au-create" class="au-form" novalidate>
-          <div class="au-field"><label for="au-email">Email address</label><input type="email" id="au-email" name="email" autocomplete="email" inputmode="email" placeholder="you@example.com" required maxlength="120"><div class="au-hint">Used to reset your password. Already a member? Use the email you sign in with and your watchlist comes with you.</div></div>
-          <div class="au-field"><label for="au-user">User ID</label><input type="text" id="au-user" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required minlength="3" maxlength="24" aria-describedby="au-user-hint"><div class="au-hint" id="au-user-hint">3 to 24 letters and numbers, starting with a letter.</div></div>
+          <div class="au-field"><label for="au-email">Email address</label><input type="email" id="au-email" name="email" autocomplete="email" inputmode="email" placeholder="you@example.com" required maxlength="120"><div class="au-hint">You sign in with this email, and we send your welcome email here. Already a member? Use the same email and your watchlist comes with you.</div></div>
           ${pwField("au-pass", "Password", "new-password", "At least 8 characters. A short phrase works well.")}
           <div class="au-meter" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
           ${agreeHtml("au-agree")}
           ${auBtn("au-create-go", "Create account", true)}
         </form>${status}`
-      : authMode === "email" ? `<h1>Sign in with your email</h1><p class="au-lead">For members who have not set a password yet. Once you are in, create your User ID and password so only you can open your desk.</p>
+      : authMode === "email" ? `<h1>Sign in with your email</h1><p class="au-lead">For members who have not set a password yet. Once you are in, create a password so only you can open your desk.</p>
         <form id="login-form" class="au-form" novalidate>
           <div class="au-field"><label for="login-email">Email address</label><input type="email" id="login-email" name="email" placeholder="you@example.com" required autocomplete="email" inputmode="email"></div>
           ${agreeHtml("login-agree")}
           ${auBtn("login-submit", "Continue", true)}
         </form>${status}${mailLine()}`
-      : authMode === "forgot" ? `<h1>Reset your password</h1><p class="au-lead">Enter your User ID or email. If the account exists, we email a link that lets you choose a new password.</p>
+      : authMode === "forgot" ? `<h1>Reset your password</h1><p class="au-lead">Enter your email. If the account exists, we email a link that lets you choose a new password.</p>
         <form id="au-forgot" class="au-form" novalidate>
-          <div class="au-field"><label for="au-fg">User ID or email</label><input type="text" id="au-fg" autocomplete="username" autocapitalize="none" spellcheck="false" required maxlength="120"></div>
+          <div class="au-field"><label for="au-fg">Email address</label><input type="text" id="au-fg" autocomplete="username" autocapitalize="none" spellcheck="false" required maxlength="120"></div>
           ${auBtn("au-forgot-go", "Email me a reset link")}
         </form>${status}`
       : authMode === "reset" ? `<h1>Choose a new password</h1><p class="au-lead">Your reset link is good for 30 minutes and works once. Every device is signed out when you save.</p>
@@ -4560,7 +4559,7 @@
         </form>${status}`
       : `<h1>Welcome back</h1><p class="au-lead">Sign in to open your market desk.</p>
         <form id="au-signin" class="au-form" novalidate>
-          <div class="au-field"><label for="au-login">User ID or email</label><input type="text" id="au-login" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required maxlength="120"></div>
+          <div class="au-field"><label for="au-login">Email address</label><input type="text" id="au-login" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required maxlength="120"></div>
           ${pwField("au-pw", "Password", "current-password", "")}
           <div class="au-row"><span></span><button type="button" class="lnk" data-auth="forgot">Forgot password?</button></div>
           ${auBtn("au-signin-go", "Sign in")}
@@ -4619,23 +4618,18 @@
       } catch (err) { busy(btn, false, labels[1]); say("The server is not reachable right now. Try again in a moment.", true); return null; }
     };
     const si = $("#au-signin"); if (si) si.addEventListener("submit", async (e) => { e.preventDefault(); const lg = $("#au-login"), pw = $("#au-pw"), btn = $("#au-signin-go");
-      mark(lg, !lg.value.trim()); mark(pw, !pw.value); if (!lg.value.trim()) { say("Enter your User ID or email.", true); lg.focus(); return; } if (!pw.value) { say("Enter your password.", true); pw.focus(); return; }
+      mark(lg, !lg.value.trim()); mark(pw, !pw.value); if (!lg.value.trim()) { say("Enter your email address.", true); lg.focus(); return; } if (!pw.value) { say("Enter your password.", true); pw.focus(); return; }
       const j = await post("/api/auth/login", { login: lg.value.trim(), password: pw.value }, btn, ["Signing in…", "Sign in"]); if (j && j.token) await authEnter(j); else if (!j) { mark(pw, true); pw.select(); } });
-    const cr = $("#au-create"); if (cr) { const em = $("#au-email"), un = $("#au-user"), pw = $("#au-pass"), ag = $("#au-agree"), btn = $("#au-create-go"), hint = $("#au-user-hint"), meter = cr.querySelector(".au-meter");
-      const okUser = (v) => /^[A-Za-z][A-Za-z0-9._-]{2,23}$/.test(v), okMail = (v) => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v);
+    const cr = $("#au-create"); if (cr) { const em = $("#au-email"), pw = $("#au-pass"), ag = $("#au-agree"), btn = $("#au-create-go"), meter = cr.querySelector(".au-meter");
+      const okMail = (v) => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v);
       const score = (v) => (v.length >= 8 ? 1 : 0) + (v.length >= 12 ? 1 : 0) + (/[^A-Za-z0-9]/.test(v) || /\d/.test(v) && /[A-Za-z]/.test(v) ? 1 : 0) + (v.length >= 16 || /[A-Z]/.test(v) && /[a-z]/.test(v) && /\d/.test(v) && v.length >= 10 ? 1 : 0);
-      let free = null, tmr = null;
-      const sync = () => { btn.disabled = !(ag.checked && okMail(em.value.trim()) && okUser(un.value.trim()) && pw.value.length >= 8 && free !== false); const n = pw.value ? Math.max(1, score(pw.value)) : 0; meter.setAttribute("data-n", String(n)); };
-      un.addEventListener("input", () => { const v = un.value.trim(); free = null; clearTimeout(tmr); hint.className = "au-hint";
-        if (!v) hint.textContent = "3 to 24 letters and numbers, starting with a letter."; else if (!okUser(v)) { hint.textContent = "Use 3 to 24 letters and numbers, starting with a letter. Dots, dashes and underscores are fine."; hint.className = "au-hint err"; }
-        else { hint.textContent = "Checking…"; tmr = setTimeout(async () => { try { const r = await api("/api/auth/username-free?u=" + encodeURIComponent(v)); if (!r.ok) { hint.textContent = ""; return; } const j = await r.json(); if (un.value.trim() !== v) return; free = !!j.free; hint.textContent = free ? "✓ " + v + " is available." : v + " is taken. Try another one."; hint.className = "au-hint " + (free ? "ok" : "err"); mark(un, !free); sync(); } catch (e2) { hint.textContent = ""; } }, 350); }
-        sync(); });
+      const sync = () => { btn.disabled = !(ag.checked && okMail(em.value.trim()) && pw.value.length >= 8); const n = pw.value ? Math.max(1, score(pw.value)) : 0; meter.setAttribute("data-n", String(n)); };
       [em, pw].forEach((i) => i.addEventListener("input", sync)); ag.addEventListener("change", sync);
-      cr.addEventListener("submit", async (e) => { e.preventDefault(); mark(em, !okMail(em.value.trim())); mark(un, !okUser(un.value.trim())); mark(pw, pw.value.length < 8);
-        if (!okMail(em.value.trim())) { say("Enter a valid email address.", true); em.focus(); return; } if (!okUser(un.value.trim())) { say("Choose a User ID of 3 to 24 letters and numbers, starting with a letter.", true); un.focus(); return; }
+      cr.addEventListener("submit", async (e) => { e.preventDefault(); mark(em, !okMail(em.value.trim())); mark(pw, pw.value.length < 8);
+        if (!okMail(em.value.trim())) { say("Enter a valid email address.", true); em.focus(); return; }
         if (pw.value.length < 8) { say("Use at least 8 characters for the password.", true); pw.focus(); return; } if (!ag.checked) { say("Tick the box first: OneView is for information and entertainment only.", true); ag.focus(); return; }
-        const j = await post("/api/auth/register", { email: em.value.trim().toLowerCase(), username: un.value.trim(), password: pw.value, agreed: true }, btn, ["Creating your account…", "Create account"]); if (j && j.token) await authEnter(j); }); }
-    const fg = $("#au-forgot"); if (fg) fg.addEventListener("submit", async (e) => { e.preventDefault(); const inp = $("#au-fg"), btn = $("#au-forgot-go"); if (!inp.value.trim()) { mark(inp, true); say("Enter your User ID or email.", true); inp.focus(); return; }
+        const j = await post("/api/auth/register", { email: em.value.trim().toLowerCase(), password: pw.value, agreed: true }, btn, ["Creating your account…", "Create account"]); if (j && j.token) await authEnter(j); }); }
+    const fg = $("#au-forgot"); if (fg) fg.addEventListener("submit", async (e) => { e.preventDefault(); const inp = $("#au-fg"), btn = $("#au-forgot-go"); if (!inp.value.trim()) { mark(inp, true); say("Enter your email.", true); inp.focus(); return; }
       const j = await post("/api/auth/forgot", { login: inp.value.trim() }, btn, ["Sending…", "Email me a reset link"]); if (!j) return;
       const body = core.querySelector(".au-body"); body.innerHTML = `<h1>Check your inbox</h1><p class="au-lead">${j.mail ? `If that account exists, a reset link is on its way. It is good for ${j.minutes || 30} minutes and works once. Check spam if you do not see it.` : "Email is not set up on this server, so a reset link could not be sent. Ask the site owner to reset your password."}</p>${j.dev_link ? `<a class="au-primary" href="${esc(j.dev_link)}"><span>Open my reset link</span><i aria-hidden="true">${AU_IC.arrow}</i></a><p class="au-fine">Shown here only because this browser is on the machine that runs OneView.</p>` : ""}`; });
     const rs = $("#au-reset"); if (rs) rs.addEventListener("submit", async (e) => { e.preventDefault(); const a1 = $("#au-new"), a2 = $("#au-new2"), btn = $("#au-reset-go"); mark(a1, a1.value.length < 8); mark(a2, a1.value !== a2.value);
@@ -4730,7 +4724,7 @@
       try {
         const res = await api("/api/auth/request", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email, agreed: true }) });
         const j = await res.json();
-        if (res.status === 409) { setAuthMode("signin", j.detail || "This account has a password. Sign in with your User ID and password."); const lg = $("#au-login"); if (lg) { lg.value = email; const pw = $("#au-pw"); if (pw) pw.focus(); } return; }
+        if (res.status === 409) { setAuthMode("signin", j.detail || "This account has a password. Sign in with your email and password."); const lg = $("#au-login"); if (lg) { lg.value = email; const pw = $("#au-pw"); if (pw) pw.focus(); } return; }
         if (!res.ok) { st.className = "gate-status au-status err"; st.textContent = j.detail || "The link could not be sent. Try again in a moment."; if (btn) { btn.disabled = false; btn.classList.remove("busy"); lab(linkMode ? "Send sign-in link" : "Continue"); } inp.focus(); return; }
         if (j.status === "instant" && j.token) {                   // email-only sign-in (temporary): straight in, no link
           authToken = j.token; try { localStorage.setItem("mu-token", j.token); localStorage.setItem("mu-last-active", String(Date.now())); } catch (e2) {}
@@ -6029,7 +6023,7 @@
     const li = (items) => `<ul class="gd-list">${items.map(([k, v]) => `<li><b>${k}</b> ${v}</li>`).join("")}</ul>`;
     return `<section class="guide"><h2>How to use OneView <span class="muted">what each part shows, what to focus on, and why it matters for day, intraday and swing traders</span></h2>
       ${explain("OneView reads the market three ways: the numbers (price, volume, levels), the model's read in plain words with its reasons, and the crowd (Reddit, StockTwits, the President's posts). Everything is information, not advice.")}
-      ${sec("Start here", li([["Sign in.", "Create your own User ID and password on the sign-in screen, then use them on any device. Forgot the password? The sign-in screen emails you a reset link."], ["Watchlist.", "Add the names you follow (ticker or company name). The desk personalises around that list."], ["Every morning at 07:00 ET", "the briefing lands at the top of the Overview: the numbers and the reads on your names."]]))}
+      ${sec("Start here", li([["Sign in.", "Create your account with your email and a password on the sign-in screen, then use them on any device. Forgot the password? The sign-in screen emails you a reset link."], ["Watchlist.", "Add the names you follow (ticker or company name). The desk personalises around that list."], ["Every morning at 07:00 ET", "the briefing lands at the top of the Overview: the numbers and the reads on your names."]]))}
       ${sec("The Overview, top to bottom", li([["Briefings.", "Morning at 07:00: futures, oil, gold, bitcoin, 10- and 5-year yields, mega caps, the President's market-relevant posts, today's events, and for SPY and QQQ what we see on the 1-hour chart, the likeliest next 1 to 4 hours and the levels that decide it. Middle card: a direction read every 15 minutes of the session (Higher, Lower, Sideways into the close, with the reason). After the close at 16:30: what the session did and a scorecard of the day's reads."], ["Where the big money is moving.", "SPY, QQQ, DIA and IWM against their normal activity for the time of day, the largest companies trading unusually heavily, and the groups leading or lagging."], ["Voices moving the tape.", "The President's posts read once each, and where the Reddit crowd is piling in."], ["StockTwits crowd.", "The crowd's mood on SPY, QQQ and the largest names (0 to 100), how loud the chatter is, and what is trending."], ["Market mood and assessments.", "The overall tape, then one line per name on your list: swing read, today's read, the first reason, and LOW, MED or HIGH conviction. Never a percentage."], ["Small-cap runners.", "Smaller names trading far above normal or changing hands fast, with a sensible play."], ["Today's numbers in plain words.", "Futures, VIX, yields, the dollar, breadth, overseas markets, one sentence each."], ["News that can move the market.", "Every headline read once; only the ones that can move prices stay."]]))}
       ${sec("The other sections", li([["Watchlist.", "One row per name with its price, a 30-day chart, the read and a setup score. Click a row for its full story on the right: the chart, the day, swing and long-term reads, the trade plan and the key numbers. Filter by bullish, neutral or bearish, sort by movers or best setup, and use the arrow keys to move through the list. The Day / Swing / Long term switch changes every read at once."], ["Scanner.", "Names trading far above normal on the 15-minute to 2-hour charts, plus thin low-float names that move violently."], ["Stocks.", "Every analysed name in one table, full breakdown on click."], ["Themes.", "The data-centre build-out by part of the stack, who leads and who could run next."], ["Filings & flow.", "Insiders, big holders and Congress, each source's delay stated, plus options flow."], ["Market context.", "The bigger picture in one screen: the primary trend, the asset race over 1 to 12 months, the yield curve, how many stocks are joining in, where money is rotating between sectors, and the weekly index charts."], ["Company map.", "Type a company such as NVIDIA: a draggable map of its customers, suppliers, partners and rivals with single points of failure marked, where its money went, four years of growth, the balance sheet, its biggest customers from the annual report, the spending wave flowing in, and what the price assumes. Click any company on the map to map it next."], ["The crowd and the betting markets.", "On the Overview: about 200 StockTwits posts per name read into a bull/bear split, the shift and the hot topics, plus Polymarket and Kalshi odds on the Fed, the next S&P 500 and Nasdaq close, and your names. Every bet shows the money behind it; under $1,000 is marked thin."]]))}
       ${sec("What to focus on", li([["Day and intraday traders:", "the morning levels for SPY and QQQ, the Intraday direction card, the Scanner, Small-cap runners and Where the big money is moving. Watch the levels, not the words."], ["Swing traders:", "Assessments and the swing column on your cards (strong setup, under a ceiling, fully priced, conflicted, weak, with reasons), Filings & flow, and the after-close briefing."], ["Longer horizons:", "the long-term column, Themes, Market context, and the crowd mood as a contrarian check when it is extreme."]]))}

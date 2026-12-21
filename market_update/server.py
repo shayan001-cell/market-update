@@ -1180,7 +1180,7 @@ async def auth_request(request: Request, payload: dict[str, Any] = Body(...)) ->
     owner = email in config.ADMIN_EMAILS
     if not owner and db.credential(email):
         # An account with a password is no longer open to email-only sign-in: that is the point of the password.
-        raise HTTPException(status_code=409, detail="This account has a password. Sign in with your User ID and password.")
+        raise HTTPException(status_code=409, detail="This account has a password. Sign in with your email and password.")
     if owner and _on_this_mac(request) and _local_admin_enabled():
         # The owner at this machine's own keyboard: no emailed link (the mail service has been refusing them).
         # From the public address the link is still required, so nobody outside can become admin this way.
@@ -1277,15 +1277,41 @@ def _start_session(request: Request, email: str, how: str, verified: bool = Fals
     return resp
 
 
+_bg_tasks: set = set()
+
+
+def _bg(coro) -> None:
+    """Run a coroutine without making the request wait for it."""
+    t = asyncio.ensure_future(coro)
+    _bg_tasks.add(t)
+    t.add_done_callback(_bg_tasks.discard)
+
+
+async def _send_welcome(email: str) -> bool:
+    """One welcome email per new password account. Never raises: a mail problem must not undo the account."""
+    try:
+        if not mail.status()["configured"]:
+            return False
+        site = os.environ.get("MU_SITE_URL", "").rstrip("/") or config.PUBLIC_URL
+        subject, text, html = mail.welcome_email(email, site)
+        await asyncio.to_thread(mail.send, email, subject, text, html)
+        db.log_activity(email, "welcome_email_sent", "")
+        return True
+    except Exception as e:  # noqa: BLE001
+        log.warning("welcome email failed for %s: %s", email, e)
+        return False
+
+
 @app.post("/api/auth/register")
 async def auth_register(request: Request, payload: dict[str, Any] = Body(...)) -> JSONResponse:
-    """Create a member's own User ID and password. The email is not verified here, so the session is never an admin one."""
+    """Create a member's password account. They sign in with their email; a User ID is optional. The email is not
+    verified here, so the session is never an admin one. A welcome email goes out once the account exists."""
     email = str(payload.get("email", "")).strip().lower()
     username = str(payload.get("username", "")).strip()
     password = payload.get("password")
     if not _EMAIL_RE.match(email) or len(email) > 120:
         raise HTTPException(status_code=400, detail="Enter a valid email address.")
-    if not _USERNAME_RE.match(username):
+    if username and not _USERNAME_RE.match(username):
         raise HTTPException(status_code=400, detail="Choose a User ID of 3 to 24 letters and numbers, starting with a letter. Dots, dashes and underscores are fine.")
     if payload.get("agreed") is not True:
         raise HTTPException(status_code=400, detail="Tick the box to confirm OneView is for information and entertainment only.")
@@ -1299,17 +1325,18 @@ async def auth_register(request: Request, payload: dict[str, Any] = Body(...)) -
         raise HTTPException(status_code=429, detail="Too many new accounts from this network. Try again in an hour.")
     if db.credential(email):
         raise HTTPException(status_code=409, detail="That email already has a password. Sign in, or use Forgot password.")
-    if db.username_taken(username):
+    if username and db.username_taken(username):
         raise HTTPException(status_code=409, detail="That User ID is taken. Try another one.")
     _register_hits[ip].append(time.time())
     salt = secrets.token_bytes(16)
     digest = await asyncio.to_thread(_pw_hash, password, salt)
     db.ensure_user(email)
-    db.set_credential(email, username, digest, salt.hex())
+    db.set_credential(email, username or email, digest, salt.hex())   # no User ID chosen: the email is the sign-in name
     if not db.ensure_user(email).get("name"):
-        db.set_name(email, username)
+        db.set_name(email, username or email.split("@")[0][:40])
     db.record_agreement(email, config.TERMS_VERSION, ip, request.headers.get("user-agent", ""))
-    log.info("password account created: %s (%s) from %s", username, email, ip)
+    log.info("password account created: %s (%s) from %s", username or "-", email, ip)
+    _bg(_send_welcome(email))
     return _start_session(request, email, "register_password")
 
 
@@ -1318,7 +1345,7 @@ async def auth_login(request: Request, payload: dict[str, Any] = Body(...)) -> J
     """Sign in with a User ID (or the account's email) and password. One answer for every failure, so it never says which part was wrong."""
     login = str(payload.get("login", "")).strip()[:120]
     password = payload.get("password")
-    bad = HTTPException(status_code=401, detail="That User ID or password is not right.")
+    bad = HTTPException(status_code=401, detail="That email or password is not right.")
     if not login or not isinstance(password, str) or not password or len(password) > PW_MAX:
         raise bad
     ip = _client_ip(request)
