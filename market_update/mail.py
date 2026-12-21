@@ -138,6 +138,23 @@ def signin_email(link: str, minutes: int) -> tuple[str, str, str]:
     return subject, text, html
 
 
+def reset_email(link: str, minutes: int, username: str) -> tuple[str, str, str]:
+    """(subject, text, html) for a password-reset link."""
+    subject = "Reset your OneView password"
+    text = (f"Reset your OneView password\n\nYour User ID is {username}.\nOpen this link within {minutes} minutes to choose a new password:\n{link}\n\n"
+            f"The link works once. If you did not ask for this, ignore this email and your password stays as it is.\n")
+    html = f"""<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark"><meta name="supported-color-schemes" content="dark"></head><body style="margin:0;padding:0;background:#09090B;font-family:-apple-system,'Segoe UI',Helvetica,Arial,sans-serif;color:#F5F5F7">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#09090B;padding:32px 16px"><tr><td align="center">
+<table role="presentation" width="520" cellpadding="0" cellspacing="0" style="max-width:520px;width:100%;background:#121216;border:1px solid #26262E;border-radius:16px">
+<tr><td style="padding:32px 32px 0"><div style="font-size:12px;letter-spacing:.24em;color:#FFB27A;font-weight:700">ONEVIEW</div>
+  <h1 style="margin:16px 0 8px;font-size:24px;line-height:1.2;color:#F5F5F7">Reset your password</h1>
+  <p style="margin:0;font-size:15px;line-height:1.6;color:#CFCFD6">Your User ID is <b style="color:#F5F5F7">{username}</b>. Open the button below within <b style="color:#F5F5F7">{minutes} minutes</b> to choose a new password. The link works once.</p></td></tr>
+<tr><td style="padding:24px 32px"><a href="{link}" style="display:inline-block;background:#FF7A2F;background-color:#FF7A2F;color:#1A0C03;text-decoration:none;font-weight:700;font-size:15px;padding:14px 28px;border-radius:10px">Choose a new password</a></td></tr>
+<tr><td style="padding:0 32px 32px"><p style="margin:0;font-size:13px;line-height:1.6;color:#9C9CA8">If the button does not work, paste this into your browser:<br><a href="{link}" style="color:#FFB27A;word-break:break-all">{link}</a></p>
+  <p style="margin:12px 0 0;font-size:13px;line-height:1.6;color:#9C9CA8">If you did not ask for this, ignore this email and your password stays as it is. Nothing on OneView is financial advice.</p></td></tr></table></td></tr></table></body></html>"""
+    return subject, text, html
+
+
 LOGO_CID = "oneview-logo"
 LOGO_PATH = config.STATIC_DIR / "brand" / "oneview-logo-email.png"
 

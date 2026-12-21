@@ -1,8 +1,9 @@
 """Build market_update/static/tokens.css from tokens.json (DTCG).
 
-tokens.json is the one source of truth for colour. This writes one CSS-variable layer:
+tokens.json is the one source of truth for colour and scale. This writes one CSS-variable layer:
   --p-<group>-<step>   primitives, the palette (components never name these)
   --<group>-<name>     semantic tokens, what a colour is for
+  --ds-<group>-<name>  scale tokens: spacing, radii, control heights, type, shadows, motion
   legacy aliases       the variable names the stylesheet already uses (--canvas, --up, ...),
                        pointed at the semantic layer so old rules follow the theme
 Run:  python3 scripts/build_tokens.py
@@ -60,9 +61,12 @@ def main():
         if new not in sem:
             sys.exit(f"legacy alias {old} points at unknown token {new}")
         lines.append(f"  --{old}: var(--{new});")
+    scale = list(walk(data.get("scale", {}), []))
+    for p, v in scale:
+        lines.append(f"  --ds-{'-'.join(p)}: {v};")
     lines.append("}")
     OUT.write_text("\n".join(lines) + "\n")
-    print(f"wrote {OUT.relative_to(ROOT.parent.parent)}: {len(prim)} primitives, {len(sem)} semantic, {len(LEGACY)} aliases")
+    print(f"wrote {OUT.relative_to(ROOT.parent.parent)}: {len(prim)} primitives, {len(sem)} semantic, {len(LEGACY)} aliases, {len(scale)} scale")
 
 
 if __name__ == "__main__":

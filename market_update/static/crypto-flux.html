@@ -17,6 +17,7 @@ button,input,select{font:inherit;color:inherit}button{cursor:pointer;background:
 .buy{color:var(--buy)}.sell{color:var(--sell)}.warn{color:var(--warn)}.mu{color:var(--mu)}.ai{color:var(--ai)}
 :focus-visible{outline:2px solid var(--sel);outline-offset:2px;border-radius:4px}
 h2{margin:0;font-size:12px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--tx2)}
+:is(a,button,input,select,summary):focus-visible{outline:2px solid var(--ai);outline-offset:2px}
 .bar{position:sticky;top:0;z-index:30;height:52px;display:flex;align-items:center;gap:16px;padding:0 16px;border-bottom:1px solid var(--bd);background:color-mix(in srgb,var(--sf) 94%,transparent);backdrop-filter:blur(10px)}
 .wm{display:flex;align-items:center;gap:8px;font-weight:700;font-size:15px;letter-spacing:.01em;white-space:nowrap;color:var(--tx);text-decoration:none}.wm i{font-style:normal;font-weight:500;color:var(--ai)}.wm svg{width:20px;height:20px}
 .nav{display:flex;gap:4px}.nav a{padding:8px 12px;border-radius:8px;color:var(--mu);text-decoration:none;font-weight:500}.nav a:hover{color:var(--tx);background:var(--sf2)}

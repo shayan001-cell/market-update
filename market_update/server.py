@@ -1178,6 +1178,9 @@ async def auth_request(request: Request, payload: dict[str, Any] = Body(...)) ->
         raise HTTPException(status_code=400, detail="tick the box to confirm OneView is for information and entertainment only")
     db.record_agreement(email, config.TERMS_VERSION, _client_ip(request), request.headers.get("user-agent", ""))
     owner = email in config.ADMIN_EMAILS
+    if not owner and db.credential(email):
+        # An account with a password is no longer open to email-only sign-in: that is the point of the password.
+        raise HTTPException(status_code=409, detail="This account has a password. Sign in with your User ID and password.")
     if owner and _on_this_mac(request) and _local_admin_enabled():
         # The owner at this machine's own keyboard: no emailed link (the mail service has been refusing them).
         # From the public address the link is still required, so nobody outside can become admin this way.
@@ -1219,6 +1222,189 @@ async def auth_request(request: Request, payload: dict[str, Any] = Body(...)) ->
     resp = JSONResponse({"status": "instant", "token": cookie, "email": email})
     resp.set_cookie(SESSION_COOKIE, cookie, max_age=SESSION_DAYS * 86400, httponly=True, samesite="lax", secure=_https(request))
     return resp
+
+
+# ---- User ID + password ------------------------------------------------------------
+_USERNAME_RE = re.compile(r"^[A-Za-z][A-Za-z0-9._-]{2,23}$")
+PW_MIN, PW_MAX = 8, 128
+RESET_MINUTES = 30
+LOGIN_FAILS, LOGIN_WINDOW_S = 8, 15 * 60
+_login_fails: dict[str, list[float]] = {}
+_register_hits: dict[str, list[float]] = {}
+REGISTER_PER_IP_HOUR = 6
+_DUMMY_SALT = secrets.token_bytes(16)
+
+
+def _pw_hash(password: str, salt: bytes) -> str:
+    return hashlib.scrypt(password.encode("utf-8"), salt=salt, n=2 ** 15, r=8, p=1, dklen=32, maxmem=2 ** 26).hex()
+
+
+def _pw_problem(password: Any, email: str = "", username: str = "") -> str | None:
+    """Why this password is not acceptable, in the member's words, or None when it is fine."""
+    if not isinstance(password, str) or len(password) < PW_MIN:
+        return f"Use at least {PW_MIN} characters for the password."
+    if len(password) > PW_MAX:
+        return f"Keep the password under {PW_MAX} characters."
+    low = password.lower()
+    if low in {"password", "12345678", "123456789", "qwertyuiop", "oneview123", "password1", "11111111"} or len(set(password)) < 4:
+        return "That password is too easy to guess. Choose a longer or less common one."
+    if (username and low == username.lower()) or (email and low in (email.lower(), email.split("@")[0].lower())):
+        return "The password cannot be your User ID or your email."
+    return None
+
+
+def _throttled(bucket: dict[str, list[float]], key: str, limit: int, window_s: int) -> bool:
+    now = time.time()
+    hits = [h for h in bucket.get(key, []) if now - h < window_s]
+    bucket[key] = hits
+    return len(hits) >= limit
+
+
+def _start_session(request: Request, email: str, how: str, verified: bool = False) -> JSONResponse:
+    """Open a session for `email` and answer in the same shape as the email-only sign-in, so the page has one path."""
+    u = db.ensure_user(email)
+    db.touch_login(email)
+    if not u.get("accepted_disclaimer_at"):
+        db.accept_disclaimer(email)
+    if not (db.profile(email) or {}).get("tickers"):
+        db.set_watchlist(email, list(config.DEFAULT_WATCHLIST))
+    ua = request.headers.get("user-agent", "")
+    db.log_activity(email, how, f"ip {_client_ip(request)} · {ua[:150]}")
+    cookie = _sign(f"{email}|{time.time() + SESSION_DAYS * 86400}")
+    db.open_session(cookie, email, SESSION_DAYS * 86400, ua, verified=verified)
+    resp = JSONResponse({"status": "instant", "token": cookie, "email": email}, headers={"Cache-Control": "no-store"})
+    resp.set_cookie(SESSION_COOKIE, cookie, max_age=SESSION_DAYS * 86400, httponly=True, samesite="lax", secure=_https(request))
+    return resp
+
+
+@app.post("/api/auth/register")
+async def auth_register(request: Request, payload: dict[str, Any] = Body(...)) -> JSONResponse:
+    """Create a member's own User ID and password. The email is not verified here, so the session is never an admin one."""
+    email = str(payload.get("email", "")).strip().lower()
+    username = str(payload.get("username", "")).strip()
+    password = payload.get("password")
+    if not _EMAIL_RE.match(email) or len(email) > 120:
+        raise HTTPException(status_code=400, detail="Enter a valid email address.")
+    if not _USERNAME_RE.match(username):
+        raise HTTPException(status_code=400, detail="Choose a User ID of 3 to 24 letters and numbers, starting with a letter. Dots, dashes and underscores are fine.")
+    if payload.get("agreed") is not True:
+        raise HTTPException(status_code=400, detail="Tick the box to confirm OneView is for information and entertainment only.")
+    if email in config.ADMIN_EMAILS:
+        raise HTTPException(status_code=403, detail="This address signs in with its verified email link, not a password.")
+    problem = _pw_problem(password, email, username)
+    if problem:
+        raise HTTPException(status_code=400, detail=problem)
+    ip = _client_ip(request)
+    if _throttled(_register_hits, ip, REGISTER_PER_IP_HOUR, 3600):
+        raise HTTPException(status_code=429, detail="Too many new accounts from this network. Try again in an hour.")
+    if db.credential(email):
+        raise HTTPException(status_code=409, detail="That email already has a password. Sign in, or use Forgot password.")
+    if db.username_taken(username):
+        raise HTTPException(status_code=409, detail="That User ID is taken. Try another one.")
+    _register_hits[ip].append(time.time())
+    salt = secrets.token_bytes(16)
+    digest = await asyncio.to_thread(_pw_hash, password, salt)
+    db.ensure_user(email)
+    db.set_credential(email, username, digest, salt.hex())
+    if not db.ensure_user(email).get("name"):
+        db.set_name(email, username)
+    db.record_agreement(email, config.TERMS_VERSION, ip, request.headers.get("user-agent", ""))
+    log.info("password account created: %s (%s) from %s", username, email, ip)
+    return _start_session(request, email, "register_password")
+
+
+@app.post("/api/auth/login")
+async def auth_login(request: Request, payload: dict[str, Any] = Body(...)) -> JSONResponse:
+    """Sign in with a User ID (or the account's email) and password. One answer for every failure, so it never says which part was wrong."""
+    login = str(payload.get("login", "")).strip()[:120]
+    password = payload.get("password")
+    bad = HTTPException(status_code=401, detail="That User ID or password is not right.")
+    if not login or not isinstance(password, str) or not password or len(password) > PW_MAX:
+        raise bad
+    ip = _client_ip(request)
+    if _throttled(_login_fails, "ip:" + ip, LOGIN_FAILS * 3, LOGIN_WINDOW_S) or _throttled(_login_fails, "id:" + login.lower(), LOGIN_FAILS, LOGIN_WINDOW_S):
+        raise HTTPException(status_code=429, detail="Too many tries. Wait 15 minutes, or use Forgot password.")
+    cred = db.credential(login)
+    salt = bytes.fromhex(cred["pw_salt"]) if cred else _DUMMY_SALT          # hash either way, so a missing account takes as long as a wrong password
+    digest = await asyncio.to_thread(_pw_hash, password, salt)
+    if not cred or not hmac.compare_digest(digest, cred["pw_hash"]) or cred["email"] in config.ADMIN_EMAILS:
+        now = time.time()
+        _login_fails["ip:" + ip].append(now)
+        _login_fails["id:" + login.lower()].append(now)
+        db.log_activity(cred["email"] if cred else None, "login_failed", f"ip {ip}")
+        raise bad
+    _login_fails.pop("id:" + login.lower(), None)
+    db.record_agreement(cred["email"], config.TERMS_VERSION, ip, request.headers.get("user-agent", ""))
+    return _start_session(request, cred["email"], "login_password")
+
+
+@app.post("/api/auth/forgot")
+async def auth_forgot(request: Request, payload: dict[str, Any] = Body(...)) -> JSONResponse:
+    """Email a one-time reset link. The answer is the same whether or not the account exists."""
+    login = str(payload.get("login", "")).strip()[:120]
+    ip = _client_ip(request)
+    out: dict[str, Any] = {"status": "ok", "minutes": RESET_MINUTES, "mail": bool(mail.status()["configured"])}
+    if not login or _throttled(_register_hits, "fg:" + ip, 6, 3600):
+        return JSONResponse(out, headers={"Cache-Control": "no-store"})
+    _register_hits["fg:" + ip].append(time.time())
+    cred = db.credential(login)
+    if cred and cred["email"] not in config.ADMIN_EMAILS and not db.recent_token_for(cred["email"], 60):
+        token = "pw_" + secrets.token_urlsafe(32)
+        db.create_token(token, cred["email"], RESET_MINUTES * 60)
+        db.log_activity(cred["email"], "password_reset_requested", f"ip {ip}")
+        site = os.environ.get("MU_SITE_URL", "").rstrip("/")
+        base = site or (os.environ.get("MU_PUBLIC_URL") or _public_url(request)).rstrip("/")
+        link = f"{base}/?reset=1#rt={token}"
+        sent = False
+        try:
+            if mail.status()["configured"]:
+                subject, text, html = mail.reset_email(link, RESET_MINUTES, cred["username"])
+                await asyncio.to_thread(mail.send, cred["email"], subject, text, html)
+                sent = True
+        except Exception as e:  # noqa: BLE001
+            log.warning("reset email failed for %s: %s", cred["email"], e)
+        if not sent and _on_this_mac(request):
+            out["dev_link"] = link              # only ever shown to a browser on this machine
+    return JSONResponse(out, headers={"Cache-Control": "no-store"})
+
+
+@app.post("/api/auth/reset")
+async def auth_reset(request: Request, payload: dict[str, Any] = Body(...)) -> JSONResponse:
+    token = str(payload.get("token", ""))
+    password = payload.get("password")
+    if not token.startswith("pw_"):
+        raise HTTPException(status_code=400, detail="This reset link is not valid. Ask for a new one.")
+    ip = _client_ip(request)
+    if _throttled(_login_fails, "rs:" + ip, LOGIN_FAILS * 2, LOGIN_WINDOW_S):
+        raise HTTPException(status_code=429, detail="Too many tries. Wait 15 minutes.")
+    with db.connect() as con:
+        row = con.execute("SELECT * FROM signin_tokens WHERE token = ?", (token,)).fetchone()
+    rec = dict(row) if row else None
+    if not rec or rec.get("used_at") or rec["expires"] < time.time():
+        _login_fails["rs:" + ip].append(time.time())
+        raise HTTPException(status_code=400, detail="This reset link has expired or was already used. Ask for a new one.")
+    cred = db.credential(rec["email"])
+    if not cred:
+        raise HTTPException(status_code=400, detail="This reset link is not valid. Ask for a new one.")
+    problem = _pw_problem(password, cred["email"], cred["username"])
+    if problem:
+        raise HTTPException(status_code=400, detail=problem)        # the link is kept, so the member can try a better password
+    db.consume_token(token)
+    salt = secrets.token_bytes(16)
+    db.set_password(cred["email"], await asyncio.to_thread(_pw_hash, password, salt), salt.hex())
+    db.close_sessions(cred["email"])                                 # every device signs in again with the new password
+    db.log_activity(cred["email"], "password_reset", f"ip {ip}")
+    # The link reached the account's inbox, so this session counts as email-verified.
+    return _start_session(request, cred["email"], "login_after_reset", verified=True)
+
+
+@app.get("/api/auth/username-free")
+async def auth_username_free(request: Request, u: str = "") -> JSONResponse:
+    if _throttled(_register_hits, "un:" + _client_ip(request), 60, 600):
+        raise HTTPException(status_code=429, detail="slow down")
+    _register_hits["un:" + _client_ip(request)].append(time.time())
+    ok = bool(_USERNAME_RE.match(u))
+    return JSONResponse({"valid": ok, "free": ok and not db.username_taken(u)}, headers={"Cache-Control": "no-store"})
 
 
 DEVICE_LINK_MINUTES = 5
@@ -1343,7 +1529,8 @@ async def api_me(request: Request) -> JSONResponse:
     prof = db.profile(email) or {"tickers": [], "accepted_disclaimer_at": None, "created": None}
     state_ = db.login_state(email)
     verified = db.session_verified(_raw_session(request))
-    resp = JSONResponse({"status": "ok", "logged_in": True, "email": email, "sessions": state_["active_sessions"], "role": _role(email) if verified else "user", "verified": verified,
+    cred = db.credential(email)
+    resp = JSONResponse({"status": "ok", "logged_in": True, "email": email, "username": cred["username"] if cred else None, "has_password": bool(cred), "sessions": state_["active_sessions"], "role": _role(email) if verified else "user", "verified": verified,
                          "name": prof.get("name") or "",
                          "profile": {"accepted_disclaimer_at": prof.get("accepted_disclaimer_at"), "tickers": prof.get("tickers", []), "created": prof.get("created"), "name": prof.get("name")}},
                         headers={"Cache-Control": "no-store"})
