@@ -138,6 +138,115 @@ def signin_email(link: str, minutes: int) -> tuple[str, str, str]:
     return subject, text, html
 
 
+def reset_email(link: str, minutes: int, username: str, new: bool = False) -> tuple[str, str, str]:
+    """(subject, text, html) for a password link: a reset, or (new) the first password for an address."""
+    subject = "Set your OneView password" if new else "Reset your OneView password"
+    head, cta = ("Set your password", "Choose your password") if new else ("Reset your password", "Choose a new password")
+    text = (f"{head}\n\nYou sign in as {username}.\nOpen this link within {minutes} minutes to choose a new password:\n{link}\n\n"
+            f"The link works once. If you did not ask for this, ignore this email and your password stays as it is.\n")
+    html = f"""<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark"><meta name="supported-color-schemes" content="dark"></head><body style="margin:0;padding:0;background:#09090B;font-family:-apple-system,'Segoe UI',Helvetica,Arial,sans-serif;color:#F5F5F7">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#09090B;padding:32px 16px"><tr><td align="center">
+<table role="presentation" width="520" cellpadding="0" cellspacing="0" style="max-width:520px;width:100%;background:#121216;border:1px solid #26262E;border-radius:16px">
+<tr><td style="padding:32px 32px 0"><div style="font-size:12px;letter-spacing:.24em;color:#FFB27A;font-weight:700">ONEVIEW</div>
+  <h1 style="margin:16px 0 8px;font-size:24px;line-height:1.2;color:#F5F5F7">{head}</h1>
+  <p style="margin:0;font-size:15px;line-height:1.6;color:#CFCFD6">You sign in as <b style="color:#F5F5F7">{username}</b>. Open the button below within <b style="color:#F5F5F7">{minutes} minutes</b> to choose a new password. The link works once.</p></td></tr>
+<tr><td style="padding:24px 32px"><a href="{link}" style="display:inline-block;background:#FF7A2F;background-color:#FF7A2F;color:#1A0C03;text-decoration:none;font-weight:700;font-size:15px;padding:14px 28px;border-radius:10px">{cta}</a></td></tr>
+<tr><td style="padding:0 32px 32px"><p style="margin:0;font-size:13px;line-height:1.6;color:#9C9CA8">If the button does not work, paste this into your browser:<br><a href="{link}" style="color:#FFB27A;word-break:break-all">{link}</a></p>
+  <p style="margin:12px 0 0;font-size:13px;line-height:1.6;color:#9C9CA8">If you did not ask for this, ignore this email and your password stays as it is. Nothing on OneView is financial advice.</p></td></tr></table></td></tr></table></body></html>"""
+    return subject, text, html
+
+
+_WELCOME_FEATURES = [
+    ("Morning briefing", "What moved overnight, the levels that matter and the day's events, before the bell."),
+    ("Live intraday read", "A direction read through the session, with where SPY and QQQ sit against the day's range."),
+    ("Order Blocks", "Where the money is flowing by sector, and the stocks taking the most buying and selling."),
+    ("Day Trader Zone", "30-minute, 1-hour and 4-hour views built for the session."),
+    ("Crypto, live 24/7", "A live order book and money flow for the top five coins, read out in plain words."),
+    ("Watchlists and scanner", "Your own lists with a read on every name, plus unusual volume as it happens."),
+    ("Big money and the crowd", "Hedge-fund filings, insider trades, options activity and what traders are saying."),
+]
+
+
+def welcome_email(email: str, site: str) -> tuple[str, str, str]:
+    """(subject, text, html) sent once when a member creates a password account."""
+    subject = "Welcome to OneView: your account is ready"
+    feats_text = "\n".join(f"- {t}: {d}" for t, d in _WELCOME_FEATURES)
+    text = (f"Welcome to OneView\n\nYour account is ready. You sign in with {email} and the password you chose.\n\nOpen OneView: {site}\n\n"
+            f"What you get, free:\n{feats_text}\n\n"
+            "Forgot your password? Use \"Forgot password?\" on the sign-in screen and we email you a reset link.\n\n"
+            "Know someone who trades? Forward this email. OneView is free and there is no card.\n\n"
+            "You are getting this once because an account was created with this address. If that was not you, reply to this email.\n"
+            "OneView is for information and entertainment only. It is not financial advice.\n")
+    rows = "".join(
+        f'''<tr><td width="12" valign="top" style="padding:11px 0 0"><div style="width:8px;height:8px;border-radius:4px;background:#FF7A2F;font-size:0;line-height:0">&nbsp;</div></td>
+<td style="padding:6px 0 6px 12px"><div style="font-size:15px;font-weight:700;color:#F5F5F7;line-height:1.4">{t}</div><div style="font-size:14px;line-height:1.55;color:#B4B4BE">{d}</div></td></tr>''' for t, d in _WELCOME_FEATURES)
+    html = f"""<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark"><meta name="supported-color-schemes" content="dark"></head><body style="margin:0;padding:0;background:#09090B;font-family:-apple-system,'Segoe UI',Helvetica,Arial,sans-serif;color:#F5F5F7">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0">Your account is ready. Here is what is inside, stocks and crypto.</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#09090B;padding:32px 16px"><tr><td align="center">
+<table role="presentation" width="560" cellpadding="0" cellspacing="0" style="max-width:560px;width:100%;background:#121216;border:1px solid #26262E;border-radius:16px">
+<tr><td style="padding:32px 32px 0">{logo_img(140)}
+  <h1 style="margin:28px 0 0;font-size:30px;line-height:1.15;letter-spacing:-.02em;color:#F5F5F7">Read the market.<br><span style="color:#FFB27A">Own your next move.</span></h1>
+  <p style="margin:16px 0 0;font-size:16px;line-height:1.6;color:#CFCFD6">Welcome to OneView. Your account is ready. You sign in with <b style="color:#F5F5F7">{email}</b> and the password you chose.</p></td></tr>
+<tr><td style="padding:24px 32px 8px"><a href="{site}" style="display:inline-block;background:#FF7A2F;background-color:#FF7A2F;color:#1A0C03;text-decoration:none;font-weight:700;font-size:16px;padding:14px 30px;border-radius:10px">Open OneView</a></td></tr>
+<tr><td style="padding:24px 32px 0"><div style="font-size:12px;letter-spacing:.16em;font-weight:700;color:#FFB27A">WHAT YOU GET, FREE</div>
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-top:8px">{rows}</table></td></tr>
+<tr><td style="padding:24px 32px 0"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#1A130E;border:1px solid #3A2717;border-radius:12px"><tr><td style="padding:16px 20px">
+  <div style="font-size:15px;font-weight:700;color:#F5F5F7">Know someone who trades?</div>
+  <div style="margin-top:4px;font-size:14px;line-height:1.55;color:#CFCFD6">Forward this email. OneView is free, there is no card, and it takes a minute to join: <a href="{site}" style="color:#FFB27A">{site.replace("https://", "")}</a></div></td></tr></table></td></tr>
+<tr><td style="padding:24px 32px 32px"><p style="margin:0;font-size:13px;line-height:1.6;color:#9C9CA8">Forgot your password? Use "Forgot password?" on the sign-in screen and we email you a reset link.</p>
+  <p style="margin:12px 0 0;font-size:13px;line-height:1.6;color:#9C9CA8">You are getting this once because an account was created with this address. If that was not you, reply to this email. OneView is for information and entertainment only. It is not financial advice.</p></td></tr></table></td></tr></table></body></html>"""
+    return subject, text, html
+
+
+def verify_email(link: str, hours: int, email: str) -> tuple[str, str, str]:
+    """(subject, text, html) asking a new member to confirm their email before the first sign-in."""
+    subject = "Confirm your email for OneView"
+    text = (f"Confirm your email\n\nAn account was created on OneView with {email}. Open this link within {hours} hours to confirm it is your address:\n{link}\n\n"
+            "After that you sign in with your email and the password you chose.\n\nIf you did not create this account, ignore this email and nothing happens.\n")
+    html = f"""<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark"><meta name="supported-color-schemes" content="dark"></head><body style="margin:0;padding:0;background:#09090B;font-family:-apple-system,'Segoe UI',Helvetica,Arial,sans-serif;color:#F5F5F7">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#09090B;padding:32px 16px"><tr><td align="center">
+<table role="presentation" width="520" cellpadding="0" cellspacing="0" style="max-width:520px;width:100%;background:#121216;border:1px solid #26262E;border-radius:16px">
+<tr><td style="padding:32px 32px 0">{logo_img(140)}
+  <h1 style="margin:24px 0 8px;font-size:24px;line-height:1.2;color:#F5F5F7">Confirm your email</h1>
+  <p style="margin:0;font-size:15px;line-height:1.6;color:#CFCFD6">An account was created on OneView with <b style="color:#F5F5F7">{email}</b>. Confirm it is your address and you can sign in with your email and the password you chose.</p></td></tr>
+<tr><td style="padding:24px 32px"><a href="{link}" style="display:inline-block;background:#FF7A2F;background-color:#FF7A2F;color:#1A0C03;text-decoration:none;font-weight:700;font-size:15px;padding:14px 28px;border-radius:10px">Confirm my email</a></td></tr>
+<tr><td style="padding:0 32px 32px"><p style="margin:0;font-size:13px;line-height:1.6;color:#9C9CA8">The link works once, for {hours} hours. If the button does not work, paste this into your browser:<br><a href="{link}" style="color:#FFB27A;word-break:break-all">{link}</a></p>
+  <p style="margin:12px 0 0;font-size:13px;line-height:1.6;color:#9C9CA8">If you did not create this account, ignore this email and nothing happens. Nothing on OneView is financial advice.</p></td></tr></table></td></tr></table></body></html>"""
+    return subject, text, html
+
+
+def upgrade_email(site: str, unsub: str) -> tuple[str, str, str]:
+    """(subject, text, html) for the one-off note to existing members: OneView now signs in with email and password."""
+    subject = "OneView has been upgraded: set your password"
+    feats_text = "\n".join(f"- {t}: {d}" for t, d in _WELCOME_FEATURES)
+    text = ("Hi,\n\nOneView has been upgraded, and signing in has changed. Email-only sign-in has ended. From now on you sign in with your email and your own password.\n\n"
+            f"It takes one minute:\n1. Open {site}\n2. Choose \"Create account\"\n3. Enter this same email address, so your watchlist comes with you\n4. Choose a password of at least 8 characters\n5. Open the confirmation link we email you, then sign in\n\n"
+            "After that you sign in with your email and password on any device. If you forget it, \"Forgot password?\" on the sign-in screen emails you a reset link.\n\n"
+            f"What is inside, free:\n{feats_text}\n\n"
+            "OneView is for information and entertainment only. It is not financial advice.\n\n"
+            f"Stop OneView emails: {unsub}\n")
+    step = lambda n, t: (f'''<tr><td width="32" valign="top" style="padding:6px 0"><div style="width:26px;height:26px;border-radius:13px;background:#FF7A2F;color:#1A0C03;font-weight:700;font-size:14px;line-height:26px;text-align:center">{n}</div></td>
+<td style="padding:8px 0 8px 10px;font-size:15px;line-height:1.5;color:#E4E4EA">{t}</td></tr>''')
+    steps = step(1, "Open OneView and choose <b>Create account</b>") + step(2, "Enter <b>this same email address</b>, so your watchlist comes with you") + step(3, "Choose a password of at least 8 characters") + step(4, "Open the <b>confirmation link</b> we email you, then sign in")
+    rows = "".join(
+        f'''<tr><td width="12" valign="top" style="padding:11px 0 0"><div style="width:8px;height:8px;border-radius:4px;background:#FF7A2F;font-size:0;line-height:0">&nbsp;</div></td>
+<td style="padding:6px 0 6px 12px"><div style="font-size:15px;font-weight:700;color:#F5F5F7;line-height:1.4">{t}</div><div style="font-size:14px;line-height:1.55;color:#B4B4BE">{d}</div></td></tr>''' for t, d in _WELCOME_FEATURES)
+    html = f"""<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark"><meta name="supported-color-schemes" content="dark"></head><body style="margin:0;padding:0;background:#09090B;font-family:-apple-system,'Segoe UI',Helvetica,Arial,sans-serif;color:#F5F5F7">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0">Email-only sign-in has ended. Set your password in one minute.</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#09090B;padding:32px 16px"><tr><td align="center">
+<table role="presentation" width="560" cellpadding="0" cellspacing="0" style="max-width:560px;width:100%;background:#121216;border:1px solid #26262E;border-radius:16px">
+<tr><td style="padding:32px 32px 0">{logo_img(140)}
+  <h1 style="margin:28px 0 0;font-size:28px;line-height:1.2;letter-spacing:-.02em;color:#F5F5F7">OneView has been upgraded.<br><span style="color:#FFB27A">Set your password.</span></h1>
+  <p style="margin:16px 0 0;font-size:16px;line-height:1.6;color:#CFCFD6">Signing in has changed. Email-only sign-in has ended. From now on you sign in with your email and your own password.</p></td></tr>
+<tr><td style="padding:20px 32px 0"><table role="presentation" width="100%" cellpadding="0" cellspacing="0">{steps}</table></td></tr>
+<tr><td style="padding:20px 32px 8px"><a href="{site}" style="display:inline-block;background:#FF7A2F;background-color:#FF7A2F;color:#1A0C03;text-decoration:none;font-weight:700;font-size:16px;padding:14px 30px;border-radius:10px">Create my password</a></td></tr>
+<tr><td style="padding:8px 32px 0"><p style="margin:0;font-size:14px;line-height:1.6;color:#9C9CA8">Forgot it later? "Forgot password?" on the sign-in screen emails you a reset link.</p></td></tr>
+<tr><td style="padding:24px 32px 0"><div style="font-size:12px;letter-spacing:.16em;font-weight:700;color:#FFB27A">WHAT IS INSIDE, FREE</div>
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-top:8px">{rows}</table></td></tr>
+<tr><td style="padding:24px 32px 32px"><p style="margin:0;font-size:13px;line-height:1.6;color:#9C9CA8">OneView is for information and entertainment only. It is not financial advice. <a href="{unsub}" style="color:#9C9CA8">Stop OneView emails</a></p></td></tr></table></td></tr></table></body></html>"""
+    return subject, text, html
+
+
 LOGO_CID = "oneview-logo"
 LOGO_PATH = config.STATIC_DIR / "brand" / "oneview-logo-email.png"
 

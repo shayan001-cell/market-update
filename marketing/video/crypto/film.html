@@ -22,13 +22,15 @@
   .dusk .hz{position:absolute;left:0;right:0;top:62.2%;height:4px;margin-top:-2px;background:#fff;box-shadow:0 0 30px 8px #ff2e88,0 0 90px 30px rgba(255,46,136,.5)}
   .dusk .shade{position:absolute;inset:0;background:radial-gradient(1100px 560px at 50% 40%,rgba(7,3,15,.0),rgba(7,3,15,.55))}
   .lock{position:relative;display:flex;flex-direction:column;align-items:center}
-  .lock img{height:92px;width:auto;margin-bottom:26px;filter:drop-shadow(0 6px 24px rgba(0,0,0,.6))}
   .lock .ov{font-family:Limelight,serif;font-size:236px;line-height:.9;letter-spacing:.03em;color:#22e3d6;-webkit-text-stroke:3px #eaffff;
     text-shadow:0 0 22px rgba(34,227,214,.9),0 0 70px rgba(34,227,214,.55),7px 9px 0 #0b3f66}
-  .lock .cr{font-family:"Mr Dafoe",cursive;font-size:250px;line-height:.8;color:#ff4fa3;margin-top:-64px;margin-left:420px;transform:rotate(-7deg);
-    text-shadow:0 0 6px #fff,0 0 18px #ff2e88,0 0 46px #ff2e88,0 0 110px rgba(255,46,136,.8),5px 7px 0 rgba(70,0,60,.9)}
+  .lock .cr{position:relative;font-family:"Mr Dafoe",cursive;font-size:270px;line-height:.8;margin-top:-70px;margin-left:400px;transform:rotate(-7deg);padding:0 30px 30px}
+  .lock .cr span{display:block}
+  .lock .cr .ex{position:absolute;left:30px;top:0;color:#3a0a5c;-webkit-text-stroke:14px #3a0a5c;text-shadow:3px 4px 0 #3a0a5c,6px 8px 0 #2a0648,9px 12px 0 #2a0648,12px 16px 0 #1c0336,0 0 60px rgba(255,46,136,.75)}
+  .lock .cr .ol{position:absolute;left:30px;top:0;color:#fff;-webkit-text-stroke:7px #fff}
+  .lock .cr .fl{position:relative;background:linear-gradient(180deg,#fff9c4 8%,#ffd23f 30%,#ff7a2f 47%,#ff2e88 50%,#b5179e 66%,#5a2bd8 84%,#22e3d6 100%);-webkit-background-clip:text;background-clip:text;color:transparent}
   .lock .tag{margin-top:104px;font-weight:700;font-size:30px;letter-spacing:.46em;text-transform:uppercase;color:#fff;text-shadow:0 0 18px rgba(34,227,214,.9)}
-  #end .lock .ov{font-size:150px}#end .lock .cr{font-size:160px;margin-top:-40px;margin-left:270px}#end .lock img{height:70px}
+  #end .lock .ov{font-size:150px}#end .lock .cr{font-size:172px;margin-top:-44px;margin-left:250px}
   #end .go{position:relative;margin-top:96px;font-weight:700;font-size:40px;color:#1a0c03;background:#ff7a2f;padding:22px 48px;border-radius:999px;box-shadow:0 0 40px rgba(255,122,47,.6)}
   #end .fine{position:relative;margin-top:30px;font-size:26px;color:#e9dff5}
   #where{background:radial-gradient(1000px 600px at 20% 10%,rgba(34,227,214,.16),transparent 60%),radial-gradient(1000px 700px at 85% 95%,rgba(255,46,136,.2),transparent 60%),#09090b}
@@ -65,10 +67,10 @@
     <p>Sign in, tap Crypto. It opens right inside OneView.</p>
   </div>
   <div class="layer dusk" id="end"><div class="sun"></div><div class="floor"></div><div class="hz"></div><div class="shade"></div>
-    <div class="lock"><img src="/static/brand/oneview-logo.png" alt="OneView"><div class="ov">ONEVIEW</div><div class="cr">Crypto</div></div>
+    <div class="lock"><div class="ov">ONEVIEW</div><div class="cr"><span class="ex" aria-hidden="true">Crypto</span><span class="ol" aria-hidden="true">Crypto</span><span class="fl">Crypto</span></div></div>
     <div class="go">Open OneView &rarr; Crypto</div><div class="fine">Live, 24/7. Information and education only. Not financial advice.</div></div>
   <div class="layer dusk" id="title" style="opacity:1"><div class="sun"></div><div class="floor"></div><div class="hz"></div><div class="shade"></div>
-    <div class="lock"><img src="/static/brand/oneview-logo.png" alt="OneView"><div class="ov">ONEVIEW</div><div class="cr">Crypto</div><div class="tag">Live order flow &middot; 24/7</div></div></div>
+    <div class="lock"><div class="ov">ONEVIEW</div><div class="cr"><span class="ex" aria-hidden="true">Crypto</span><span class="ol" aria-hidden="true">Crypto</span><span class="fl">Crypto</span></div><div class="tag">Live order flow &middot; 24/7</div></div></div>
   <div id="cap"><div id="capText"></div></div>
   <div id="ring"></div>
   <div id="cursor"><svg viewBox="0 0 24 24"><path d="M5 3l14 8-6 1.6L10 19z" fill="#fff" stroke="#09090b" stroke-width="1.2"/></svg></div>
@@ -123,9 +125,9 @@ window.render = (t) => {
   // title, menu, end card
   $("title").style.opacity = 1 - ramp(t, T_WHERE - 0.1, T_WHERE + 0.3);
   for (const id of ["title", "end"]) { const el = $(id), lt = id === "title" ? t : t - T_END; el.querySelector(".floor").style.backgroundPosition = `0 ${(lt * 150) % 120}px`;
-    el.querySelector(".lock").style.transform = `scale(${1 + 0.035 * ss(lt / 6)})`; el.querySelector(".cr").style.opacity = 0.93 + 0.07 * Math.sin(lt * 9); }
+    el.querySelector(".lock").style.transform = `scale(${1 + 0.035 * ss(lt / 6)})`; }
   $("where").style.opacity = box(t, T_WHERE, T_DEMO + 0.15, 0.3);
-  const tClick = L[2] + 1.9, hit = ramp(t, tClick, tClick + 0.2), it = $("cryItem");
+  const tClick = L[2] + 1.45, hit = ramp(t, tClick, tClick + 0.2), it = $("cryItem");
   it.style.color = hit > 0.5 ? "#1a0c03" : "#9c9ca8"; it.style.background = `rgba(255,122,47,${hit})`; it.style.boxShadow = `0 0 ${46 * hit}px rgba(255,122,47,${0.6 * hit})`;
   $("end").style.opacity = ramp(t, T_END - 0.2, T_END + 0.35);
   $("flash").style.opacity = 0.45 * Math.max(box(t, T_WHERE - 0.25, T_WHERE + 0.25, 0.2), box(t, T_DEMO - 0.25, T_DEMO + 0.3, 0.2), box(t, T_END - 0.3, T_END + 0.25, 0.2));

@@ -4145,7 +4145,7 @@
   function inviteText() {
     const link = APP_URL || ((document.querySelector('meta[property="og:url"]') || {}).content || location.origin + "/").replace(/\/$/, "") + "/";
     return ["OneView - a clearer market desk for day trades, swing setups and long-term decisions", "", "Desk: " + link, "Group: " + WA_GROUP, "",
-      "Sign in with your email (one-time link, no password). Then you get:",
+      "Create your free account with your email and a password. Then you get:",
       "- A plain read on every stock you follow (strong setup, under a ceiling, conflicted, weak) with the reasons",
       "- Day trade, swing and long-term reads side by side on your watchlist",
       "- A volume scanner that runs every minute on 15m and 30m bars",
@@ -4153,6 +4153,7 @@
       "- Who is buying: insiders, institutions, Congress and options flow",
       "- What today's numbers mean, in plain words: VIX, yields, breadth, the curve",
       "- Markets around the world and the themes that are moving",
+      "- Crypto, live 24/7: a live order book and money flow for the top five coins",
       "", "Information only, not financial advice. You trade at your own risk."].join("\n");
   }
   function wireNav() {                       // the menu re-renders on its own, so it binds its own handlers (assignment, never duplicates)
@@ -4176,6 +4177,22 @@
     if (["Sat", "Sun"].includes(wd)) return "closed";
     return m >= 570 && m < 960 ? "open" : m >= 240 && m < 570 ? "pre" : m >= 960 && m < 1200 ? "post" : "closed";
   }
+  function ovToast(title, text) {                                  // a small confirmation in the corner; goes away by itself
+    let t = $("#ov-toast"); if (!t) { t = document.createElement("div"); t.id = "ov-toast"; t.className = "ov-toast"; t.setAttribute("role", "status"); t.setAttribute("aria-live", "polite"); document.body.appendChild(t); }
+    t.innerHTML = `<b>${esc(title)}</b><span>${esc(text || "")}</span><button type="button" aria-label="Dismiss">×</button>`; t.querySelector("button").onclick = () => t.classList.remove("on");
+    requestAnimationFrame(() => t.classList.add("on")); clearTimeout(ovToast._t); ovToast._t = setTimeout(() => t.classList.remove("on"), 9000);
+  }
+  document.addEventListener("click", async (e) => {                // admin: email a member a one-time password link
+    const b = e.target.closest("[data-adm-pw]"); if (!b || b.disabled) return; const email = b.getAttribute("data-adm-pw"); const label = b.textContent;
+    b.disabled = true; b.textContent = "Sending…";
+    try { const res = await api("/api/admin/password-link", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email }) }); const j = await res.json().catch(() => ({}));
+      if (!res.ok) { b.textContent = typeof j.detail === "string" ? j.detail : "Could not send"; }
+      else if (j.sent) { b.textContent = "Link emailed"; ovToast("Link emailed", "A one-time password link went to " + email + ". It works for " + (j.minutes || 30) + " minutes."); }
+      else if (j.dev_link) { b.outerHTML = `<a class="btn sm" href="${esc(j.dev_link)}" target="_blank" rel="noopener">Open the link</a>`; return; }
+      else b.textContent = "Email is not set up";
+    } catch (err) { b.textContent = "Server not reachable"; }
+    setTimeout(() => { if (b.isConnected) { b.disabled = false; b.textContent = label; } }, 6000);
+  });
   function flash(text, sub) {
     let f = $("#flash"); if (!f) { f = document.createElement("div"); f.id = "flash"; document.body.appendChild(f); }
     f.innerHTML = `<div class="flash-in"><div class="flash-word">${text}</div><div class="flash-sub">${sub || ""}</div></div>`; f.classList.add("on");
@@ -4257,7 +4274,9 @@
   // ---- PUBLIC LANDING PAGE: what a signed-out visitor sees first. The hero's live board rotates through four real panels
   // (the market now, what people are saying, the President's posts with their read, a company map), all from public data:
   // the report and /api/showcase. Nothing is invented (no reviews, no member counts). Sign-in sits behind "Get started".
-  let landing = !/[?&]signin=1/.test(location.search) && !/signin/.test(location.hash);
+  const resetToken = (location.hash.match(/[#&]rt=(pw_[A-Za-z0-9_\-]+)/) || [])[1] || "";
+  if (resetToken) { try { history.replaceState(null, "", location.pathname); } catch (e) {} }
+  let landing = !/[?&](signin|reset)=1/.test(location.search) && !/signin/.test(location.hash) && !resetToken;
   let lpShow = null, lpTab = 0, lpTimer = null, lpPaused = false, lpObs = null;
   const LP_TABS = [["now", "Market now"], ["crowd", "What people say"], ["posts", "President's posts"], ["map", "Company map"]];
   const LP_ROTATE_MS = 6500;
@@ -4324,6 +4343,7 @@
   const lpStat = () => `<b class="num">${lpInt((lpShow && lpShow.symbols) || Object.keys((report && report.lite) || {}).length || 0)}</b> stocks tracked · the crowd, the posts and the options map refreshed through the day`;
   const lpIc = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
   const LP_IC = {
+    coin: '<circle cx="12" cy="12" r="9"/><path d="M9.5 7.5h4a2.2 2.2 0 0 1 0 4.5h-4zM9.5 12h4.6a2.2 2.2 0 0 1 0 4.5H9.5zM9.5 7.5v9M11 6v1.5M13 6v1.5M11 16.5V18M13 16.5V18"/>',
     sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
     pulse: '<path d="M3 12h4l2.5-6 4 12L16 12h5"/>', gauge: '<path d="M4 15a8 8 0 1 1 16 0"/><path d="M12 15l4-5"/>',
     list: '<path d="M8 6h12M8 12h12M8 18h12"/><circle cx="4" cy="6" r=".8"/><circle cx="4" cy="12" r=".8"/><circle cx="4" cy="18" r=".8"/>',
@@ -4352,6 +4372,7 @@
     ["layers", "US themes and sectors", "Ten market themes ranked leading, improving, weakening or lagging against the S&amp;P 500 over a week, a month and a quarter.", "Daily"],
     ["map", "Company map", "Who a company sells to and buys from, read from its 10-K, drawn as a map you can click through.", "On demand"],
     ["bell", "Posts that move markets", "The latest posts from the White House with a read on which markets they touch, next to what the Reddit crowd is saying.", "Live"],
+    ["coin", "Crypto, live 24/7", "The top five coins with a live order book read out in plain words, big buy and sell walls, and money flow from five exchanges.", "Live"],
     ["ledger", "A guide for beginners", "Every section explained in plain words, with what day, swing and long-term traders look at first.", "Help"],
   ];
   const LP_PILLARS = [
@@ -4372,7 +4393,7 @@
     ["Is this financial advice?", "No. Everything on OneView is market data, arithmetic over that data and model reads from typed questions. None of it is a recommendation to buy or sell anything, and you trade at your own risk."],
     ["What is the company map?", "Type a company and see who it buys from, who it sells to and who it builds with, read from its annual 10-K filing, with its money flow and weak points next to it."],
 
-    ["What does it cost?", "Nothing. There is no card, no password and no trial that turns into a charge. You sign in with your email."],
+    ["What does it cost?", "Nothing. There is no card and no trial that turns into a charge. You sign up with your email and a password, and that is it."],
     ["How fresh is the data?", "Quotes and option chains can be delayed by up to 15 minutes, filings arrive when the SEC publishes them, and the live views refresh every 10 to 15 minutes during the session."],
     ["What do you keep about me?", "Your email, the display name you choose, your watchlists and settings, and a log of sign-ins and page activity so the site can be kept running. Nothing is sold, and nothing is shared beyond the services that run the site, such as the mail sender."],
   ];
@@ -4402,7 +4423,7 @@
           <div class="lp-hero-l lp-rv">
             <span class="lp-eye"><i></i>Live market desk · free</span>
             <h1>The whole market,<br><em>on one screen</em>.</h1>
-            <p class="lp-lede">What traders are saying, what the President just posted and what it could touch, how a company's money connects to others, and a plain-English read on every stock. Built for people starting out.</p>
+            <p class="lp-lede">What traders are saying, what the President just posted and what it could touch, how a company's money connects to others, and a plain-English read on every stock. Crypto too, with a live order book, 24/7. Built for people starting out.</p>
             <div class="lp-ctas">${cta("Get started free")}<button type="button" class="lp-btn ghost" data-lp-go="board"><span>See it live</span><i>${lpIc(LP_IC.pulse)}</i></button></div>
             <p class="lp-fine">Information, not advice. You trade at your own risk.</p>
             <div class="lp-proof"><span class="lp-dot"></span><span id="lp-stat">${stat}</span></div>
@@ -4440,7 +4461,7 @@
       </div></section>
 
       <section class="lp-sec" id="lp-pricing"><div class="lp-wrap lp-price">
-        <div class="lp-head lp-rv"><span class="lp-k">Pricing</span><h2>Free. No card, no password.</h2><p>OneView is free while it grows. Sign in with your email and every tool on this page is yours.</p>
+        <div class="lp-head lp-rv"><span class="lp-k">Pricing</span><h2>Free. No card, no trial.</h2><p>OneView is free while it grows. Sign up with your email and a password and every tool on this page is yours.</p>
           <ul class="lp-assure">${["No card needed", "Nothing renews", "Leave any time", "Information, not advice"].map((x) => `<li>${lpIc(LP_IC.check)}${x}</li>`).join("")}</ul></div>
         <div class="lp-shell lp-rv" style="--d:100ms"><div class="lp-core lp-plan">
           <span class="lp-tag">Membership</span><div class="lp-amt"><b class="num">$0</b><span>per month</span></div>
@@ -4471,7 +4492,7 @@
     const go = (k) => { const el = $("#lp-" + k); if (!el) return;
       const y = el.getBoundingClientRect().top + g.scrollTop - (k === "top" ? 0 : k === "board" ? 110 : 64); g.scrollTo({ top: Math.max(0, y), behavior: "smooth" }); };
     root.addEventListener("click", (e) => {
-      const s = e.target.closest("[data-lp-signin]"); if (s) { landing = false; renderGate(); setTimeout(() => { const i = $("#login-email"); if (i) i.focus(); }, 60); return; }
+      const s = e.target.closest("[data-lp-signin]"); if (s) { landing = false; authMode = s.classList.contains("lp-link") ? "signin" : "create"; authNote = ""; renderGate(); setTimeout(() => { const i = $("#au-login") || $("#au-email"); if (i) i.focus(); }, 60); return; }
       const k = e.target.closest("[data-lp-tab]"); if (k) { lpTab = Number(k.dataset.lpTab) || 0; lpPaintBoard(); lpRotate(); return; }
       const n = e.target.closest("[data-lp-go]"); if (n) go(n.dataset.lpGo);
     });
@@ -4512,45 +4533,127 @@
     const ok = m.querySelector(".tm-ok"); if (ok) ok.focus();
   }
   document.addEventListener("click", (e) => { const t = e.target.closest("[data-terms]"); if (t) { e.preventDefault(); e.stopPropagation(); showTerms(); } }, true);
+  // ---- sign-in screen: email + password, create account, reset; email-only stays for members without a password
+  let authMode = resetToken ? "reset" : "signin", authNote = /[?&]confirmed=1/.test(location.search) ? "Email confirmed. Sign in with your email and password." : "";
+  if (authNote) { try { history.replaceState(null, "", location.pathname + "?signin=1"); } catch (e) {} }
+  const AU_IC = { eye: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>',
+    eyeOff: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3l18 18"/><path d="M10.6 5.1A10.6 10.6 0 0 1 12 5c6.4 0 10 7 10 7a17 17 0 0 1-3.2 4"/><path d="M6.5 6.6A16.7 16.7 0 0 0 2 12s3.6 7 10 7a10 10 0 0 0 4.3-1"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>',
+    arrow: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h13M13 6l6 6-6 6"/></svg>', back: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H6M11 6l-6 6 6 6"/></svg>',
+    chat: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.8 7L4 20l1.1-4.6A8 8 0 1 1 21 12z"/></svg>', flow: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17l5-6 4 3 5-8 4 5"/><path d="M3 21h18"/></svg>',
+    coin: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 7.5h4a2.2 2.2 0 0 1 0 4.5h-4zM9.5 12h4.6a2.2 2.2 0 0 1 0 4.5H9.5zM9.5 7.5v9M11 6v1.5M13 6v1.5M11 16.5V18M13 16.5V18"/></svg>',
+    scale: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18M6 21h12M4 7h16M7 7l-3 7a3.5 3.5 0 0 0 6 0L7 7zM17 7l-3 7a3.5 3.5 0 0 0 6 0l-3-7z"/></svg>' };
+  const agreeHtml = (id) => `<label class="au-agree" for="${id}"><input type="checkbox" id="${id}" required><span>I understand OneView is for <b>information and entertainment only</b>. It is not financial advice or a recommendation to buy or sell anything, and I make my own decisions at my own risk. <button type="button" class="lnk" data-terms>Read the terms</button></span></label>`;
+  const pwField = (id, label, auto, hint) => `<div class="au-field"><label for="${id}">${label}</label><div class="au-pw"><input type="password" id="${id}" name="${id}" autocomplete="${auto}" required minlength="8" maxlength="128" ${hint ? `aria-describedby="${id}-hint"` : ""}><button type="button" class="au-eye" data-eye="${id}" aria-label="Show password" aria-pressed="false">${AU_IC.eye}</button></div>${hint ? `<div class="au-hint" id="${id}-hint">${hint}</div>` : ""}</div>`;
+  const auBtn = (id, label, disabled) => `<button class="au-primary" type="submit" id="${id}" ${disabled ? "disabled" : ""}><span>${label}</span><i aria-hidden="true">${AU_IC.arrow}</i></button>`;
+  function authCardHtml() {
+    const tabs = authMode === "signin" || authMode === "create" ? `<div class="au-tabs" role="tablist" aria-label="Sign in or create an account"><button type="button" role="tab" data-auth="signin" aria-selected="${authMode === "signin"}">Sign in</button><button type="button" role="tab" data-auth="create" aria-selected="${authMode === "create"}">Create account</button></div>` : `<button type="button" class="au-back" data-auth="signin">${AU_IC.back}<span>Back to sign in</span></button>`;
+    const note = authNote || (signedOutNote === "idle" ? "You were signed out after 3 hours without activity. Sign in again to pick up where you left off." : signedOutNote ? "You are signed out. See you back soon." : "");
+    const status = `<div id="login-status" class="gate-status au-status" role="status" aria-live="polite">${esc(note)}</div>`;
+    const body = authMode === "create" ? `<h1>Create your OneView account</h1><p class="au-lead">Your email and a password are all you need. It is free, and there is no card.</p>
+        <form id="au-create" class="au-form" novalidate>
+          <div class="au-field"><label for="au-email">Email address</label><input type="email" id="au-email" name="email" autocomplete="email" inputmode="email" placeholder="you@example.com" required maxlength="120"><div class="au-hint">You sign in with this email, and we send your welcome email here. Already a member? Use the same email and your watchlist comes with you.</div></div>
+          ${pwField("au-pass", "Password", "new-password", "At least 8 characters. A short phrase works well.")}
+          <div class="au-meter" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+          ${agreeHtml("au-agree")}
+          ${auBtn("au-create-go", "Create account", true)}
+        </form>${status}`
+      : authMode === "email" ? `<h1>Sign in with your email</h1><p class="au-lead">For members who have not set a password yet. Once you are in, create a password so only you can open your desk.</p>
+        <form id="login-form" class="au-form" novalidate>
+          <div class="au-field"><label for="login-email">Email address</label><input type="email" id="login-email" name="email" placeholder="you@example.com" required autocomplete="email" inputmode="email"></div>
+          ${agreeHtml("login-agree")}
+          ${auBtn("login-submit", "Continue", true)}
+        </form>${status}${mailLine()}`
+      : authMode === "forgot" ? `<h1>Reset your password</h1><p class="au-lead">Enter your email. If the account exists, we email a link that lets you choose a new password.</p>
+        <form id="au-forgot" class="au-form" novalidate>
+          <div class="au-field"><label for="au-fg">Email address</label><input type="text" id="au-fg" autocomplete="username" autocapitalize="none" spellcheck="false" required maxlength="120"></div>
+          ${auBtn("au-forgot-go", "Email me a reset link")}
+        </form>${status}`
+      : authMode === "reset" ? `<h1>Choose a new password</h1><p class="au-lead">Your reset link is good for 30 minutes and works once. Every device is signed out when you save.</p>
+        <form id="au-reset" class="au-form" novalidate>
+          ${pwField("au-new", "New password", "new-password", "At least 8 characters.")}
+          ${pwField("au-new2", "Type it again", "new-password", "")}
+          ${auBtn("au-reset-go", "Save and sign in")}
+        </form>${status}`
+      : `<h1>Welcome back</h1><p class="au-lead">Sign in to open your market desk.</p>
+        <form id="au-signin" class="au-form" novalidate>
+          <div class="au-field"><label for="au-login">Email address</label><input type="text" id="au-login" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required maxlength="120"></div>
+          ${pwField("au-pw", "Password", "current-password", "")}
+          <div class="au-row"><span></span><button type="button" class="lnk" data-auth="forgot">Forgot password?</button></div>
+          ${auBtn("au-signin-go", "Sign in")}
+        </form>${status}
+        <p class="au-fine">By signing in you agree OneView is information and entertainment only, not financial advice. <button type="button" class="lnk" data-terms>Read the terms</button></p>`;
+    return `<button type="button" class="au-home" data-lp-home>${AU_IC.back}<span>OneView home</span></button>${tabs}<div class="au-body">${body}</div>`;
+  }
   function loginHtml() {
     const form = STATIC_MODE
-      ? `<div class="ov-form" id="login-core"><button type="button" class="lg-back" data-lp-home>← OneView home</button><h1>Welcome to OneView</h1><p>Sign-in runs on the app server; this copy is not connected to one yet.</p>
-        ${APP_URL ? `<a class="ov-primary" href="${esc(APP_URL)}/?signin=1">Go to the sign-in page</a>` : `<p class="ov-hint">Ask the site owner for the app link.</p>`}</div>`
-      : `<div class="ov-form" id="login-core">
-        <button type="button" class="lg-back" data-lp-home>← OneView home</button>
-        <span class="lg-kicker">Sign in or create your desk</span>
-        <h1>Welcome to OneView</h1>
-        <p>Enter your email and you go straight to your dashboard. No password, no card, no email to wait for.</p>
-        <form id="login-form" class="ov-fields" novalidate>
-          <label for="login-email">Email address</label>
-          <input type="email" id="login-email" name="email" placeholder="you@example.com" required autocomplete="email" inputmode="email" autofocus>
-          <label class="lg-agree" for="login-agree"><input type="checkbox" id="login-agree" required><span>I understand OneView is for <b>information and entertainment only</b>. It is not financial advice or a recommendation to buy or sell anything, and I make my own decisions at my own risk. <button type="button" class="lnk" data-terms>Read the terms</button></span></label>
-          <button class="ov-primary lg-btn" type="submit" id="login-submit" disabled><span>Continue</span><i aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 12h13M13 6l6 6-6 6"/></svg></i></button>
-        </form>
-        <div id="login-status" class="gate-status" role="status" aria-live="polite">${signedOutNote === "idle" ? "You were signed out after 3 hours without activity. Sign in again to pick up where you left off." : signedOutNote ? "Thank you, see you back again." : ""}</div>
-        ${mailLine()}
-      </div>`;
+      ? `<div class="au-card" id="login-core"><button type="button" class="au-home" data-lp-home>${AU_IC.back}<span>OneView home</span></button><div class="au-body"><h1>Welcome to OneView</h1><p class="au-lead">Sign-in runs on the app server; this copy is not connected to one yet.</p>
+        ${APP_URL ? `<a class="au-primary" href="${esc(APP_URL)}/?signin=1"><span>Go to the sign-in page</span><i aria-hidden="true">${AU_IC.arrow}</i></a>` : `<p class="au-fine">Ask the site owner for the app link.</p>`}</div></div>`
+      : `<div class="au-card" id="login-core">${authCardHtml()}</div>`;
     const live = (() => { try { if (!report) return ""; const pick = [["SPY", "S&P 500"], ["QQQ", "Nasdaq 100"], ["^VIX", "VIX"], ["BTC-USD", "Bitcoin"]];
       const items = pick.map(([sym, lbl]) => { const o = (report.indices || []).find((x) => x.symbol === sym) || (report.macro || []).find((x) => x.symbol === sym); if (!o) return ""; const q = qp(sym, o); if (!isNum(q.last)) return "";
-        return `<span><i>${lbl}</i><b>${fnum(q.last, q.last < 100 ? 2 : 2)}</b><em class="${cls(q.chg)}">${fpct(q.chg, 2)}</em></span>`; }).join("");
-      return items ? `<div class="lg-live"><span class="lg-dot"></span><span class="lg-live-l">Live now</span>${items}</div>` : ""; } catch (e) { return ""; } })();
-    const bars = [38, 52, 44, 61, 57, 70, 64, 48, 42, 35].map((h, i) => `<i class="${h >= 55 ? "up" : h <= 45 ? "down" : ""}" style="height:${h}%;animation-delay:${i * 60}ms"></i>`).join("");
-    return `<div class="ov-login login-stage lg2"><div class="lg-aurora" aria-hidden="true"><i></i><i></i><i></i></div><div class="lg-grain" aria-hidden="true"></div>
-      <section class="ov-brand lg-left" aria-label="OneView">
-        ${brandLogo(220)}
-        <span class="lg-eyebrow"><i></i>Free · information and entertainment only</span>
-        <h2 class="ov-tagline">Read the market.<br><span>Own your next move.</span></h2>
-        <p class="lg-sub">One page that shows what is happening and what could happen next, from the crowd, the proven traders and the money on the line.</p>
-        <div class="lg-proof">
-          <div class="lg-tile"><div class="lg-core"><div class="lg-vis lg-bars" aria-hidden="true">${bars}</div><b>What people are saying</b><span>About 200 posts per name, read newest first, so the headline is the mood right now.</span></div></div>
-          <div class="lg-tile"><div class="lg-core"><div class="lg-vis lg-badge" aria-hidden="true"><em>Edge</em><small>or luck?</small></div><b>Tipsters, x-rayed</b><span>Any StockTwits account graded against the market, with a luck test and every call as a receipt.</span></div></div>
-          <div class="lg-tile"><div class="lg-core"><div class="lg-vis lg-stack" aria-hidden="true"><i class="a"></i><i class="b"></i><i class="c"></i></div><b>Real-money odds</b><span>The Fed, the S&amp;P 500 and your names, priced by Polymarket and Kalshi.</span></div></div>
-        </div>
-        ${live}
-        <p class="ov-fine">Market data, model reads and scans are information, not advice.</p>
+        return `<span><i>${lbl}</i><b>${fnum(q.last, 2)}</b><em class="${cls(q.chg)}">${fpct(q.chg, 2)}</em></span>`; }).join("");
+      return items ? `<div class="au-live"><span class="au-dot" aria-hidden="true"></span><span class="au-live-l">Latest</span>${items}</div>` : ""; } catch (e) { return ""; } })();
+    const pts = [[AU_IC.chat, "What people are saying", "About 200 posts per name, newest first, so you see the mood right now."], [AU_IC.flow, "Where the money is moving", "Order flow, options activity and filings, in plain words."], [AU_IC.coin, "Crypto, live 24/7", "A live order book and money flow for the top five coins."], [AU_IC.scale, "Real-money odds", "The Fed, the S&amp;P 500 and your names, priced by prediction markets."]];
+    return `<div class="au-stage">
+      <section class="au-brand" aria-label="OneView">
+        <div class="au-brand-in">${brandLogo(176)}
+          <h2 class="au-tagline">Read the market.<br><span>Own your next move.</span></h2>
+          <p class="au-sub">One desk for stocks and crypto: day trades, swing setups and long-term decisions.</p>
+          <ul class="au-points">${pts.map(([ic, t, d]) => `<li><i aria-hidden="true">${ic}</i><div><b>${t}</b><span>${d}</span></div></li>`).join("")}</ul>
+          ${live}
+          <p class="au-fine">Free. Market data, model reads and scans are information, not advice.</p></div>
       </section>
-      <section class="ov-formpanel lg-right" aria-label="Sign in"><div class="lg-shell">${form}</div></section>
+      <section class="au-panel" aria-label="Sign in">${form}</section>
     </div>`;
+  }
+  function setAuthMode(m, note) { authMode = m; authNote = note || ""; signedOutNote = false; const core = $("#login-core"); if (!core) { renderGate(); return; } core.innerHTML = authCardHtml();
+    core.querySelectorAll("[data-lp-home]").forEach((b) => b.addEventListener("click", () => { landing = true; renderGate(); })); wireGate();
+    if (!mailStatus && m === "email") api("/api/auth/mail-status").then((r) => r.json()).then((j) => { mailStatus = j; const ml = $("#gate .mail-line"); if (ml) ml.outerHTML = mailLine(); }).catch(() => {});
+    const f = core.querySelector("input"); if (f) f.focus(); }
+  async function authEnter(j) {                                  // a session just started: store it and open the desk
+    authToken = j.token; try { localStorage.setItem("mu-token", j.token); localStorage.setItem("mu-last-active", String(Date.now())); } catch (e2) {}
+    signedOutNote = false; byeDismissed = true; authNote = ""; authMode = "signin";
+    try { localStorage.setItem("mu-disc", "1"); sessionStorage.setItem("mu-disc-s", "1"); } catch (e2) {}
+    await loadUser(); if (report) ensureLists(report);
+    currentView = "home"; try { history.replaceState(null, "", location.pathname + location.search.replace(/[?&]reset=1/, "")); } catch (e2) {}
+    leaveGate(() => { renderGate(); renderAll(); if (lists) refreshAdhoc(); scrollTo(0, 0);
+      if (j.created) ovToast("Password created", j.welcome ? "You are signed in. A welcome email is on its way to " + j.email + "." : "You are signed in. Next time, use " + j.email + " and your password.");
+      else if (j.changed) ovToast("Password changed", "You are signed in. Use the new password from now on."); });
+  }
+  function wireAuth() {
+    const core = $("#login-core"); if (!core) return;
+    core.querySelectorAll("[data-auth]").forEach((b) => b.addEventListener("click", () => setAuthMode(b.getAttribute("data-auth"))));
+    core.querySelectorAll("[data-eye]").forEach((b) => b.addEventListener("click", () => { const inp = $("#" + b.getAttribute("data-eye")), show = inp.type === "password"; inp.type = show ? "text" : "password"; b.innerHTML = show ? AU_IC.eyeOff : AU_IC.eye; b.setAttribute("aria-pressed", String(show)); b.setAttribute("aria-label", show ? "Hide password" : "Show password"); inp.focus(); }));
+    const st = $("#login-status"), say = (msg, err) => { if (!st) return; st.className = "gate-status au-status" + (err ? " err" : ""); st.textContent = msg || ""; };
+    const mark = (inp, bad) => { if (inp) inp.setAttribute("aria-invalid", bad ? "true" : "false"); };
+    const busy = (btn, on, label) => { if (!btn) return; btn.disabled = on; btn.classList.toggle("busy", on); btn.setAttribute("aria-busy", String(on)); const sp = btn.querySelector("span"); if (sp && label) sp.textContent = label; };
+    const post = async (path, body, btn, labels) => {              // one request with a loading state; returns the JSON on success, null after showing the error
+      busy(btn, true, labels[0]); say("");
+      try { const res = await api(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }); const j = await res.json().catch(() => ({}));
+        if (!res.ok) { busy(btn, false, labels[1]); say(typeof j.detail === "string" ? j.detail : "That did not work. Try again in a moment.", true); return null; }
+        return j;
+      } catch (err) { busy(btn, false, labels[1]); say("The server is not reachable right now. Try again in a moment.", true); return null; }
+    };
+    const si = $("#au-signin"); if (si) si.addEventListener("submit", async (e) => { e.preventDefault(); const lg = $("#au-login"), pw = $("#au-pw"), btn = $("#au-signin-go");
+      mark(lg, !lg.value.trim()); mark(pw, !pw.value); if (!lg.value.trim()) { say("Enter your email address.", true); lg.focus(); return; } if (!pw.value) { say("Enter your password.", true); pw.focus(); return; }
+      const j = await post("/api/auth/login", { login: lg.value.trim(), password: pw.value }, btn, ["Signing in…", "Sign in"]); if (j && j.token) await authEnter(j); else if (!j) { mark(pw, true); pw.select(); } });
+    const cr = $("#au-create"); if (cr) { const em = $("#au-email"), pw = $("#au-pass"), ag = $("#au-agree"), btn = $("#au-create-go"), meter = cr.querySelector(".au-meter");
+      const okMail = (v) => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v);
+      const score = (v) => (v.length >= 8 ? 1 : 0) + (v.length >= 12 ? 1 : 0) + (/[^A-Za-z0-9]/.test(v) || /\d/.test(v) && /[A-Za-z]/.test(v) ? 1 : 0) + (v.length >= 16 || /[A-Z]/.test(v) && /[a-z]/.test(v) && /\d/.test(v) && v.length >= 10 ? 1 : 0);
+      const sync = () => { btn.disabled = !(ag.checked && okMail(em.value.trim()) && pw.value.length >= 8); const n = pw.value ? Math.max(1, score(pw.value)) : 0; meter.setAttribute("data-n", String(n)); };
+      [em, pw].forEach((i) => i.addEventListener("input", sync)); ag.addEventListener("change", sync);
+      cr.addEventListener("submit", async (e) => { e.preventDefault(); mark(em, !okMail(em.value.trim())); mark(pw, pw.value.length < 8);
+        if (!okMail(em.value.trim())) { say("Enter a valid email address.", true); em.focus(); return; }
+        if (pw.value.length < 8) { say("Use at least 8 characters for the password.", true); pw.focus(); return; } if (!ag.checked) { say("Tick the box first: OneView is for information and entertainment only.", true); ag.focus(); return; }
+        const j = await post("/api/auth/register", { email: em.value.trim().toLowerCase(), password: pw.value, agreed: true }, btn, ["Creating your account…", "Create account"]); if (j && j.token) await authEnter(j);
+        else if (j && j.status === "verify") { core.querySelector(".au-body").innerHTML = `<h1>${j.mail ? "Check your inbox" : "Almost there"}</h1><p class="au-lead">${j.mail ? `Your password is saved. We sent a link to <b>${esc(j.email)}</b>. Open it to confirm the address is yours, then sign in with your email and password. The link works for ${j.hours || 24} hours. Check spam if you do not see it.` : `Your password is saved, but the confirmation email to <b>${esc(j.email)}</b> could not be sent right now. Sign in with your email and password in a few minutes and we send it again.`}</p><button type="button" class="au-ghost" data-auth="signin">Go to sign in</button>`; core.querySelector('[data-auth="signin"]').addEventListener("click", () => setAuthMode("signin")); }
+        else if (j && j.status === "confirm") { core.querySelector(".au-body").innerHTML = `<h1>Confirm it is you</h1><p class="au-lead">${j.mail ? `This is the owner's address, so we emailed a link to <b>${esc(em.value.trim().toLowerCase())}</b>. Open it within ${j.minutes || 30} minutes and choose your password there. Check spam if you do not see it.` : "This is the owner's address and email is not set up on this server, so the confirmation link could not be sent."}</p>${j.dev_link ? `<a class="au-primary" href="${esc(j.dev_link)}"><span>Choose my password</span><i aria-hidden="true">${AU_IC.arrow}</i></a><p class="au-fine">Shown here only because this browser is on the machine that runs OneView.</p>` : ""}`; } }); }
+    const fg = $("#au-forgot"); if (fg) fg.addEventListener("submit", async (e) => { e.preventDefault(); const inp = $("#au-fg"), btn = $("#au-forgot-go"); if (!inp.value.trim()) { mark(inp, true); say("Enter your email.", true); inp.focus(); return; }
+      const j = await post("/api/auth/forgot", { login: inp.value.trim() }, btn, ["Sending…", "Email me a reset link"]); if (!j) return;
+      const body = core.querySelector(".au-body"); body.innerHTML = `<h1>Check your inbox</h1><p class="au-lead">${j.mail ? `If that account exists, a reset link is on its way. It is good for ${j.minutes || 30} minutes and works once. Check spam if you do not see it.` : "Email is not set up on this server, so a reset link could not be sent. Ask the site owner to send you a reset link."}</p>${j.dev_link ? `<a class="au-primary" href="${esc(j.dev_link)}"><span>Open my reset link</span><i aria-hidden="true">${AU_IC.arrow}</i></a><p class="au-fine">Shown here only because this browser is on the machine that runs OneView.</p>` : ""}`; });
+    const rs = $("#au-reset"); if (rs) rs.addEventListener("submit", async (e) => { e.preventDefault(); const a1 = $("#au-new"), a2 = $("#au-new2"), btn = $("#au-reset-go"); mark(a1, a1.value.length < 8); mark(a2, a1.value !== a2.value);
+      if (a1.value.length < 8) { say("Use at least 8 characters for the password.", true); a1.focus(); return; } if (a1.value !== a2.value) { say("The two passwords do not match.", true); a2.focus(); return; }
+      const j = await post("/api/auth/reset", { token: resetToken, password: a1.value }, btn, ["Saving…", "Save and sign in"]); if (j && j.token) await authEnter(j); });
   }
   function sentHtml(email, j) {
     const mins = j.expires_in_min || 10;
@@ -4619,12 +4722,13 @@
     }
 
     const instantCopy = () => { if (!mailStatus || mailStatus.instant_login) return;           // emailed-link mode only (MU_INSTANT_LOGIN=0)
-      const p = $("#login-core > p"); if (p) p.textContent = "Enter your email and we send a one-time link. No password, no card.";
+      const p = authMode === "email" && $("#login-core .au-lead"); if (p) p.textContent = "Enter your email and we send a one-time link.";
       const b = $("#login-submit span"); if (b) b.textContent = "Send my sign-in link"; };
     if (!user && !STATIC_MODE && !mailStatus) api("/api/auth/mail-status").then((r) => r.json()).then((j) => { mailStatus = j; const m = $("#gate .mail-line"); if (m) m.outerHTML = mailLine(); instantCopy(); }).catch(() => {});
     else instantCopy();
   }
   function wireGate() {
+    wireAuth();
     const agree = $("#login-agree"), sub = $("#login-submit"); if (agree && sub) agree.addEventListener("change", () => { sub.disabled = !agree.checked; });
     const lf = $("#login-form");
     if (lf) lf.addEventListener("submit", async (e) => {
@@ -4634,12 +4738,13 @@
       const ag = $("#login-agree"); if (ag && !ag.checked) { st.className = "gate-status err"; st.textContent = "Tick the box first: OneView is for information and entertainment only."; ag.focus(); return; }
       const inp = $("#login-email"); if (!inp.checkValidity() || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { st.className = "gate-status err"; st.textContent = "Enter a valid email address."; inp.focus(); return; }
       const linkMode = !!(mailStatus && !mailStatus.instant_login);
-      const btn = $("#login-submit"); if (btn) { btn.disabled = true; btn.textContent = linkMode ? "Sending…" : "Signing you in…"; }
+      const btn = $("#login-submit"), lab = (t) => { const sp = btn && btn.querySelector("span"); if (sp) sp.textContent = t; else if (btn) btn.textContent = t; }; if (btn) { btn.disabled = true; btn.classList.add("busy"); lab(linkMode ? "Sending…" : "Signing you in…"); }
       st.textContent = linkMode ? "Sending your link…" : "";
       try {
         const res = await api("/api/auth/request", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email, agreed: true }) });
         const j = await res.json();
-        if (!res.ok) { st.className = "gate-status err"; st.textContent = j.detail || "The link could not be sent. Try again in a moment."; if (btn) { btn.disabled = false; btn.textContent = linkMode ? "Send sign-in link" : "Continue"; } inp.focus(); return; }
+        if (res.status === 409) { setAuthMode("signin", j.detail || "This account has a password. Sign in with your email and password."); const lg = $("#au-login"); if (lg) { lg.value = email; const pw = $("#au-pw"); if (pw) pw.focus(); } return; }
+        if (!res.ok) { st.className = "gate-status au-status err"; st.textContent = j.detail || "The link could not be sent. Try again in a moment."; if (btn) { btn.disabled = false; btn.classList.remove("busy"); lab(linkMode ? "Send sign-in link" : "Continue"); } inp.focus(); return; }
         if (j.status === "instant" && j.token) {                   // email-only sign-in (temporary): straight in, no link
           authToken = j.token; try { localStorage.setItem("mu-token", j.token); localStorage.setItem("mu-last-active", String(Date.now())); } catch (e2) {}
           signedOutNote = false; byeDismissed = true;
@@ -4650,7 +4755,7 @@
         }
         const core = $("#login-core"); if (core) { core.innerHTML = sentHtml(email, j); startSentTimer(j.expires_in_s || 600);
           const rs = core.querySelector("[data-resend]"); if (rs) { rs.disabled = true; setTimeout(() => { rs.disabled = false; }, 60000); rs.addEventListener("click", async () => { rs.textContent = "sending…"; try { const r2 = await api("/api/auth/request", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email, agreed: true }) }); const j2 = await r2.json(); rs.textContent = r2.ok ? "sent again" : (j2.detail || "try later"); if (r2.ok) startSentTimer(j2.expires_in_s || 600); } catch (err) { rs.textContent = "try later"; } }); } }
-      } catch (err) { st.className = "gate-status err"; st.textContent = "The server is not reachable right now. Try again in a moment."; const b2 = $("#login-submit"); if (b2) { b2.disabled = false; b2.textContent = linkMode ? "Send my sign-in link" : "Continue"; } }
+      } catch (err) { st.className = "gate-status err"; st.textContent = "The server is not reachable right now. Try again in a moment."; const b2 = $("#login-submit"); if (b2) { b2.disabled = false; b2.classList.remove("busy"); const sp = b2.querySelector("span"); if (sp) sp.textContent = linkMode ? "Send my sign-in link" : "Continue"; } }
     });
     const go = $("#picks-go"); if (!go) return;
     const state = () => { const ok = $("#disc-ok").checked; const vals = [...new Set([...document.querySelectorAll("#picks .pick")].map((i) => i.value.trim().toUpperCase()).filter(Boolean))]; go.disabled = !(ok && vals.length >= 3); const st = $("#picks-status"); if (st && !st.classList.contains("err")) st.textContent = ok ? (vals.length >= 3 ? "" : `${3 - vals.length} more to go`) : "Tick the box above first"; return vals; };
@@ -4698,11 +4803,10 @@
   let signedOutNote = false, byeName = "", byeDismissed = false;
   function goodbyeHtml() {
     const idle = signedOutNote === "idle";
-    return `<div class="ov-login login-stage lg2 lg-bye"><div class="lg-aurora" aria-hidden="true"><i></i><i></i><i></i></div>
-      <section class="lg-bye-card" aria-live="polite">${brandLogo(180)}
-        <h1>${idle ? "Signed out for your safety" : `Goodbye${byeName ? ", " + esc(byeName) : ""}`}</h1>
-        <p>${idle ? "You were away for more than 3 hours, so OneView signed you out." : "You are signed out. Thanks for spending time with the markets today."}</p>
-        <button type="button" class="lg-link" data-signin-again>Sign in again <span aria-hidden="true">→</span></button>
+    return `<div class="au-stage au-bye"><section class="au-card" aria-live="polite">${brandLogo(160)}
+        <div class="au-body"><h1>${idle ? "Signed out for your safety" : `Goodbye${byeName ? ", " + esc(byeName) : ""}`}</h1>
+        <p class="au-lead">${idle ? "You were away for more than 3 hours, so OneView signed you out." : "You are signed out. Thanks for spending time with the markets today."}</p></div>
+        <button type="button" class="au-primary" data-signin-again><span>Sign in again</span><i aria-hidden="true">${AU_IC.arrow}</i></button>
       </section></div>`;
   }
   async function signOut() {
@@ -5923,7 +6027,7 @@
     const hero = `<header class="tk-hero">
       <button class="btn sm ghost" data-back-home>‹ Home</button>
       <div class="tk-id tk-id-l">${tlogo(t, "xl")}<div class="tk-sym">${esc(t)}</div><div class="tk-name">${esc(src.name || "")}${src.sector ? ` <span class="muted">· ${esc(src.sector)}</span>` : ""}${src.kind ? ` <span class="tag ${src.kind === "ETF" ? "acc" : ""}">${esc(src.kind)}</span>` : ""}${ETF_KINDS.has(kindOf(t)) ? "" : " " + capTag(t)}</div></div>
-      <div class="tk-price">${priceHtml(t, src)}<span class="muted" data-qstamp style="font-size:11px">${quoteStamp()}</span></div>
+      <div class="tk-price">${priceHtml(t, src)}<span class="muted" data-qstamp style="font-size:12px">${quoteStamp()}</span></div>
       ${verdictFor(s || (q ? { ...q, ticker: t } : null)) ? `<div class="tk-verdict">${verdictBlock(s || { ...q, ticker: t }, { whyN: 4 })}</div>` : `<div class="tk-verdict verdict flat"><div class="verdict-word">${analyzing.has(t) ? "ANALYSING" : s ? "NO VERDICT" : "QUOTE ONLY"}</div><div class="verdict-why">${analyzing.has(t) ? "About 20 seconds: history, news, smart money, options and the model reads." : s ? "The model did not return a stance for this build." : STATIC_MODE ? "Daily technicals only on the public copy." : "Press Analyze for the full model read."}</div></div>`}
       <div class="tk-actions">${!s && !STATIC_MODE ? `<button class="btn sm" data-analyze="${esc(t)}" ${analyzing.has(t) ? "disabled" : ""}>${analyzing.has(t) ? "Analysing…" : "Analyze"}</button>` : ""}<a class="btn sm ghost" href="${tvLink(t)}" target="_blank" rel="noopener">Open chart</a>${watched ? `<button class="btn sm ghost" data-remove="${esc(t)}">Remove from watchlist</button>` : `<button class="btn sm" data-add-ticker="${esc(t)}">Add to watchlist</button>`}</div>
     </header>`;
@@ -5938,7 +6042,7 @@
     const li = (items) => `<ul class="gd-list">${items.map(([k, v]) => `<li><b>${k}</b> ${v}</li>`).join("")}</ul>`;
     return `<section class="guide"><h2>How to use OneView <span class="muted">what each part shows, what to focus on, and why it matters for day, intraday and swing traders</span></h2>
       ${explain("OneView reads the market three ways: the numbers (price, volume, levels), the model's read in plain words with its reasons, and the crowd (Reddit, StockTwits, the President's posts). Everything is information, not advice.")}
-      ${sec("Start here", li([["Sign in.", "Enter your email, open the one-time link on the device you use. No password."], ["Watchlist.", "Add the names you follow (ticker or company name). The desk personalises around that list."], ["Every morning at 07:00 ET", "the briefing lands at the top of the Overview: the numbers and the reads on your names."]]))}
+      ${sec("Start here", li([["Sign in.", "Create your account with your email and a password on the sign-in screen, then use them on any device. Forgot the password? The sign-in screen emails you a reset link."], ["Watchlist.", "Add the names you follow (ticker or company name). The desk personalises around that list."], ["Every morning at 07:00 ET", "the briefing lands at the top of the Overview: the numbers and the reads on your names."]]))}
       ${sec("The Overview, top to bottom", li([["Briefings.", "Morning at 07:00: futures, oil, gold, bitcoin, 10- and 5-year yields, mega caps, the President's market-relevant posts, today's events, and for SPY and QQQ what we see on the 1-hour chart, the likeliest next 1 to 4 hours and the levels that decide it. Middle card: a direction read every 15 minutes of the session (Higher, Lower, Sideways into the close, with the reason). After the close at 16:30: what the session did and a scorecard of the day's reads."], ["Where the big money is moving.", "SPY, QQQ, DIA and IWM against their normal activity for the time of day, the largest companies trading unusually heavily, and the groups leading or lagging."], ["Voices moving the tape.", "The President's posts read once each, and where the Reddit crowd is piling in."], ["StockTwits crowd.", "The crowd's mood on SPY, QQQ and the largest names (0 to 100), how loud the chatter is, and what is trending."], ["Market mood and assessments.", "The overall tape, then one line per name on your list: swing read, today's read, the first reason, and LOW, MED or HIGH conviction. Never a percentage."], ["Small-cap runners.", "Smaller names trading far above normal or changing hands fast, with a sensible play."], ["Today's numbers in plain words.", "Futures, VIX, yields, the dollar, breadth, overseas markets, one sentence each."], ["News that can move the market.", "Every headline read once; only the ones that can move prices stay."]]))}
       ${sec("The other sections", li([["Watchlist.", "One row per name with its price, a 30-day chart, the read and a setup score. Click a row for its full story on the right: the chart, the day, swing and long-term reads, the trade plan and the key numbers. Filter by bullish, neutral or bearish, sort by movers or best setup, and use the arrow keys to move through the list. The Day / Swing / Long term switch changes every read at once."], ["Scanner.", "Names trading far above normal on the 15-minute to 2-hour charts, plus thin low-float names that move violently."], ["Stocks.", "Every analysed name in one table, full breakdown on click."], ["Themes.", "The data-centre build-out by part of the stack, who leads and who could run next."], ["Filings & flow.", "Insiders, big holders and Congress, each source's delay stated, plus options flow."], ["Market context.", "The bigger picture in one screen: the primary trend, the asset race over 1 to 12 months, the yield curve, how many stocks are joining in, where money is rotating between sectors, and the weekly index charts."], ["Company map.", "Type a company such as NVIDIA: a draggable map of its customers, suppliers, partners and rivals with single points of failure marked, where its money went, four years of growth, the balance sheet, its biggest customers from the annual report, the spending wave flowing in, and what the price assumes. Click any company on the map to map it next."], ["The crowd and the betting markets.", "On the Overview: about 200 StockTwits posts per name read into a bull/bear split, the shift and the hot topics, plus Polymarket and Kalshi odds on the Fed, the next S&P 500 and Nasdaq close, and your names. Every bet shows the money behind it; under $1,000 is marked thin."]]))}
       ${sec("What to focus on", li([["Day and intraday traders:", "the morning levels for SPY and QQQ, the Intraday direction card, the Scanner, Small-cap runners and Where the big money is moving. Watch the levels, not the words."], ["Swing traders:", "Assessments and the swing column on your cards (strong setup, under a ceiling, fully priced, conflicted, weak, with reasons), Filings & flow, and the after-close briefing."], ["Longer horizons:", "the long-term column, Themes, Market context, and the crowd mood as a contrarian check when it is extreme."]]))}
@@ -6536,7 +6640,7 @@
     const bars = T.series.map((x, i) => `<rect x="${i * 6}" y="${60 - (x.requests / mx) * 58}" width="5" height="${(x.requests / mx) * 58}" class="${x.pages ? "pg" : ""}"><title>${new Date(x.minute * 60000).toTimeString().slice(0, 5)}: ${x.requests} requests, ${x.pages} page loads</title></rect>`).join("");
     const tile = (l, v, sub) => `<div class="tile"><div class="tile-label">${l}</div><div class="tile-value">${v}</div><div class="tile-sub">${sub || ""}</div></div>`;
     const online = A.online.map((u) => `<tr><td class="sym"><b>${esc(u.name || u.email.split("@")[0])}</b>${u.unverified ? ' <span class="tag warn" title="Signed in by typing the email, without a link">email not verified</span>' : ""}<div class="meta2">${esc(u.email)}</div></td><td>${ago(u.last_seen)}</td><td>${ago(u.since)}</td><td class="num">${u.sessions}</td><td class="hl small">${esc((u.user_agent || "").slice(0, 70))}</td></tr>`).join("") || '<tr><td colspan="5" class="muted">Nobody is signed in right now.</td></tr>';
-    const users = A.users.map((u) => `<tr><td class="sym"><span class="st-dot ${u.online ? "up" : "none"}"></span> <b>${esc(u.name || u.email.split("@")[0])}</b><div class="meta2">${esc(u.email)}</div></td><td>${u.online ? '<span class="up">online</span>' : "offline"}</td><td>${ago(u.last_login)}</td><td class="num">${u.tickers}</td><td>${u.accepted_disclaimer_at ? "yes" : "no"}</td><td>${ago(u.created)}</td></tr>`).join("");
+    const users = A.users.map((u) => `<tr><td class="sym"><span class="st-dot ${u.online ? "up" : "none"}"></span> <b>${esc(u.name || u.email.split("@")[0])}</b><div class="meta2">${esc(u.email)}</div></td><td>${u.online ? '<span class="up">online</span>' : "offline"}</td><td>${ago(u.last_login)}</td><td class="num">${u.tickers}</td><td>${u.accepted_disclaimer_at ? "yes" : "no"}</td><td>${ago(u.created)}</td><td>${u.has_password ? "set" : u.unconfirmed ? "waiting for email confirmation" : '<span class="muted">none</span>'}</td><td><button type="button" class="btn sm" data-adm-pw="${esc(u.email)}">${u.has_password ? "Email reset link" : "Email set-password link"}</button></td></tr>`).join("");
     const recent = A.recent.map((x) => `<tr><td class="num">${new Date(x.at * 1000).toTimeString().slice(0, 8)}</td><td>${esc(x.email || "n/a")}</td><td><span class="tag ${{ login: "ok", logout: "", link_requested: "acc", watchlist: "acc", analyzed: "warn" }[x.action] || ""}">${pretty(x.action)}</span></td><td class="hl small">${esc(x.detail || "")}</td></tr>`).join("") || '<tr><td colspan="4" class="muted">No activity yet.</td></tr>';
     return `<section class="admin"><h2>Admin dashboard <span class="muted">${esc(A.admin)} · refreshed ${new Date(A.as_of * 1000).toTimeString().slice(0, 8)} · sessions table in market_update.db</span></h2>
       ${ownerDevices()}
@@ -6555,7 +6659,7 @@
       <div class="admin-grid">
         <div class="card"><h3>Logged-in users</h3><div class="tbl-wrap"><table class="tbl"><thead><tr><th>User</th><th>Last seen</th><th>Signed in</th><th>Sessions</th><th>Browser</th></tr></thead><tbody>${online}</tbody></table></div></div>
         <div class="card"><h3>Recent activity</h3><div class="tbl-wrap"><table class="tbl"><thead><tr><th>Time</th><th>Who</th><th>Action</th><th>Detail</th></tr></thead><tbody>${recent}</tbody></table></div></div>
-        <div class="card wide"><h3>All accounts</h3><div class="tbl-wrap"><table class="tbl"><thead><tr><th>User</th><th>Status</th><th>Last login</th><th>Tickers</th><th>Disclaimer</th><th>Created</th></tr></thead><tbody>${users}</tbody></table></div></div>
+        <div class="card wide"><h3>All accounts</h3><div class="tbl-wrap"><table class="tbl"><thead><tr><th>User</th><th>Status</th><th>Last login</th><th>Tickers</th><th>Disclaimer</th><th>Created</th><th>Password</th><th>Reset</th></tr></thead><tbody>${users}</tbody></table></div></div>
       </div></section>`;
   }
   function subTabs(v) { return `<div class="tabs subtabs">${SUBTABS[v].map(([k, l]) => `<button class="tab ${subTab[v] === k ? "active" : ""}" data-sub="${v}:${k}">${l}</button>`).join("")}</div>`; }
@@ -6818,4 +6922,45 @@
   }
 
   document.addEventListener("DOMContentLoaded", init);
+})();
+
+// ---- seasonal looks -------------------------------------------------------------------------------------------
+// A light tint at the top of the screen and a few drifting flakes, petals, motes or leaves. Off by default; the
+// choice is kept in this browser. Prices keep their own green and red, and nothing here covers or blocks the page.
+(function () {
+  const KEY = "ov-season", NAMES = [["off", "Standard"], ["auto", "Follow the season"], ["winter", "Winter snow"], ["spring", "Spring blossom"], ["summer", "Summer sun"], ["autumn", "Autumn leaves"]];
+  const IC = { off: '<circle cx="12" cy="12" r="8"/><path d="M6.5 17.5l11-11"/>', auto: '<path d="M20 12a8 8 0 1 1-2.3-5.6"/><path d="M20 4v5h-5"/>', winter: '<path d="M12 2v20M4 6l16 12M20 6L4 18"/>', spring: '<circle cx="12" cy="12" r="2.2"/><path d="M12 9.8c-2-4-2-6 0-7 2 1 2 3 0 7zM14.2 12c4-2 6-2 7 0-1 2-3 2-7 0zM12 14.2c2 4 2 6 0 7-2-1-2-3 0-7zM9.8 12c-4 2-6 2-7 0 1-2 3-2 7 0z"/>', summer: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/>', autumn: '<path d="M5 19c0-8 5-14 15-15-1 10-7 15-15 15z"/><path d="M5 19L14 10"/>' };
+  const svg = (k) => '<svg viewBox="0 0 24 24" aria-hidden="true">' + IC[k] + "</svg>";
+  const byDate = () => { const m = new Date().getMonth(); return m === 11 || m < 2 ? "winter" : m < 5 ? "spring" : m < 8 ? "summer" : "autumn"; };   // northern-hemisphere seasons
+  let choice = "off"; try { choice = localStorage.getItem(KEY) || "off"; } catch (e) {}
+  if (!NAMES.some((n) => n[0] === choice)) choice = "off";
+  const still = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+  let cv = null, ctx = null, parts = [], raf = 0, last = 0, season = "";
+  const KIND = { winter: { n: 46, col: ["255,255,255", "214,236,255"], size: [1.2, 3.2], vy: [18, 46], sway: 14 }, spring: { n: 26, col: ["255,170,205", "255,214,230"], size: [3, 5.5], vy: [16, 34], sway: 26 },
+    summer: { n: 22, col: ["255,214,120", "255,236,170"], size: [1, 2.4], vy: [-10, -3], sway: 10 }, autumn: { n: 24, col: ["255,138,61", "226,92,52", "247,200,90"], size: [4, 7], vy: [22, 48], sway: 34 } };
+  const rnd = (a, b) => a + Math.random() * (b - a);
+  function seed(k, anyY) { const K = KIND[k]; return { x: Math.random() * innerWidth, y: anyY ? Math.random() * innerHeight : (K.vy[0] < 0 ? innerHeight + 10 : -10), r: rnd(K.size[0], K.size[1]), vy: rnd(K.vy[0], K.vy[1]), ph: Math.random() * 6.28, sp: rnd(.4, 1.1), rot: Math.random() * 6.28, vr: rnd(-1.2, 1.2), c: K.col[Math.floor(Math.random() * K.col.length)], a: rnd(.35, .8) }; }
+  function size() { if (!cv) return; const d = Math.min(devicePixelRatio || 1, 2); cv.width = innerWidth * d; cv.height = innerHeight * d; ctx.setTransform(d, 0, 0, d, 0, 0); }
+  function frame(t) { raf = requestAnimationFrame(frame); const dt = Math.min(.05, (t - last) / 1000 || 0); last = t; const K = KIND[season]; if (!K) return; ctx.clearRect(0, 0, innerWidth, innerHeight);
+    for (let i = 0; i < parts.length; i++) { const p = parts[i]; p.y += p.vy * dt; p.ph += p.sp * dt; p.x += Math.sin(p.ph) * K.sway * dt; p.rot += p.vr * dt;
+      if (p.y > innerHeight + 12 || p.y < -14 || p.x < -20 || p.x > innerWidth + 20) { parts[i] = seed(season, false); continue; }
+      const fade = season === "summer" ? .5 + .5 * Math.sin(p.ph * 2) : 1; ctx.fillStyle = "rgba(" + p.c + "," + (p.a * fade).toFixed(3) + ")";
+      if (season === "winter" || season === "summer") { ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, 6.2832); ctx.fill(); }
+      else { ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rot); ctx.beginPath(); ctx.ellipse(0, 0, p.r, p.r * (season === "autumn" ? .5 : .62), 0, 0, 6.2832); ctx.fill(); ctx.restore(); } } }
+  function stop() { cancelAnimationFrame(raf); raf = 0; if (cv) { cv.remove(); cv = null; ctx = null; } parts = []; }
+  function apply() { const s = choice === "auto" ? byDate() : choice === "off" ? "" : choice; season = s;
+    if (s) document.documentElement.setAttribute("data-season", s); else document.documentElement.removeAttribute("data-season");
+    stop(); if (!s || still()) return;
+    cv = document.createElement("canvas"); cv.id = "season-fx"; cv.setAttribute("aria-hidden", "true"); document.body.appendChild(cv); ctx = cv.getContext("2d"); size();
+    const n = Math.round(KIND[s].n * Math.min(1, innerWidth / 1100 + .35)); parts = Array.from({ length: n }, () => seed(s, true)); last = performance.now(); raf = requestAnimationFrame(frame); }
+  addEventListener("resize", size);
+  document.addEventListener("visibilitychange", () => { if (document.hidden) { cancelAnimationFrame(raf); raf = 0; } else if (cv && !raf) { last = performance.now(); raf = requestAnimationFrame(frame); } });
+  function menu(btn) { let p = document.getElementById("season-pop"); if (p && !p.hidden) { p.hidden = true; btn.setAttribute("aria-expanded", "false"); return; }
+    if (!p) { p = document.createElement("div"); p.id = "season-pop"; p.className = "season-pop"; p.setAttribute("role", "menu"); p.setAttribute("aria-label", "Seasonal look"); document.body.appendChild(p);
+      p.addEventListener("click", (e) => { const b = e.target.closest("[data-season-pick]"); if (!b) return; choice = b.getAttribute("data-season-pick"); try { localStorage.setItem(KEY, choice); } catch (x) {} apply(); p.hidden = true; btn.setAttribute("aria-expanded", "false"); btn.focus(); });
+      document.addEventListener("click", (e) => { if (!p.hidden && !e.target.closest("#season-pop") && !e.target.closest("#season-btn")) { p.hidden = true; btn.setAttribute("aria-expanded", "false"); } });
+      document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !p.hidden) { p.hidden = true; btn.setAttribute("aria-expanded", "false"); btn.focus(); } }); }
+    p.innerHTML = "<b>Seasonal look</b>" + NAMES.map(([k, l]) => '<button type="button" role="menuitemradio" aria-checked="' + (k === choice) + '" data-season-pick="' + k + '">' + svg(k) + "<span>" + l + "</span></button>").join("");
+    const r = btn.getBoundingClientRect(); p.style.top = Math.round(r.bottom + 8) + "px"; p.style.left = Math.max(8, Math.min(innerWidth - 228, Math.round(r.right - 220))) + "px"; p.hidden = false; btn.setAttribute("aria-expanded", "true"); const cur = p.querySelector('[aria-checked="true"]') || p.querySelector("button"); cur.focus(); }
+  document.addEventListener("DOMContentLoaded", () => { apply(); const btn = document.getElementById("season-btn"); if (btn) btn.addEventListener("click", (e) => { e.stopPropagation(); menu(btn); }); });
 })();
