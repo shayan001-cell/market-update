@@ -4177,6 +4177,22 @@
     if (["Sat", "Sun"].includes(wd)) return "closed";
     return m >= 570 && m < 960 ? "open" : m >= 240 && m < 570 ? "pre" : m >= 960 && m < 1200 ? "post" : "closed";
   }
+  function ovToast(title, text) {                                  // a small confirmation in the corner; goes away by itself
+    let t = $("#ov-toast"); if (!t) { t = document.createElement("div"); t.id = "ov-toast"; t.className = "ov-toast"; t.setAttribute("role", "status"); t.setAttribute("aria-live", "polite"); document.body.appendChild(t); }
+    t.innerHTML = `<b>${esc(title)}</b><span>${esc(text || "")}</span><button type="button" aria-label="Dismiss">×</button>`; t.querySelector("button").onclick = () => t.classList.remove("on");
+    requestAnimationFrame(() => t.classList.add("on")); clearTimeout(ovToast._t); ovToast._t = setTimeout(() => t.classList.remove("on"), 9000);
+  }
+  document.addEventListener("click", async (e) => {                // admin: email a member a one-time password link
+    const b = e.target.closest("[data-adm-pw]"); if (!b || b.disabled) return; const email = b.getAttribute("data-adm-pw"); const label = b.textContent;
+    b.disabled = true; b.textContent = "Sending…";
+    try { const res = await api("/api/admin/password-link", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email }) }); const j = await res.json().catch(() => ({}));
+      if (!res.ok) { b.textContent = typeof j.detail === "string" ? j.detail : "Could not send"; }
+      else if (j.sent) { b.textContent = "Link emailed"; ovToast("Link emailed", "A one-time password link went to " + email + ". It works for " + (j.minutes || 30) + " minutes."); }
+      else if (j.dev_link) { b.outerHTML = `<a class="btn sm" href="${esc(j.dev_link)}" target="_blank" rel="noopener">Open the link</a>`; return; }
+      else b.textContent = "Email is not set up";
+    } catch (err) { b.textContent = "Server not reachable"; }
+    setTimeout(() => { if (b.isConnected) { b.disabled = false; b.textContent = label; } }, 6000);
+  });
   function flash(text, sub) {
     let f = $("#flash"); if (!f) { f = document.createElement("div"); f.id = "flash"; document.body.appendChild(f); }
     f.innerHTML = `<div class="flash-in"><div class="flash-word">${text}</div><div class="flash-sub">${sub || ""}</div></div>`; f.classList.add("on");
@@ -4518,7 +4534,8 @@
   }
   document.addEventListener("click", (e) => { const t = e.target.closest("[data-terms]"); if (t) { e.preventDefault(); e.stopPropagation(); showTerms(); } }, true);
   // ---- sign-in screen: email + password, create account, reset; email-only stays for members without a password
-  let authMode = resetToken ? "reset" : "signin", authNote = "";
+  let authMode = resetToken ? "reset" : "signin", authNote = /[?&]confirmed=1/.test(location.search) ? "Email confirmed. Sign in with your email and password." : "";
+  if (authNote) { try { history.replaceState(null, "", location.pathname + "?signin=1"); } catch (e) {} }
   const AU_IC = { eye: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>',
     eyeOff: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3l18 18"/><path d="M10.6 5.1A10.6 10.6 0 0 1 12 5c6.4 0 10 7 10 7a17 17 0 0 1-3.2 4"/><path d="M6.5 6.6A16.7 16.7 0 0 0 2 12s3.6 7 10 7a10 10 0 0 0 4.3-1"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>',
     arrow: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h13M13 6l6 6-6 6"/></svg>', back: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H6M11 6l-6 6 6 6"/></svg>',
@@ -4564,8 +4581,6 @@
           <div class="au-row"><span></span><button type="button" class="lnk" data-auth="forgot">Forgot password?</button></div>
           ${auBtn("au-signin-go", "Sign in")}
         </form>${status}
-        <div class="au-or"><span>or</span></div>
-        <button type="button" class="au-ghost" data-auth="email">Continue with email only</button>
         <p class="au-fine">By signing in you agree OneView is information and entertainment only, not financial advice. <button type="button" class="lnk" data-terms>Read the terms</button></p>`;
     return `<button type="button" class="au-home" data-lp-home>${AU_IC.back}<span>OneView home</span></button>${tabs}<div class="au-body">${body}</div>`;
   }
@@ -4601,7 +4616,9 @@
     try { localStorage.setItem("mu-disc", "1"); sessionStorage.setItem("mu-disc-s", "1"); } catch (e2) {}
     await loadUser(); if (report) ensureLists(report);
     currentView = "home"; try { history.replaceState(null, "", location.pathname + location.search.replace(/[?&]reset=1/, "")); } catch (e2) {}
-    leaveGate(() => { renderGate(); renderAll(); if (lists) refreshAdhoc(); scrollTo(0, 0); });
+    leaveGate(() => { renderGate(); renderAll(); if (lists) refreshAdhoc(); scrollTo(0, 0);
+      if (j.created) ovToast("Password created", j.welcome ? "You are signed in. A welcome email is on its way to " + j.email + "." : "You are signed in. Next time, use " + j.email + " and your password.");
+      else if (j.changed) ovToast("Password changed", "You are signed in. Use the new password from now on."); });
   }
   function wireAuth() {
     const core = $("#login-core"); if (!core) return;
@@ -4628,10 +4645,12 @@
       cr.addEventListener("submit", async (e) => { e.preventDefault(); mark(em, !okMail(em.value.trim())); mark(pw, pw.value.length < 8);
         if (!okMail(em.value.trim())) { say("Enter a valid email address.", true); em.focus(); return; }
         if (pw.value.length < 8) { say("Use at least 8 characters for the password.", true); pw.focus(); return; } if (!ag.checked) { say("Tick the box first: OneView is for information and entertainment only.", true); ag.focus(); return; }
-        const j = await post("/api/auth/register", { email: em.value.trim().toLowerCase(), password: pw.value, agreed: true }, btn, ["Creating your account…", "Create account"]); if (j && j.token) await authEnter(j); }); }
+        const j = await post("/api/auth/register", { email: em.value.trim().toLowerCase(), password: pw.value, agreed: true }, btn, ["Creating your account…", "Create account"]); if (j && j.token) await authEnter(j);
+        else if (j && j.status === "verify") { core.querySelector(".au-body").innerHTML = `<h1>${j.mail ? "Check your inbox" : "Almost there"}</h1><p class="au-lead">${j.mail ? `Your password is saved. We sent a link to <b>${esc(j.email)}</b>. Open it to confirm the address is yours, then sign in with your email and password. The link works for ${j.hours || 24} hours. Check spam if you do not see it.` : `Your password is saved, but the confirmation email to <b>${esc(j.email)}</b> could not be sent right now. Sign in with your email and password in a few minutes and we send it again.`}</p><button type="button" class="au-ghost" data-auth="signin">Go to sign in</button>`; core.querySelector('[data-auth="signin"]').addEventListener("click", () => setAuthMode("signin")); }
+        else if (j && j.status === "confirm") { core.querySelector(".au-body").innerHTML = `<h1>Confirm it is you</h1><p class="au-lead">${j.mail ? `This is the owner's address, so we emailed a link to <b>${esc(em.value.trim().toLowerCase())}</b>. Open it within ${j.minutes || 30} minutes and choose your password there. Check spam if you do not see it.` : "This is the owner's address and email is not set up on this server, so the confirmation link could not be sent."}</p>${j.dev_link ? `<a class="au-primary" href="${esc(j.dev_link)}"><span>Choose my password</span><i aria-hidden="true">${AU_IC.arrow}</i></a><p class="au-fine">Shown here only because this browser is on the machine that runs OneView.</p>` : ""}`; } }); }
     const fg = $("#au-forgot"); if (fg) fg.addEventListener("submit", async (e) => { e.preventDefault(); const inp = $("#au-fg"), btn = $("#au-forgot-go"); if (!inp.value.trim()) { mark(inp, true); say("Enter your email.", true); inp.focus(); return; }
       const j = await post("/api/auth/forgot", { login: inp.value.trim() }, btn, ["Sending…", "Email me a reset link"]); if (!j) return;
-      const body = core.querySelector(".au-body"); body.innerHTML = `<h1>Check your inbox</h1><p class="au-lead">${j.mail ? `If that account exists, a reset link is on its way. It is good for ${j.minutes || 30} minutes and works once. Check spam if you do not see it.` : "Email is not set up on this server, so a reset link could not be sent. Ask the site owner to reset your password."}</p>${j.dev_link ? `<a class="au-primary" href="${esc(j.dev_link)}"><span>Open my reset link</span><i aria-hidden="true">${AU_IC.arrow}</i></a><p class="au-fine">Shown here only because this browser is on the machine that runs OneView.</p>` : ""}`; });
+      const body = core.querySelector(".au-body"); body.innerHTML = `<h1>Check your inbox</h1><p class="au-lead">${j.mail ? `If that account exists, a reset link is on its way. It is good for ${j.minutes || 30} minutes and works once. Check spam if you do not see it.` : "Email is not set up on this server, so a reset link could not be sent. Ask the site owner to send you a reset link."}</p>${j.dev_link ? `<a class="au-primary" href="${esc(j.dev_link)}"><span>Open my reset link</span><i aria-hidden="true">${AU_IC.arrow}</i></a><p class="au-fine">Shown here only because this browser is on the machine that runs OneView.</p>` : ""}`; });
     const rs = $("#au-reset"); if (rs) rs.addEventListener("submit", async (e) => { e.preventDefault(); const a1 = $("#au-new"), a2 = $("#au-new2"), btn = $("#au-reset-go"); mark(a1, a1.value.length < 8); mark(a2, a1.value !== a2.value);
       if (a1.value.length < 8) { say("Use at least 8 characters for the password.", true); a1.focus(); return; } if (a1.value !== a2.value) { say("The two passwords do not match.", true); a2.focus(); return; }
       const j = await post("/api/auth/reset", { token: resetToken, password: a1.value }, btn, ["Saving…", "Save and sign in"]); if (j && j.token) await authEnter(j); });
@@ -6621,7 +6640,7 @@
     const bars = T.series.map((x, i) => `<rect x="${i * 6}" y="${60 - (x.requests / mx) * 58}" width="5" height="${(x.requests / mx) * 58}" class="${x.pages ? "pg" : ""}"><title>${new Date(x.minute * 60000).toTimeString().slice(0, 5)}: ${x.requests} requests, ${x.pages} page loads</title></rect>`).join("");
     const tile = (l, v, sub) => `<div class="tile"><div class="tile-label">${l}</div><div class="tile-value">${v}</div><div class="tile-sub">${sub || ""}</div></div>`;
     const online = A.online.map((u) => `<tr><td class="sym"><b>${esc(u.name || u.email.split("@")[0])}</b>${u.unverified ? ' <span class="tag warn" title="Signed in by typing the email, without a link">email not verified</span>' : ""}<div class="meta2">${esc(u.email)}</div></td><td>${ago(u.last_seen)}</td><td>${ago(u.since)}</td><td class="num">${u.sessions}</td><td class="hl small">${esc((u.user_agent || "").slice(0, 70))}</td></tr>`).join("") || '<tr><td colspan="5" class="muted">Nobody is signed in right now.</td></tr>';
-    const users = A.users.map((u) => `<tr><td class="sym"><span class="st-dot ${u.online ? "up" : "none"}"></span> <b>${esc(u.name || u.email.split("@")[0])}</b><div class="meta2">${esc(u.email)}</div></td><td>${u.online ? '<span class="up">online</span>' : "offline"}</td><td>${ago(u.last_login)}</td><td class="num">${u.tickers}</td><td>${u.accepted_disclaimer_at ? "yes" : "no"}</td><td>${ago(u.created)}</td></tr>`).join("");
+    const users = A.users.map((u) => `<tr><td class="sym"><span class="st-dot ${u.online ? "up" : "none"}"></span> <b>${esc(u.name || u.email.split("@")[0])}</b><div class="meta2">${esc(u.email)}</div></td><td>${u.online ? '<span class="up">online</span>' : "offline"}</td><td>${ago(u.last_login)}</td><td class="num">${u.tickers}</td><td>${u.accepted_disclaimer_at ? "yes" : "no"}</td><td>${ago(u.created)}</td><td>${u.has_password ? "set" : u.unconfirmed ? "waiting for email confirmation" : '<span class="muted">none</span>'}</td><td><button type="button" class="btn sm" data-adm-pw="${esc(u.email)}">${u.has_password ? "Email reset link" : "Email set-password link"}</button></td></tr>`).join("");
     const recent = A.recent.map((x) => `<tr><td class="num">${new Date(x.at * 1000).toTimeString().slice(0, 8)}</td><td>${esc(x.email || "n/a")}</td><td><span class="tag ${{ login: "ok", logout: "", link_requested: "acc", watchlist: "acc", analyzed: "warn" }[x.action] || ""}">${pretty(x.action)}</span></td><td class="hl small">${esc(x.detail || "")}</td></tr>`).join("") || '<tr><td colspan="4" class="muted">No activity yet.</td></tr>';
     return `<section class="admin"><h2>Admin dashboard <span class="muted">${esc(A.admin)} · refreshed ${new Date(A.as_of * 1000).toTimeString().slice(0, 8)} · sessions table in market_update.db</span></h2>
       ${ownerDevices()}
@@ -6640,7 +6659,7 @@
       <div class="admin-grid">
         <div class="card"><h3>Logged-in users</h3><div class="tbl-wrap"><table class="tbl"><thead><tr><th>User</th><th>Last seen</th><th>Signed in</th><th>Sessions</th><th>Browser</th></tr></thead><tbody>${online}</tbody></table></div></div>
         <div class="card"><h3>Recent activity</h3><div class="tbl-wrap"><table class="tbl"><thead><tr><th>Time</th><th>Who</th><th>Action</th><th>Detail</th></tr></thead><tbody>${recent}</tbody></table></div></div>
-        <div class="card wide"><h3>All accounts</h3><div class="tbl-wrap"><table class="tbl"><thead><tr><th>User</th><th>Status</th><th>Last login</th><th>Tickers</th><th>Disclaimer</th><th>Created</th></tr></thead><tbody>${users}</tbody></table></div></div>
+        <div class="card wide"><h3>All accounts</h3><div class="tbl-wrap"><table class="tbl"><thead><tr><th>User</th><th>Status</th><th>Last login</th><th>Tickers</th><th>Disclaimer</th><th>Created</th><th>Password</th><th>Reset</th></tr></thead><tbody>${users}</tbody></table></div></div>
       </div></section>`;
   }
   function subTabs(v) { return `<div class="tabs subtabs">${SUBTABS[v].map(([k, l]) => `<button class="tab ${subTab[v] === k ? "active" : ""}" data-sub="${v}:${k}">${l}</button>`).join("")}</div>`; }

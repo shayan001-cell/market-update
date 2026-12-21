@@ -5217,3 +5217,11 @@ html[data-season="autumn"] { --season-glow: #FF8A3D; }
 .lp .lp-btn:not(.ghost) i { background: color-mix(in srgb, var(--p-ember-950) 14%, transparent); }
 .lp-hero h1 em { background: none; -webkit-background-clip: border-box; background-clip: border-box; color: var(--brand-text); }
 .lp :is(a, button):focus-visible { outline: 2px solid var(--brand-text); outline-offset: 3px; }
+
+/* ---- small confirmation in the corner (password created, link emailed) ------------------------------------ */
+.ov-toast { position: fixed; right: var(--ds-space-5); bottom: var(--ds-space-5); z-index: 300; display: grid; grid-template-columns: 1fr auto; gap: 2px var(--ds-space-3); max-width: min(380px, calc(100vw - 32px)); padding: var(--ds-space-4); background: var(--surface); border: 1px solid var(--up); border-radius: var(--ds-radius-inner); box-shadow: var(--ds-shadow-pop); opacity: 0; transform: translateY(8px); pointer-events: none; transition: opacity var(--ds-motion-base) var(--ds-motion-ease), transform var(--ds-motion-base) var(--ds-motion-ease); }
+.ov-toast.on { opacity: 1; transform: none; pointer-events: auto; }
+.ov-toast b { font-size: 15px; font-weight: 650; color: var(--text); } .ov-toast span { grid-column: 1; font-size: var(--ds-text-sm); line-height: 1.5; color: var(--text-2); overflow-wrap: anywhere; }
+.ov-toast button { grid-column: 2; grid-row: 1 / span 2; align-self: start; width: var(--ds-control-sm); height: var(--ds-control-sm); border: 0; border-radius: var(--ds-radius-control); background: none; color: var(--muted); font-size: 18px; cursor: pointer; } .ov-toast button:hover { background: var(--surface-2); color: var(--text); }
+@media (max-width: 700px) { .ov-toast { right: 16px; left: 16px; bottom: 84px; max-width: none; } }
+@media (prefers-reduced-motion: reduce) { .ov-toast { transition: none; transform: none; } }

@@ -1178,9 +1178,10 @@ async def auth_request(request: Request, payload: dict[str, Any] = Body(...)) ->
         raise HTTPException(status_code=400, detail="tick the box to confirm OneView is for information and entertainment only")
     db.record_agreement(email, config.TERMS_VERSION, _client_ip(request), request.headers.get("user-agent", ""))
     owner = email in config.ADMIN_EMAILS
-    if not owner and db.credential(email):
-        # An account with a password is no longer open to email-only sign-in: that is the point of the password.
-        raise HTTPException(status_code=409, detail="This account has a password. Sign in with your email and password.")
+    if not owner:
+        # Members sign in with their email and password. Email-only sign-in ended on 2026-12-21.
+        raise HTTPException(status_code=409, detail="This account has a password. Sign in with your email and password." if db.credential(email)
+                            else "Email-only sign-in has ended. Choose Create account and set a password for this email.")
     if owner and _on_this_mac(request) and _local_admin_enabled():
         # The owner at this machine's own keyboard: no emailed link (the mail service has been refusing them).
         # From the public address the link is still required, so nobody outside can become admin this way.
@@ -1260,7 +1261,7 @@ def _throttled(bucket: dict[str, list[float]], key: str, limit: int, window_s: i
     return len(hits) >= limit
 
 
-def _start_session(request: Request, email: str, how: str, verified: bool = False) -> JSONResponse:
+def _start_session(request: Request, email: str, how: str, verified: bool = False, extra: dict[str, Any] | None = None) -> JSONResponse:
     """Open a session for `email` and answer in the same shape as the email-only sign-in, so the page has one path."""
     u = db.ensure_user(email)
     db.touch_login(email)
@@ -1272,9 +1273,79 @@ def _start_session(request: Request, email: str, how: str, verified: bool = Fals
     db.log_activity(email, how, f"ip {_client_ip(request)} · {ua[:150]}")
     cookie = _sign(f"{email}|{time.time() + SESSION_DAYS * 86400}")
     db.open_session(cookie, email, SESSION_DAYS * 86400, ua, verified=verified)
-    resp = JSONResponse({"status": "instant", "token": cookie, "email": email}, headers={"Cache-Control": "no-store"})
+    resp = JSONResponse({"status": "instant", "token": cookie, "email": email, **(extra or {})}, headers={"Cache-Control": "no-store"})
     resp.set_cookie(SESSION_COOKIE, cookie, max_age=SESSION_DAYS * 86400, httponly=True, samesite="lax", secure=_https(request))
     return resp
+
+
+VERIFY_HOURS = 24
+
+
+async def _send_verify_link(email: str) -> tuple[bool, str]:
+    """Mail the one-time link that confirms a new account's email. It opens on this server, so it works from any copy of the page."""
+    token = "ev_" + secrets.token_urlsafe(32)
+    db.create_token(token, email, VERIFY_HOURS * 3600)
+    link = f"{_api_root()}/auth/confirm?t={token}"
+    sent = False
+    try:
+        if mail.status()["configured"]:
+            subject, text, html = mail.verify_email(link, VERIFY_HOURS, email)
+            await asyncio.to_thread(mail.send, email, subject, text, html)
+            sent = True
+    except Exception as e:  # noqa: BLE001
+        log.warning("confirmation email failed for %s: %s", email, e)
+    return sent, link
+
+
+def _confirm_page(title: str, text: str, ok: bool) -> HTMLResponse:
+    site = os.environ.get("MU_SITE_URL", "").rstrip("/") or config.PUBLIC_URL
+    btn = f'<a href="{site}/?signin=1{"&confirmed=1" if ok else ""}" style="display:inline-block;margin-top:24px;background:#FF7A2F;color:#1A0C03;text-decoration:none;font-weight:700;font-size:16px;padding:14px 30px;border-radius:10px">Sign in to OneView</a>'
+    return HTMLResponse(f"""<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>OneView</title></head>
+<body style="margin:0;min-height:100vh;display:grid;place-items:center;background:#09090B;font-family:-apple-system,'Segoe UI',Helvetica,Arial,sans-serif;color:#F5F5F7">
+<main style="max-width:440px;margin:24px;padding:32px;background:#121216;border:1px solid #26262E;border-radius:16px">
+<img src="/static/brand/oneview-logo.png?v=6" width="140" alt="OneView" style="display:block;height:auto">
+<h1 style="margin:24px 0 8px;font-size:26px;line-height:1.2">{title}</h1><p style="margin:0;font-size:16px;line-height:1.6;color:#CFCFD6">{text}</p>{btn}</main></body></html>""",
+                        status_code=200 if ok else 400, headers={"Cache-Control": "no-store", "Referrer-Policy": "no-referrer"})
+
+
+@app.get("/auth/confirm")
+async def auth_confirm(request: Request, t: str = "") -> HTMLResponse:
+    """The link in the confirmation email. Confirms the address, sends the welcome email, and points at the sign-in screen."""
+    rec = None
+    if t.startswith("ev_"):
+        with db.connect() as con:
+            row = con.execute("SELECT * FROM signin_tokens WHERE token = ?", (t,)).fetchone()
+        rec = dict(row) if row else None
+    cred = db.credential(rec["email"]) if rec else None
+    if rec and cred and cred.get("verified") and rec.get("used_at"):
+        return _confirm_page("Your email is already confirmed", "Sign in with your email and password.", True)
+    if not rec or not cred or rec.get("used_at") or rec["expires"] < time.time():
+        return _confirm_page("This link has expired", "Sign in with your email and password and we send you a fresh confirmation link.", False)
+    db.consume_token(t)
+    email = rec["email"]
+    db.ensure_user(email)
+    db.mark_email_verified(email)
+    db.log_activity(email, "email_confirmed", f"ip {_client_ip(request)}")
+    _bg(_send_welcome(email))
+    return _confirm_page("Email confirmed", "Your OneView account is ready. Sign in with your email and the password you chose. A welcome email is on its way.", True)
+
+
+async def _send_pw_link(request: Request, email: str, new: bool) -> tuple[bool, str]:
+    """Make a one-time password link for `email` and mail it. Returns (mailed, link)."""
+    token = "pw_" + secrets.token_urlsafe(32)
+    db.create_token(token, email, RESET_MINUTES * 60)
+    site = os.environ.get("MU_SITE_URL", "").rstrip("/")
+    base = site or (os.environ.get("MU_PUBLIC_URL") or _public_url(request)).rstrip("/")
+    link = f"{base}/?reset=1#rt={token}"
+    sent = False
+    try:
+        if mail.status()["configured"]:
+            subject, text, html = mail.reset_email(link, RESET_MINUTES, email, new=new)
+            await asyncio.to_thread(mail.send, email, subject, text, html)
+            sent = True
+    except Exception as e:  # noqa: BLE001
+        log.warning("password link email failed for %s: %s", email, e)
+    return sent, link
 
 
 _bg_tasks: set = set()
@@ -1316,28 +1387,47 @@ async def auth_register(request: Request, payload: dict[str, Any] = Body(...)) -
     if payload.get("agreed") is not True:
         raise HTTPException(status_code=400, detail="Tick the box to confirm OneView is for information and entertainment only.")
     if email in config.ADMIN_EMAILS:
-        raise HTTPException(status_code=403, detail="This address signs in with its verified email link, not a password.")
+        # The owner's address can open the admin tools, so it is confirmed by email before it gets a password.
+        if db.credential(email):
+            raise HTTPException(status_code=409, detail="That email already has a password. Sign in, or use Forgot password.")
+        out: dict[str, Any] = {"status": "confirm", "minutes": RESET_MINUTES, "mail": False}
+        if not db.recent_token_for(email, 60):
+            sent, link = await _send_pw_link(request, email, new=True)
+            out["mail"] = sent
+            if not sent and _on_this_mac(request):
+                out["dev_link"] = link
+        else:
+            out["mail"] = bool(mail.status()["configured"])
+        return JSONResponse(out, headers={"Cache-Control": "no-store"})
     problem = _pw_problem(password, email, username)
     if problem:
         raise HTTPException(status_code=400, detail=problem)
     ip = _client_ip(request)
     if _throttled(_register_hits, ip, REGISTER_PER_IP_HOUR, 3600):
         raise HTTPException(status_code=429, detail="Too many new accounts from this network. Try again in an hour.")
-    if db.credential(email):
+    existing = db.credential(email)
+    if existing and existing.get("verified"):
         raise HTTPException(status_code=409, detail="That email already has a password. Sign in, or use Forgot password.")
-    if username and db.username_taken(username):
+    if username and db.username_taken(username, but_email=email):
         raise HTTPException(status_code=409, detail="That User ID is taken. Try another one.")
     _register_hits[ip].append(time.time())
     salt = secrets.token_bytes(16)
     digest = await asyncio.to_thread(_pw_hash, password, salt)
     db.ensure_user(email)
-    db.set_credential(email, username or email, digest, salt.hex())   # no User ID chosen: the email is the sign-in name
+    confirm = bool(mail.status()["configured"])       # with no mail service (a local copy) there is no link to send, so the account opens at once
+    # Not confirmed yet: the password does nothing until the emailed link is opened, and a new sign-up for the same address replaces it.
+    db.set_credential(email, username or email, digest, salt.hex(), verified=not confirm)   # no User ID chosen: the email is the sign-in name
     if not db.ensure_user(email).get("name"):
         db.set_name(email, username or email.split("@")[0][:40])
     db.record_agreement(email, config.TERMS_VERSION, ip, request.headers.get("user-agent", ""))
-    log.info("password account created: %s (%s) from %s", username or "-", email, ip)
-    _bg(_send_welcome(email))
-    return _start_session(request, email, "register_password")
+    log.info("password account created: %s (%s) from %s%s", username or "-", email, ip, " · waiting for email confirmation" if confirm else "")
+    if not confirm:
+        return _start_session(request, email, "register_password", extra={"created": True, "welcome": False})
+    with db.connect() as con:      # links from an earlier sign-up for this address die here, so an old link can never confirm a newer password
+        con.execute("DELETE FROM signin_tokens WHERE email = ? AND token LIKE 'ev\\_%' ESCAPE '\\'", (email,))
+    sent, _link = await _send_verify_link(email)
+    db.log_activity(email, "email_confirmation_sent" if sent else "email_confirmation_failed", f"ip {ip}")
+    return JSONResponse({"status": "verify", "email": email, "mail": sent, "hours": VERIFY_HOURS}, headers={"Cache-Control": "no-store"})
 
 
 @app.post("/api/auth/login")
@@ -1354,15 +1444,23 @@ async def auth_login(request: Request, payload: dict[str, Any] = Body(...)) -> J
     cred = db.credential(login)
     salt = bytes.fromhex(cred["pw_salt"]) if cred else _DUMMY_SALT          # hash either way, so a missing account takes as long as a wrong password
     digest = await asyncio.to_thread(_pw_hash, password, salt)
-    if not cred or not hmac.compare_digest(digest, cred["pw_hash"]) or cred["email"] in config.ADMIN_EMAILS:
+    if not cred or not hmac.compare_digest(digest, cred["pw_hash"]):
         now = time.time()
         _login_fails["ip:" + ip].append(now)
         _login_fails["id:" + login.lower()].append(now)
         db.log_activity(cred["email"] if cred else None, "login_failed", f"ip {ip}")
         raise bad
     _login_fails.pop("id:" + login.lower(), None)
+    if not cred.get("verified"):
+        # The password is right but the email was never confirmed: send the link again and keep the door shut.
+        sent = True
+        if not db.recent_token_for(cred["email"], 60):
+            sent, _link = await _send_verify_link(cred["email"])
+        raise HTTPException(status_code=403, detail=f"Confirm your email first. We sent a link to {cred['email']}. Open it, then sign in." if sent
+                            else "Confirm your email first. The confirmation email could not be sent right now. Try again in a few minutes.")
     db.record_agreement(cred["email"], config.TERMS_VERSION, ip, request.headers.get("user-agent", ""))
-    return _start_session(request, cred["email"], "login_password")
+    # An owner password only ever comes from the emailed link (register and reset both go through it), so it proves the inbox.
+    return _start_session(request, cred["email"], "login_password", verified=cred["email"] in config.ADMIN_EMAILS)
 
 
 @app.post("/api/auth/forgot")
@@ -1375,21 +1473,10 @@ async def auth_forgot(request: Request, payload: dict[str, Any] = Body(...)) -> 
         return JSONResponse(out, headers={"Cache-Control": "no-store"})
     _register_hits["fg:" + ip].append(time.time())
     cred = db.credential(login)
-    if cred and cred["email"] not in config.ADMIN_EMAILS and not db.recent_token_for(cred["email"], 60):
-        token = "pw_" + secrets.token_urlsafe(32)
-        db.create_token(token, cred["email"], RESET_MINUTES * 60)
-        db.log_activity(cred["email"], "password_reset_requested", f"ip {ip}")
-        site = os.environ.get("MU_SITE_URL", "").rstrip("/")
-        base = site or (os.environ.get("MU_PUBLIC_URL") or _public_url(request)).rstrip("/")
-        link = f"{base}/?reset=1#rt={token}"
-        sent = False
-        try:
-            if mail.status()["configured"]:
-                subject, text, html = mail.reset_email(link, RESET_MINUTES, cred["username"])
-                await asyncio.to_thread(mail.send, cred["email"], subject, text, html)
-                sent = True
-        except Exception as e:  # noqa: BLE001
-            log.warning("reset email failed for %s: %s", cred["email"], e)
+    target = cred["email"] if cred else (login.lower() if login.lower() in config.ADMIN_EMAILS else None)   # the owner can set a first password this way
+    if target and not db.recent_token_for(target, 60):
+        db.log_activity(target, "password_reset_requested", f"ip {ip}")
+        sent, link = await _send_pw_link(request, target, new=not cred)
         if not sent and _on_this_mac(request):
             out["dev_link"] = link              # only ever shown to a browser on this machine
     return JSONResponse(out, headers={"Cache-Control": "no-store"})
@@ -1410,19 +1497,27 @@ async def auth_reset(request: Request, payload: dict[str, Any] = Body(...)) -> J
     if not rec or rec.get("used_at") or rec["expires"] < time.time():
         _login_fails["rs:" + ip].append(time.time())
         raise HTTPException(status_code=400, detail="This reset link has expired or was already used. Ask for a new one.")
-    cred = db.credential(rec["email"])
-    if not cred:
-        raise HTTPException(status_code=400, detail="This reset link is not valid. Ask for a new one.")
-    problem = _pw_problem(password, cred["email"], cred["username"])
+    email = rec["email"]
+    cred = db.credential(email)
+    problem = _pw_problem(password, email, cred["username"] if cred else email)
     if problem:
         raise HTTPException(status_code=400, detail=problem)        # the link is kept, so the member can try a better password
     db.consume_token(token)
     salt = secrets.token_bytes(16)
-    db.set_password(cred["email"], await asyncio.to_thread(_pw_hash, password, salt), salt.hex())
-    db.close_sessions(cred["email"])                                 # every device signs in again with the new password
-    db.log_activity(cred["email"], "password_reset", f"ip {ip}")
+    digest = await asyncio.to_thread(_pw_hash, password, salt)
+    if cred:
+        db.set_password(email, digest, salt.hex())
+        db.close_sessions(email)                                     # every device signs in again with the new password
+        db.log_activity(email, "password_reset", f"ip {ip}")
+    else:                                                            # first password for this address (the owner, or a link the admin sent)
+        db.ensure_user(email)
+        db.set_credential(email, email, digest, salt.hex(), verified=True)
+        db.close_sessions(email)
+        db.log_activity(email, "password_created", f"ip {ip}")
+        _bg(_send_welcome(email))
     # The link reached the account's inbox, so this session counts as email-verified.
-    return _start_session(request, cred["email"], "login_after_reset", verified=True)
+    return _start_session(request, email, "login_after_reset", verified=True,
+                          extra={"created": not cred, "changed": bool(cred), "welcome": bool(not cred and mail.status()["configured"])})
 
 
 @app.get("/api/auth/username-free")
@@ -1595,6 +1690,24 @@ async def api_admin_overview(request: Request) -> JSONResponse:
     ov["build"] = {"build_id": (state["report"] or {}).get("build_id"), "generated_at": (state["report"] or {}).get("generated_at"), "builds": state["builds"], "building": state["building"]}
     ov["adhoc_cached"] = len(state["adhoc"])
     return JSONResponse(ov, headers={"Cache-Control": "no-store"})
+
+
+@app.post("/api/admin/password-link")
+async def api_admin_password_link(request: Request, payload: dict[str, Any] = Body(...)) -> JSONResponse:
+    """The owner sends a member a one-time link to reset their password, or to set a first one. The owner never sees or sets the password."""
+    admin = _require_admin(request)
+    email = str(payload.get("email", "")).strip().lower()
+    with db.connect() as con:
+        known = con.execute("SELECT 1 FROM users WHERE email = ?", (email,)).fetchone()
+    if not known:
+        raise HTTPException(status_code=404, detail="No account with that email.")
+    has = bool(db.credential(email))
+    sent, link = await _send_pw_link(request, email, new=not has)
+    db.log_activity(email, "password_link_sent_by_admin", admin)
+    out: dict[str, Any] = {"status": "ok", "sent": sent, "has_password": has, "minutes": RESET_MINUTES}
+    if not sent and _on_this_mac(request):
+        out["dev_link"] = link
+    return JSONResponse(out, headers={"Cache-Control": "no-store"})
 
 
 @app.get("/api/auth/status")

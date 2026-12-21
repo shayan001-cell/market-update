@@ -158,6 +158,10 @@ DEFAULT_LIST = "My watchlist"
 
 
 def _migrate(con: sqlite3.Connection) -> None:
+    ccols = {r[1] for r in con.execute("PRAGMA table_info(credentials)")}
+    if ccols and "verified" not in ccols:      # when the email was confirmed through an emailed link; NULL = not yet
+        con.execute("ALTER TABLE credentials ADD COLUMN verified REAL")
+        con.execute("UPDATE credentials SET verified = created")      # accounts from before confirmation existed stay usable
     scols = {r[1] for r in con.execute("PRAGMA table_info(sessions)")}
     if "verified" not in scols:
         con.execute("ALTER TABLE sessions ADD COLUMN verified INTEGER NOT NULL DEFAULT 1")
@@ -253,7 +257,11 @@ def admin_overview() -> dict[str, Any]:
         active_sessions = con.execute("SELECT COUNT(*) FROM sessions WHERE logged_in = 1 AND expires > ?", (now,)).fetchone()[0]
         users = [dict(r) for r in con.execute("SELECT email, name, created, last_login, accepted_disclaimer_at FROM users ORDER BY last_login DESC NULLS LAST")]
         wl = {r["email"]: r["n"] for r in con.execute("SELECT email, COUNT(*) AS n FROM watchlist GROUP BY email")}
+        has_pw = {r["email"] for r in con.execute("SELECT email FROM credentials WHERE verified IS NOT NULL")}
+        pending = {r["email"] for r in con.execute("SELECT email FROM credentials WHERE verified IS NULL")}
         for u in users:
+            u["has_password"] = u["email"] in has_pw
+            u["unconfirmed"] = u["email"] in pending
             u["tickers"] = wl.get(u["email"], 0)
             u["online"] = any(l["email"] == u["email"] for l in live)
         traffic = {r["minute"]: (r["requests"], r["pages"]) for r in con.execute("SELECT * FROM traffic WHERE minute > ?", (minute - 180,))}
@@ -284,17 +292,23 @@ def username_taken(username: str, but_email: str | None = None) -> bool:
         return bool(row) and row["email"] != (but_email or "")
 
 
-def set_credential(email: str, username: str, pw_hash: str, pw_salt: str) -> None:
+def set_credential(email: str, username: str, pw_hash: str, pw_salt: str, verified: bool = True) -> None:
+    """Store a password for `email`. `verified` False = the email still has to be confirmed through the emailed link."""
     now = time.time()
     with connect() as con:
-        con.execute("INSERT INTO credentials(email, username, pw_hash, pw_salt, created, updated) VALUES (?, ?, ?, ?, ?, ?) "
-                    "ON CONFLICT(email) DO UPDATE SET username = excluded.username, pw_hash = excluded.pw_hash, pw_salt = excluded.pw_salt, updated = excluded.updated",
-                    (email, username, pw_hash, pw_salt, now, now))
+        con.execute("INSERT INTO credentials(email, username, pw_hash, pw_salt, created, updated, verified) VALUES (?, ?, ?, ?, ?, ?, ?) "
+                    "ON CONFLICT(email) DO UPDATE SET username = excluded.username, pw_hash = excluded.pw_hash, pw_salt = excluded.pw_salt, updated = excluded.updated, verified = excluded.verified",
+                    (email, username, pw_hash, pw_salt, now, now, now if verified else None))
+
+
+def mark_email_verified(email: str) -> None:
+    with connect() as con:
+        con.execute("UPDATE credentials SET verified = COALESCE(verified, ?) WHERE email = ?", (time.time(), email))
 
 
 def set_password(email: str, pw_hash: str, pw_salt: str) -> None:
     with connect() as con:
-        con.execute("UPDATE credentials SET pw_hash = ?, pw_salt = ?, updated = ? WHERE email = ?", (pw_hash, pw_salt, time.time(), email))
+        con.execute("UPDATE credentials SET pw_hash = ?, pw_salt = ?, updated = ?, verified = COALESCE(verified, ?) WHERE email = ?", (pw_hash, pw_salt, time.time(), time.time(), email))   # only reached through an emailed link
 
 
 def close_sessions(email: str) -> None:
