@@ -49,7 +49,7 @@
   img.wlogo{background:#10151e !important;}
   /* desktop: one header row, so the board keeps its height */
   @media(min-width:1081px){header .brk,header .ttl{display:none;} header .ttl+.spacer{display:none;} header .state{order:8;} header .clock{order:9;} header.top{gap:12px;}}
-  @media(min-width:1081px) and (max-width:1699px){.appnav a{padding:8px 10px;} .appnav a:not(.on) svg{display:none;} header .state{display:none;}}
+  @media(min-width:1081px) and (max-width:1699px){.appnav a{padding:8px 8px;font-size:13px;} .appnav a:not(.on) svg{display:none;} header .state{display:none;}}
   /* the same menu bar as the rest of OneView */
   .appnav{display:flex;align-items:center;gap:2px;padding:5px;border-radius:22px;border:1px solid rgba(255,255,255,.08);
     background:linear-gradient(rgba(23,23,28,.92),rgba(18,18,22,.92));box-shadow:inset 0 1px 0 rgba(255,255,255,.06),0 10px 30px -18px rgba(0,0,0,.9);}
@@ -181,6 +181,8 @@
     header.top .brk{display:block !important;flex-basis:100%;height:0;order:19;}
     .appnav a svg{width:21px;height:21px;} .appnav a i{display:none;} .appnav a b{display:inline;} .appnav a.on::after{display:none;}
   }
+  @media(max-width:420px){.appnav{gap:0;padding-left:3px;padding-right:3px;} .appnav a{font-size:11px !important;letter-spacing:-.03em;padding-left:0 !important;padding-right:0 !important;}}
+  @media(min-width:1081px) and (max-width:1560px){.appnav a i{display:none;} .appnav a b{display:inline;}}   /* eight places: short names keep the header on one row */
   /* ---- status strip ---- */
   .strip{display:flex;align-items:center;gap:22px;padding:7px 20px;border-bottom:1px solid var(--ob-line);
     font-family:"Geist Mono",monospace;font-size:11px;letter-spacing:.6px;flex-wrap:wrap;
@@ -507,7 +509,7 @@
 <div class="wrap">
   <header class="top">
     <a class="brand" href="/" aria-label="OneView"><img src="/static/brand/oneview-logo.png?v=6" width="132" height="40" alt="OneView"></a>
-    <nav class="appnav" aria-label="OneView"><a class="" data-nav="home" href="/#view=home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11.5 12 4l9 7.5"/><path d="M5.5 10.5V20h13v-9.5"/><path d="M10 20v-5h4v5"/></svg><span><i>Overview</i><b>Home</b></span></a><a class="" data-nav="dayzone" href="/#view=dayzone"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4v16h16"/><path d="M8 15v-4M12 15V7M16 15v-6"/><path d="M7 11h2M11 7h2M15 9h2"/></svg><span>Day <i>Trader </i>Zone</span></a><a class="on" aria-current="page" href="/order-blocks"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="12" width="4" height="8" rx="1"/><rect x="10" y="6" width="4" height="14" rx="1"/><rect x="17" y="3" width="4" height="17" rx="1"/></svg><span><i>Order </i>Blocks</span></a><a class="" data-nav="liveview" href="/#view=liveview"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h4l2.5-6 4 12 2.5-6H21"/></svg><span>Live</span></a><a class="" data-nav="watch" href="/#view=watch"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5 14.6 9l6 .6-4.5 4 1.4 5.9L12 16.4 6.5 19.5 7.9 13.6l-4.5-4 6-.6z"/></svg><span>Watch<i>list</i></span></a><a class="" data-nav="theme" href="/#view=theme"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19h16"/><path d="M5 15l4-4 3 3 6-7"/><path d="M15 7h3v3"/></svg><span>Markets</span></a><a class="" data-nav="smart" href="/#view=smart"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6"/><path d="m15 15 5 5"/><path d="M8 11.5 10 9.5l1.5 1.5L13 9"/></svg><span>Research</span></a></nav>
+    <nav class="appnav" aria-label="OneView"><a class="" data-nav="home" href="/#view=home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11.5 12 4l9 7.5"/><path d="M5.5 10.5V20h13v-9.5"/><path d="M10 20v-5h4v5"/></svg><span><i>Overview</i><b>Home</b></span></a><a class="" data-nav="dayzone" href="/#view=dayzone"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4v16h16"/><path d="M8 15v-4M12 15V7M16 15v-6"/><path d="M7 11h2M11 7h2M15 9h2"/></svg><span>Day <i>Trader </i>Zone</span></a><a class="on" aria-current="page" href="/order-blocks"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="12" width="4" height="8" rx="1"/><rect x="10" y="6" width="4" height="14" rx="1"/><rect x="17" y="3" width="4" height="17" rx="1"/></svg><span><i>Order </i>Blocks</span></a><a class="" data-nav="liveview" href="/#view=liveview"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h4l2.5-6 4 12 2.5-6H21"/></svg><span>Live</span></a><a class="" data-nav="crypto" href="/crypto-flux"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 7.5h3.8a2.2 2.2 0 0 1 0 4.5H9.5zM9.5 12h4.4a2.25 2.25 0 0 1 0 4.5H9.5zM9.5 7.5v9M11.2 6v1.5M11.2 16.5V18"/></svg><span>Crypto<i> Flux</i></span></a><a class="" data-nav="watch" href="/#view=watch"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5 14.6 9l6 .6-4.5 4 1.4 5.9L12 16.4 6.5 19.5 7.9 13.6l-4.5-4 6-.6z"/></svg><span>Watch<i>list</i></span></a><a class="" data-nav="theme" href="/#view=theme"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19h16"/><path d="M5 15l4-4 3 3 6-7"/><path d="M15 7h3v3"/></svg><span>Markets</span></a><a class="" data-nav="smart" href="/#view=smart"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6"/><path d="m15 15 5 5"/><path d="M8 11.5 10 9.5l1.5 1.5L13 9"/></svg><span>Research</span></a></nav>
     <div class="spacer"></div>
     <span class="state" id="state">—</span>
     <span class="clock mono" id="clock">—:—</span>
@@ -579,7 +581,7 @@ try { const m = location.hash.match(/[#&]st=([A-Za-z0-9_\-.|=%]+)/);
   else TOKEN = sessionStorage.getItem("mu-token"); } catch (e) {}
 const AUTH = () => (TOKEN ? { credentials: "same-origin", headers: { Authorization: "Bearer " + TOKEN } } : { credentials: "same-origin" });
 let BACK = ""; try { BACK = sessionStorage.getItem("mu-back") || ""; } catch (e) {}
-addEventListener("DOMContentLoaded", () => document.querySelectorAll(".appnav a[data-nav]").forEach((el) => { el.href = (/^https?:\/\//.test(BACK) ? BACK : "/") + "#view=" + el.dataset.nav; }));
+addEventListener("DOMContentLoaded", () => document.querySelectorAll(".appnav a[data-nav]").forEach((el) => { el.href = el.dataset.nav === "crypto" ? "/crypto-flux" : (/^https?:\/\//.test(BACK) ? BACK : "/") + "#view=" + el.dataset.nav; }));
 try { const back = /^https?:\/\//.test(BACK) ? BACK : (BACK = ""); if (back) addEventListener("DOMContentLoaded", () => document.querySelectorAll("a.back, a.brand").forEach((el) => { el.href = back; })); } catch (e) {}
 const LOGO_TONE = {};
 document.addEventListener("load", (e) => { const im = e.target; if (!im || im.tagName !== "IMG" || !/image-stock/.test(im.src || "")) return;
