@@ -167,8 +167,8 @@
   const tvLink = (t) => `https://www.tradingview.com/chart/?symbol=${encodeURIComponent(t.replace("-", "."))}`;
   let charts = [];
   let firstRender = true;
-  const VIEWS = [["home", "Overview", "1"], ["live", "Intraday", ""], ["liveview", "Intraday view", ""], ["charts", "Charts", ""], ["dayzone", "Day Trader Zone", ""], ["gex", "Gamma map", ""], ["crypto", "Crypto Flux", ""], ["watch", "Watchlist", "2"], ["map", "Company map", ""], ["scan", "Scanner", "3"], ["stock", "Stocks", "4"], ["theme", "Themes", "5"], ["smart", "Filings & flow", "6"], ["macro", "Market context", "7"], ["admin", "Admin", "8"], ["record", "Track record", "9"], ["earnings", "Earnings", ""], ["xray", "Tipster X-ray", ""], ["bigbets", "Big money bets", ""], ["check", "Intraday check", ""], ["desk", "Trading desk", ""], ["guide", "Guide", "0"]];
-  const PAGE_TITLES = { home: "Your market overview", live: "Live · Intraday", liveview: "Live · Intraday view", charts: "Live · Charts", dayzone: "Day Trader Zone", gex: "Gamma map", crypto: "Crypto Flux", watch: "Your watchlist", map: "Company map", scan: "Scanner", stock: "Stocks", theme: "Themes", smart: "Filings and flow", macro: "Market context", admin: "Admin", record: "Track record", earnings: "Earnings calendar", xray: "Tipster X-ray", bigbets: "Big money bets", check: "Intraday check", desk: "Trading desk", guide: "How to use OneView" };
+  const VIEWS = [["home", "Overview", "1"], ["live", "Intraday", ""], ["liveview", "Intraday view", ""], ["charts", "Charts", ""], ["dayzone", "Day Trader Zone", ""], ["gex", "Gamma map", ""], ["crypto", "Crypto", ""], ["watch", "Watchlist", "2"], ["map", "Company map", ""], ["scan", "Scanner", "3"], ["stock", "Stocks", "4"], ["theme", "Themes", "5"], ["smart", "Filings & flow", "6"], ["macro", "Market context", "7"], ["admin", "Admin", "8"], ["record", "Track record", "9"], ["earnings", "Earnings", ""], ["xray", "Tipster X-ray", ""], ["bigbets", "Big money bets", ""], ["check", "Intraday check", ""], ["desk", "Trading desk", ""], ["guide", "Guide", "0"]];
+  const PAGE_TITLES = { home: "Your market overview", live: "Live · Intraday", liveview: "Live · Intraday view", charts: "Live · Charts", dayzone: "Day Trader Zone", gex: "Gamma map", crypto: "OneView Crypto", watch: "Your watchlist", map: "Company map", scan: "Scanner", stock: "Stocks", theme: "Themes", smart: "Filings and flow", macro: "Market context", admin: "Admin", record: "Track record", earnings: "Earnings calendar", xray: "Tipster X-ray", bigbets: "Big money bets", check: "Intraday check", desk: "Trading desk", guide: "How to use OneView" };
   // analysis timeframe: changes which read leads on the overview, the watchlist and the stocks table
   let horizon = "swing"; try { horizon = localStorage.getItem("mu-horizon") || "swing"; } catch (e) {}
   const HORIZONS = [["day", "Day", "Day trading: today's price and volume"], ["swing", "Swing", "Swing trading: the next one to ten sessions"], ["long", "Long term", "Long-term investing: the business and the primary trend"]];
@@ -4194,7 +4194,7 @@
   async function hourlyTick() {
     const el = $("#refresh-count"); if (!nextRefreshAt) scheduleHourly();
     const left = Math.max(0, nextRefreshAt - Date.now());
-    if (el) { const ms = marketStateNow(); el.textContent = currentView === "crypto" ? "Crypto trades 24/7 and updates every minute" : ms === "open" || ms === "pre" ? "Updates every 10 min while the market is open" : "Updates every 4 h while the market is closed"; el.classList.remove("soon"); }
+    if (el) { const ms = marketStateNow(); el.textContent = currentView === "crypto" ? "Crypto trades 24/7 and streams live" : ms === "open" || ms === "pre" ? "Updates every 10 min while the market is open" : "Updates every 4 h while the market is closed"; el.classList.remove("soon"); }
     if (left > 0) return;
     scheduleHourly();
     if (!STATIC_MODE) { poll(); return; }
@@ -4718,9 +4718,11 @@
   let lastRenderedView = null;
   function renderAll() {
     const r = report;
+    document.documentElement.classList.toggle("cry-on", currentView === "crypto");   // the crypto frame scrolls inside itself; the page behind stays put
     if (currentView === "charts" && lastRenderedView === "charts" && $("#tvw") && $("#tvw").dataset.key === chartKey()) { renderNav(); refreshChartsPanel(); return; }   // keep the live chart; refresh the panel only
     if (currentView === "dayzone" && lastRenderedView === "dayzone" && $("#app .dz")) { renderNav(); return; }   // the zone refreshes itself (rerenderDz); a report poll must not rebuild its chart
-    if (currentView === "gex" && lastRenderedView === "gex" && $("#app .gx")) { renderNav(); return; }   // the map refreshes itself (rerenderGx)
+    if (currentView === "gex" && lastRenderedView === "gex" && $("#app .gx")) { renderNav(); return; }
+    if (currentView === "crypto" && lastRenderedView === "crypto" && $("#cry-frame")) { renderNav(); return; }   // the crypto page streams by itself; a report poll must not reload it   // the map refreshes itself (rerenderGx)
     // same view re-render: do not jump to the top. Whatever scrolls (window, main, or a wrapper) keeps its place.
     const scrollers = []; for (let el = $("#app"); el; el = el.parentElement) { if (el.scrollTop > 0) scrollers.push([el, el.scrollTop]); }
     const viewEl = $("#app .view");   // the view pane is the real scroller and is rebuilt on every render
@@ -5895,7 +5897,7 @@
       case "gex": gxFresh = true; return `<div class="view one gx-view">${secGex()}</div>`;
       case "map": setTimeout(() => { mountMap(); if (!mapData && !mapBusy && mapSym) loadMap(mapSym); }, 0); return `<div class="view one cm-view">${secMap()}</div>`;
       case "record": if (!(user && user.role === "admin")) { currentView = "home"; return viewHtml(r); } return `<div class="view one">${secRecord()}</div>`;
-      case "crypto": goFlux(); return `<div class="view one"><section class="card"><p>Opening Crypto Flux…</p></section></div>`;
+      case "crypto": setTimeout(sizeCry, 0); return `<div class="view one cry-embed"><iframe id="cry-frame" title="OneView Crypto" allow="fullscreen" src="${esc((API || "") + "/crypto-flux?embed=1" + (API && authToken ? "#st=" + authToken : ""))}"></iframe></div>`;   // live order flow, inside the app
       case "earnings": return `<div class="view one ea-view">${secEarningsCal()}</div>`;
       case "xray": return `<div class="view one xr-view">${secXray()}</div>`;
       case "bigbets": return `<div class="view one bb-view">${secBigBets()}</div>`;
@@ -6557,15 +6559,14 @@
       </div></section>`;
   }
   function subTabs(v) { return `<div class="tabs subtabs">${SUBTABS[v].map(([k, l]) => `<button class="tab ${subTab[v] === k ? "active" : ""}" data-sub="${v}:${k}">${l}</button>`).join("")}</div>`; }
-  let fluxGoing = false;
-  function goFlux() {                              // the Crypto menu opens Crypto Flux itself; Back returns to Overview, not to a redirect
-    if (fluxGoing) return; fluxGoing = true; setTimeout(() => { fluxGoing = false; }, 4000);
-    currentView = "home"; try { history.replaceState(null, "", "#view=home"); } catch (e) {}
-    location.assign((API || "") + "/crypto-flux" + (API && authToken ? "#st=" + authToken : ""));
+  function sizeCry() {                             // the crypto frame fills what is left of the screen under the header, above the phone tab bar
+    const f = $("#cry-frame"); if (!f) return; const nav = $("#nav"), nb = nav ? nav.getBoundingClientRect() : null;
+    const tabBar = nb && nb.top > innerHeight / 2 && nb.width >= innerWidth - 2 ? innerHeight - nb.top : 0;
+    f.style.height = Math.max(320, Math.floor(innerHeight - f.getBoundingClientRect().top - tabBar)) + "px";
   }
+  addEventListener("resize", sizeCry);
   function switchView(k) {
     if (!VIEWS.some((v) => v[0] === k)) return;
-    if (k === "crypto") { goFlux(); return; }
     if (ADMIN_VIEWS.includes(k) && !(user && user.role === "admin")) return;
     if (k === "dayzone" && !dzOpen()) return;
     if (k === "record") loadRecord();

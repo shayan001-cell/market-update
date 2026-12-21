@@ -1,10 +1,12 @@
-# Crypto Flux
+# OneView Crypto
 
-Real-time order flow intelligence inside OneView: the live order book, trade flow across five exchanges, a liquidity heatmap, plain-English readings with levels to watch, money-flow threads, whales, liquidations, open interest and news. It uses free public feeds only. No paid plan, API key, exchange account or wallet.
+Real-time order flow intelligence as a view of OneView: the live order book, trade flow across five exchanges, a liquidity heatmap, plain-English readings with levels to watch, money-flow threads, whales, liquidations, open interest and news. It uses free public feeds only. No paid plan, API key, exchange account or wallet.
+
+It was first built under the working name Crypto Flux, which is why the code files and the route are still called `flux`.
 
 ## Start it
 
-Inside OneView (sign-in required), restart the server and choose **Crypto Flux** in the menu. It opens `/crypto-flux` directly; an old `#view=crypto` link lands there too.
+Inside OneView (sign-in required), restart the server and choose **Crypto** in the menu. The page loads inside the app, under the OneView header and menu, in OneView's colours and type. The same page also answers on its own at `/crypto-flux`.
 
 ```bash
 launchctl kickstart -k gui/$(id -u)/com.oneview.server
@@ -23,6 +25,19 @@ Tests (fixed fixtures, no network):
 ```
 
 Settings: `FLUX_PORT` changes the development port. `MU_FLUX_BYBIT=0` switches derivatives off. `MU_FLUX_VENUES=0` switches off the Coinbase, Binance and OKX trade feeds. Each panel then says why it is empty.
+
+## What the page shows as pictures
+
+The page leads with graphics and keeps the wording behind a tap:
+
+- **Money flow** is drawn like the Order Blocks flow: every exchange's trading in every coin runs as a rippling line into one flow hub, and from the hub a green stream (buying) and a red stream (selling) run into each coin. Line weight, glow and the number of moving dots follow the USD traded. The hub's ring is the spot buy and sell split. Futures lines are dotted and are left out of the ring and of the streams into the coins. A drawn key sits under it; the full explanation opens from "How to read this".
+- **Live intelligence** opens with a dial (how many signals lean up or down), a buyers-versus-sellers bar and a price ladder of the levels to watch. Where each level comes from is one tap away.
+- **What should you watch** has a bar showing where price sits between support and resistance, and the ten questions are icon tiles that open on tap.
+- Exchanges and news sources carry their site icon, loaded from Google's public icon service with the first letter as the fallback. That request tells Google which exchange or news site icon was asked for, nothing about the member.
+
+## The promo video
+
+`marketing/video/crypto/` holds the one-minute promo: `build.sh` runs the narration (macOS voice), the score and mix, the frame capture of the real page inside the OneView shell, and the encode. `whatsapp-caption.txt` is the text to post with it.
 
 ## Files
 
@@ -104,9 +119,9 @@ Verified live against the development server, in a headless browser at 1920, 144
 - Intelligence table for all three views, signal explanations, story, scenarios, ten questions
 - Thread board: 25 threads, moving dots, hover detail, six time windows
 - Movers, sector rotation, stablecoin supply, news filters and price reaction, whale list and size filter, open interest table, order-block table, track record and candle replay
-- Light and dark theme, saved choices after reload, data-sources panel
+- Saved choices after reload, data-sources panel (the page is dark only, like the rest of OneView)
 - No sideways scrolling and no text under 12 px at any size; no script errors
-- The Crypto menu item, an old `#view=crypto` link and the Order Blocks menu all open Crypto Flux; Back returns to Overview
+- Choosing Crypto in the menu shows the page inside the app at 1440, 820 and 390 pixels wide: the app's header, menu and phone tab bar stay, the page fills the rest, and a background refresh of the app does not reload it
 - The OneView server serves the page and refuses a socket that is not signed in
 - 51 unit tests pass
 
