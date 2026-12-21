@@ -2591,6 +2591,54 @@ async def api_earnings(request: Request, week: int = 0) -> JSONResponse:
     return JSONResponse({"status": "ok", **_earn_cache[week][1]}, headers={"Cache-Control": "no-store"})
 
 
+_crypto_cache: dict[str, Any] = {"ts": 0.0, "data": None}
+_crypto_lock = asyncio.Lock()
+
+
+@app.get("/api/crypto")
+async def api_crypto(request: Request) -> JSONResponse:
+    """The crypto board: major coins, the stocks that move with them, headlines. Rebuilt at most once a minute."""
+    if not _session_email(request):
+        raise HTTPException(status_code=401, detail="sign in first")
+    c = _crypto_cache
+    if not (c["data"] and time.time() - c["ts"] < 60):
+        async with _crypto_lock:
+            if not (c["data"] and time.time() - c["ts"] < 60):
+                from . import crypto as CR
+                try:
+                    c["data"] = await asyncio.to_thread(CR.board)
+                    c["ts"] = time.time()
+                except Exception as e:  # noqa: BLE001
+                    log.exception("crypto board")
+                    if c["data"]:
+                        return JSONResponse({"status": "ok", **c["data"], "stale": True}, headers={"Cache-Control": "no-store"})
+                    return JSONResponse({"status": "error", "detail": str(e)[:160]}, status_code=502)
+    return JSONResponse({"status": "ok", **c["data"]}, headers={"Cache-Control": "no-store"})
+
+
+_crypto_an: dict[str, tuple[float, dict[str, Any]]] = {}
+
+
+@app.get("/api/crypto/analyse/{tick}")
+async def api_crypto_analyse(tick: str, request: Request) -> JSONResponse:
+    """One coin read on demand: trend, momentum, volume, levels. Worked out fresh, kept for a minute."""
+    if not _session_email(request):
+        raise HTTPException(status_code=401, detail="sign in first")
+    tick = re.sub(r"[^A-Za-z]", "", tick)[:6].upper()
+    hit = _crypto_an.get(tick)
+    if not (hit and time.time() - hit[0] < 60):
+        from . import crypto as CR
+        try:
+            data = await asyncio.to_thread(CR.analyse, tick)
+        except KeyError:
+            raise HTTPException(status_code=404, detail="unknown coin")
+        except Exception as e:  # noqa: BLE001
+            log.exception("crypto analyse %s", tick)
+            return JSONResponse({"status": "error", "detail": str(e)[:160]}, status_code=502)
+        _crypto_an[tick] = hit = (time.time(), data)
+    return JSONResponse({"status": "ok", **hit[1]}, headers={"Cache-Control": "no-store"})
+
+
 @app.get("/api/gamma")
 async def api_gamma(request: Request) -> JSONResponse:
     if not _session_email(request):
@@ -2976,6 +3024,27 @@ async def api_dayzone_market(request: Request) -> JSONResponse:
         log.warning("day zone market: %s", e)
         return JSONResponse({"status": "error"}, status_code=502)
     return JSONResponse(out, headers={"Cache-Control": "no-store"})
+
+
+# ---------------------------------------------------------------- Crypto Flux: the live crypto terminal (market_update/flux.py)
+def _flux_allowed(raw: str | None) -> bool:
+    """Same test as _session_email, for a WebSocket: a signed, unexpired session that is still logged in."""
+    payload = _unsign(raw) if raw else None
+    if not payload:
+        return False
+    email, _, exp = payload.partition("|")
+    try:
+        if float(exp) <= time.time():
+            return False
+    except ValueError:
+        return False
+    sess = db.session(raw)
+    return bool(sess and sess["email"] == email)
+
+
+from . import flux as _flux  # noqa: E402
+
+_flux.mount(app, _flux_allowed, SESSION_COOKIE, config.STATIC_DIR)
 
 
 @app.get("/order-blocks", response_class=HTMLResponse)

@@ -167,8 +167,8 @@
   const tvLink = (t) => `https://www.tradingview.com/chart/?symbol=${encodeURIComponent(t.replace("-", "."))}`;
   let charts = [];
   let firstRender = true;
-  const VIEWS = [["home", "Overview", "1"], ["live", "Intraday", ""], ["liveview", "Intraday view", ""], ["charts", "Charts", ""], ["dayzone", "Day Trader Zone", ""], ["gex", "Gamma map", ""], ["watch", "Watchlist", "2"], ["map", "Company map", ""], ["scan", "Scanner", "3"], ["stock", "Stocks", "4"], ["theme", "Themes", "5"], ["smart", "Filings & flow", "6"], ["macro", "Market context", "7"], ["admin", "Admin", "8"], ["record", "Track record", "9"], ["earnings", "Earnings", ""], ["xray", "Tipster X-ray", ""], ["bigbets", "Big money bets", ""], ["check", "Intraday check", ""], ["desk", "Trading desk", ""], ["guide", "Guide", "0"]];
-  const PAGE_TITLES = { home: "Your market overview", live: "Live · Intraday", liveview: "Live · Intraday view", charts: "Live · Charts", dayzone: "Day Trader Zone", gex: "Gamma map", watch: "Your watchlist", map: "Company map", scan: "Scanner", stock: "Stocks", theme: "Themes", smart: "Filings and flow", macro: "Market context", admin: "Admin", record: "Track record", earnings: "Earnings calendar", xray: "Tipster X-ray", bigbets: "Big money bets", check: "Intraday check", desk: "Trading desk", guide: "How to use OneView" };
+  const VIEWS = [["home", "Overview", "1"], ["live", "Intraday", ""], ["liveview", "Intraday view", ""], ["charts", "Charts", ""], ["dayzone", "Day Trader Zone", ""], ["gex", "Gamma map", ""], ["crypto", "Crypto", ""], ["watch", "Watchlist", "2"], ["map", "Company map", ""], ["scan", "Scanner", "3"], ["stock", "Stocks", "4"], ["theme", "Themes", "5"], ["smart", "Filings & flow", "6"], ["macro", "Market context", "7"], ["admin", "Admin", "8"], ["record", "Track record", "9"], ["earnings", "Earnings", ""], ["xray", "Tipster X-ray", ""], ["bigbets", "Big money bets", ""], ["check", "Intraday check", ""], ["desk", "Trading desk", ""], ["guide", "Guide", "0"]];
+  const PAGE_TITLES = { home: "Your market overview", live: "Live · Intraday", liveview: "Live · Intraday view", charts: "Live · Charts", dayzone: "Day Trader Zone", gex: "Gamma map", crypto: "OneView Crypto", watch: "Your watchlist", map: "Company map", scan: "Scanner", stock: "Stocks", theme: "Themes", smart: "Filings and flow", macro: "Market context", admin: "Admin", record: "Track record", earnings: "Earnings calendar", xray: "Tipster X-ray", bigbets: "Big money bets", check: "Intraday check", desk: "Trading desk", guide: "How to use OneView" };
   // analysis timeframe: changes which read leads on the overview, the watchlist and the stocks table
   let horizon = "swing"; try { horizon = localStorage.getItem("mu-horizon") || "swing"; } catch (e) {}
   const HORIZONS = [["day", "Day", "Day trading: today's price and volume"], ["swing", "Swing", "Swing trading: the next one to ten sessions"], ["long", "Long term", "Long-term investing: the business and the primary trend"]];
@@ -185,6 +185,7 @@
     return verdictFor(s);
   }
   const ICONS = {
+    crypto: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 7.5h3.8a2.2 2.2 0 0 1 0 4.5H9.5zM9.5 12h4.4a2.25 2.25 0 0 1 0 4.5H9.5zM9.5 7.5v9M11.2 6v1.5M11.2 16.5V18"/></svg>',
     earnings: '<svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 9.5h17M8 3v4M16 3v4M8 14l2 2 4-4"/></svg>',
     bigbets: '<svg viewBox="0 0 24 24"><path d="M3 10l9-6 9 6"/><path d="M5 10v8M9.5 10v8M14.5 10v8M19 10v8M3 20.5h18"/></svg>',
     xray: '<svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5M8 11h1.5l1-2 1.5 4 1-2H14"/></svg>',
@@ -3433,6 +3434,186 @@
     const f = e.target.closest("[data-ea-filter]"); if (f) { earnFilter = f.getAttribute("data-ea-filter"); renderAll(); return; }
     if (e.target.closest("[data-ea-retry]")) { delete earnData[earnWeek]; renderAll(); }
   });
+  // ---------------------------------------------------------------- Crypto (top menu > Crypto)
+  // The major coins, the US stocks and funds that move with them, and headlines, from /api/crypto (Yahoo). Coins
+  // trade around the clock, so the board refreshes itself every minute whatever the day.
+  let cryData = null, cryBusy = false, cryAt = 0, crySpan = "24h";
+  const CRY_TONE = { BTC: "#f7931a", ETH: "#8c8cf5", XRP: "#9aa4b1", BNB: "#f3ba2f", SOL: "#9945ff", DOGE: "#c2a633", ADA: "#3b7be0", TRX: "#ef2d47", LINK: "#3b6cf0", AVAX: "#e84142", LTC: "#a6a9aa", DOT: "#e6007a" };
+  const CRY_SPANS = [["24h", "24 hours", "chg_24h"], ["7d", "7 days", "chg_7d"], ["30d", "30 days", "chg_30d"]];
+  // the coin's own logo over the letter badge; a coin with no logo in the open icon set keeps its letters
+  const cryLogo = (t) => `<span class="cry-badge" aria-hidden="true"><em>${esc(String(t).slice(0, 4))}</em><img src="https://cdn.jsdelivr.net/npm/cryptocurrency-icons@0.18.1/svg/color/${encodeURIComponent(String(t).toLowerCase())}.svg" alt="" loading="lazy" decoding="async" onerror="this.remove()"></span>`;
+  const cryPrice = (x) => (!isNum(x) ? "n/a" : "$" + (x >= 1000 ? fnum(x, 0) : x >= 1 ? fnum(x, 2) : x >= 0.01 ? fnum(x, 4) : fnum(x, 6)));
+  async function loadCrypto() {
+    if (STATIC_MODE || cryBusy) return; cryBusy = true;
+    let retry = false;
+    try { const res = await api("/api/crypto", { cache: "no-store" });
+      if (res.status === 401) retry = true;
+      else { const j = await res.json(); if (res.ok && j.status === "ok") { cryData = j; cryAt = Date.now(); } else if (!cryData) cryData = { error: j.detail || "Crypto prices did not load." }; } }
+    catch (e) { if (!cryData) cryData = { error: "The server is not reachable right now." }; }
+    cryBusy = false;
+    if (retry) { setTimeout(() => { if (currentView === "crypto") loadCrypto(); }, 3000); return; }
+    cryPaint();
+  }
+  function cryPaint() {                      // swap the board in place so the page keeps its scroll position
+    if (currentView !== "crypto") return;
+    const el = $("#cry-root"); if (!el) { renderAll(); return; }
+    const tmp = document.createElement("div"); tmp.innerHTML = secCrypto(); const fresh = tmp.firstElementChild; if (fresh) el.replaceWith(fresh);
+  }
+  setInterval(() => { if (currentView === "crypto" && !document.hidden && cryData && Date.now() - cryAt > 60000) loadCrypto(); const a = $("#cry-age"); if (a && cryAt) a.textContent = cryAge(); }, 10000);
+  const cryAge = () => { const s = Math.round((Date.now() - cryAt) / 1000); return s < 50 ? "updated just now" : `updated ${Math.max(1, Math.round(s / 60))} min ago`; };
+  function cryCoin(c, key, i, hero) {
+    const v = c[key], tone = CRY_TONE[c.ticker] || "#8a8a96";
+    const lo = c.lo_24h, hi = c.hi_24h, pos = isNum(lo) && isNum(hi) && hi > lo ? Math.max(0, Math.min(100, (c.price - lo) / (hi - lo) * 100)) : null;
+    const trend = { up: ["Uptrend", "up"], down: ["Downtrend", "down"], mixed: ["No clear trend", "flat"] }[c.trend] || ["No clear trend", "flat"];
+    const vol = isNum(c.volume_vs_avg) ? (c.volume_vs_avg >= 1.5 ? "busy" : c.volume_vs_avg <= 0.6 ? "quiet" : "normal") : "";
+    const mini = (l, x) => `<span>${l} <b class="mono ${cls(x)}">${fpct(x, 1)}</b></span>`;
+    return `<li class="cry-card ${cls(v)}${hero ? " hero" : ""}" style="--tone:${tone};--i:${i}">
+      <div class="cry-top">${cryLogo(c.ticker)}<span class="cry-nm"><b>${esc(c.name)}</b><i>${esc(c.ticker)}</i></span><span class="cry-chip ${trend[1]}" title="Price against its 50-day and 200-day averages">${trend[0]}</span></div>
+      <div class="cry-px"><b class="mono">${cryPrice(c.price)}</b><span class="cry-pct mono ${cls(v)}">${fpct(v, 2)}</span></div>
+      ${spark(c.spark, cls(c.chg_7d))}
+      <div class="cry-mini">${CRY_SPANS.filter((x) => x[2] !== key).map((x) => mini(x[1], c[x[2]])).join("")}</div>
+      ${pos != null ? `<div class="cry-rng" title="Where the price sits in the last 24 hours' range"><span class="mono">${cryPrice(lo)}</span><div class="cry-bar"><i style="left:${pos.toFixed(0)}%"></i></div><span class="mono">${cryPrice(hi)}</span></div>` : ""}
+      <div class="cry-ft"><span>${isNum(c.volume_usd) ? `Volume <b class="mono">${fcap(c.volume_usd)}</b>${vol ? ` <em class="${vol}">${vol}</em>` : ""}` : ""}</span><span>${isNum(c.from_high) ? `<b class="mono">${fpct(Math.abs(c.from_high), 0, false)}</b> below 1-year high` : ""}</span></div>
+      <button type="button" class="cry-go" data-cry-an="${esc(c.ticker)}" aria-label="Analyse ${esc(c.name)} now">Analyse now<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button></li>`;
+  }
+  function cryHeat(j) {
+    const H = j.heat || [], LV = { early: "Early", building: "Building", strong: "Strong" };
+    const cards = H.map((h) => `<button type="button" class="cry-hot ${esc(h.level)}" data-cry-an="${esc(h.ticker)}" style="--tone:${CRY_TONE[h.ticker] || "#ff7a1a"}" aria-label="Analyse ${esc(h.name)} now">
+      <span class="cry-hot-top">${cryLogo(h.ticker)}<span class="cry-nm"><b>${esc(h.name)}</b><i>${esc(h.ticker)} · ${cryPrice(h.price)}</i></span><span class="cry-pct mono ${cls(h.chg_24h)}">${fpct(h.chg_24h, 1)}</span></span>
+      <span class="cry-hot-lv"><em>${LV[h.level] || "Early"}</em><span class="cry-meter" aria-hidden="true">${[1, 2, 3, 4, 5, 6].map((n) => `<i class="${n <= h.score ? "on" : ""}"></i>`).join("")}</span></span>
+      <span class="cry-hot-why">${(h.why || []).map((w) => `<i>${esc(w)}</i>`).join("")}</span></button>`).join("");
+    return `<div class="cry-box cry-heat"><h3>Where activity is picking up</h3><p class="cry-note">${j.scanned || 0} coins checked every minute for unusual volume together with a rising price. A flag shows where interest is building now. It cannot tell you a pump is coming, and fast moves often reverse just as fast.</p>
+      ${cards ? `<div class="cry-hots">${cards}</div>` : `<p class="cry-none">Nothing stands out right now: no coin is rising on unusual volume.</p>`}</div>`;
+  }
+  function secCrypto() {
+    if (STATIC_MODE) return `<section><h2>Crypto</h2><div class="muted">The crypto board lives on the app server.</div></section>`;
+    const j = cryData;
+    const seg = CRY_SPANS.map(([k, l]) => `<button type="button" class="${crySpan === k ? "on" : ""}" data-cry-span="${k}">${l}</button>`).join("");
+    const head = (sub, title) => `<div class="ea-head"><div><span class="ea-eye"><i class="cry-live" aria-hidden="true"></i>Crypto · trades 24/7 · <span id="cry-age">${sub}</span></span><h2 class="ea-title">${title}</h2></div><div class="ea-ctl"><a class="cry-term" href="${esc((API || "") + "/crypto-flux" + (API && authToken ? "#st=" + authToken : ""))}"><i class="cry-live" aria-hidden="true"></i>Open the live terminal<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a><div class="ea-seg" aria-label="Change over">${seg}</div></div></div>`;
+    if (!j) { loadCrypto(); return `<section class="ea cry" id="cry-root">${head("loading", "Where crypto stands right now")}<ul class="cry-grid">${[0, 1, 2, 3, 4, 5, 6, 7].map((i) => `<li class="cry-card sk" style="--i:${i}"><span class="sk-b"></span><span class="sk-b tall"></span><span class="sk-b"></span></li>`).join("")}</ul></section>`; }
+    if (j.error) return `<section class="ea cry" id="cry-root">${head("unavailable", "Where crypto stands right now")}<div class="ea-err">${esc(j.error)} <button type="button" class="lnk" data-cry-retry>Try again</button></div></section>`;
+    const M = j.mood || {}, key = CRY_SPANS.find((x) => x[0] === crySpan)[2];
+    const share = M.total ? M.up / M.total : 0.5;
+    const title = share >= 0.75 ? "Buying across the board" : share <= 0.25 ? "Selling across the board" : share > 0.5 ? "More coins up than down" : share < 0.5 ? "More coins down than up" : "An even split";
+    const tile = (label, val, sub, c) => `<div class="ea-tile"><span>${label}</span><b class="mono ${c || ""}">${val}</b><i>${sub}</i></div>`;
+    const nq = M.with_nasdaq;
+    const stocks = (j.stocks || []).map((s) => `<button type="button" class="cry-stk ${cls(s.chg_day)}" data-ticker-page="${esc(s.symbol)}" title="${esc(s.name)}: last US session ${esc(s.as_of || "")}">${tlogo(s.symbol, "sm")}<span class="cry-snm"><b>${esc(s.symbol)}</b><i>${esc(s.name)}</i></span><span class="cry-sp"><b class="mono">$${fnum(s.price, 2)}</b><em class="mono ${cls(s.chg_day)}">${fpct(s.chg_day, 2)}</em></span></button>`).join("");
+    const news = (j.news || []).map((n) => `<li><a href="${esc(n.url)}" target="_blank" rel="noopener noreferrer">${esc(n.title)}</a><span>${esc(n.source)}${n.time ? " · " + agoShort(n.time) : ""}</span></li>`).join("");
+    return `<section class="ea cry" id="cry-root">${head(cryAge(), title)}
+      <div class="ea-sum cry-sum">
+        ${tile("Coins up, 24 hours", `${M.up || 0}<small>/${M.total || 0}</small>`, M.best ? `${esc(M.best)} strongest · ${esc(M.worst)} weakest` : "", share > 0.5 ? "up" : share < 0.5 ? "down" : "")}
+        ${tile("Average move, 24 hours", fpct(M.avg_24h, 2), "across the twelve coins", cls(M.avg_24h))}
+        ${tile("In an uptrend", `${M.uptrend || 0}<small>/${(j.coins || []).length}</small>`, `${M.downtrend || 0} in a downtrend`, (M.uptrend || 0) > (M.downtrend || 0) ? "up" : (M.uptrend || 0) < (M.downtrend || 0) ? "down" : "")}
+        ${tile("Ether against Bitcoin", fpct(M.eth_vs_btc_30d, 1), "over 30 days. Up means Ether is leading", cls(M.eth_vs_btc_30d))}
+        ${tile("Bitcoin and the Nasdaq", nq ? fnum(nq.corr, 2) : "n/a", nq ? `Bitcoin has moved ${esc(nq.word)} tech stocks over ${nq.sessions} sessions` : "not enough sessions yet")}
+      </div>
+      <div class="cry-cols">
+        <div class="cry-left">
+          ${cryHeat(j)}
+          <h3 class="cry-h">The top five <span>tap Analyse now on any coin for a fresh read</span></h3>
+          <ul class="cry-grid top">${(j.coins || []).slice(0, 5).map((c, i) => cryCoin(c, key, i, i === 0)).join("")}</ul>
+          <h3 class="cry-h">More coins</h3>
+          <ul class="cry-grid">${(j.coins || []).slice(5).map((c, i) => cryCoin(c, key, i + 5)).join("")}</ul>
+          <div class="cry-box"><h3>Stocks and funds that move with crypto</h3><p class="cry-note">Prices from the last US session. These only trade in market hours, so on weekends they lag the coins.</p><div class="cry-stks">${stocks || '<i class="muted">No prices right now.</i>'}</div></div>
+        </div>
+        <aside class="cry-right" aria-label="Crypto headlines"><div class="cry-box cry-newsbox"><h3><i class="cry-live" aria-hidden="true"></i>Crypto headlines</h3><ul class="cry-news">${news || '<li><span>No headlines right now.</span></li>'}</ul></div></aside>
+      </div>
+      <p class="ea-foot">Coin prices are hourly bars from Yahoo, refreshed every minute; they are not tick by tick and can run a few minutes behind an exchange. Trend compares the price with its 50-day and 200-day averages. Volume is the last 24 hours against the 30-day average. Coin logos are from the open cryptocurrency-icons set. Information, not advice.${j.stale ? " Showing the last good update." : ""}</p></section>`;
+  }
+  // Analysis on demand: one coin, worked out on the server when asked, shown in a sheet over the board.
+  let cryAn = null;                                  // { tick, data | error | null while loading, chart: "h7" | "d90", crowd }
+  function cryChart(d, mode) {
+    const C = (d.chart || {})[mode]; if (!C || (C.c || []).filter(isNum).length < 5) return "";
+    const v = C.c, n = v.length, W = 520, H = 190, L = 6, R = 62, T = 10, B = 22;
+    const lines = mode === "d90" ? [["50-day average", null]] : [];
+    const lv = (name) => (d.levels || []).find((l) => l.name === name);
+    const marks = (mode === "h7" ? ["24-hour high", "24-hour low", "7-day high", "7-day low"] : ["30-day high", "30-day low"]).map(lv).filter(Boolean);
+    const all = v.filter(isNum).concat(marks.map((m) => m.price), mode === "d90" ? (C.ma50 || []).filter(isNum) : []);
+    const lo = Math.min(...all), hi = Math.max(...all), pad = (hi - lo) * 0.06 || 1, y0 = lo - pad, y1 = hi + pad;
+    const X = (i) => L + i / (n - 1) * (W - L - R), Y = (p) => T + (1 - (p - y0) / (y1 - y0)) * (H - T - B);
+    const path = (arr) => arr.map((p, i) => (isNum(p) ? `${X(i).toFixed(1)},${Y(p).toFixed(1)}` : null)).filter(Boolean).join(" ");
+    const up = v[n - 1] >= v[0], col = up ? "var(--up)" : "var(--down)";
+    const fmtT = (t) => new Date(mode === "d90" ? t + "T12:00:00" : t).toLocaleDateString("en-US", { month: "short", day: "numeric" });
+    const tag = (p, text, c) => `<line x1="${L}" x2="${W - R}" y1="${Y(p).toFixed(1)}" y2="${Y(p).toFixed(1)}" stroke="${c}" stroke-dasharray="3 4" stroke-width="1" opacity=".7"/><text x="${W - R + 5}" y="${(Y(p) + 3.5).toFixed(1)}" fill="${c}" font-size="11">${esc(text)}</text>`;
+    const used = []; const sp = (p) => { const y = Y(p); if (used.some((u) => Math.abs(u - y) < 13)) return false; used.push(y); return true; };
+    used.push(Y(v[n - 1]));
+    const short = { "24-hour high": "24h high", "24-hour low": "24h low", "7-day high": "7d high", "7-day low": "7d low", "30-day high": "30d high", "30-day low": "30d low" };
+    return `<svg class="cry-chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="${mode === "h7" ? "Seven days of hourly prices" : "Three months of daily prices with the 50-day average"}">
+      <defs><linearGradient id="cryg" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="${col}" stop-opacity=".28"/><stop offset="1" stop-color="${col}" stop-opacity="0"/></linearGradient></defs>
+      ${marks.map((m) => (sp(m.price) ? tag(m.price, short[m.name] || m.name, "var(--muted)") : "")).join("")}
+      <polygon points="${X(0).toFixed(1)},${H - B} ${path(v)} ${X(n - 1).toFixed(1)},${H - B}" fill="url(#cryg)"/>
+      ${mode === "d90" && C.ma50 ? `<polyline points="${path(C.ma50)}" fill="none" stroke="var(--brand)" stroke-width="1.3" stroke-dasharray="5 4" opacity=".9"/>` : ""}
+      <polyline points="${path(v)}" fill="none" stroke="${col}" stroke-width="1.8" stroke-linejoin="round"/>
+      <circle cx="${X(n - 1).toFixed(1)}" cy="${Y(v[n - 1]).toFixed(1)}" r="3.5" fill="${col}"/><text x="${W - R + 5}" y="${(Y(v[n - 1]) + 3.5).toFixed(1)}" fill="var(--text)" font-size="11" font-weight="600">${cryPrice(v[n - 1])}</text>
+      <text x="${L}" y="${H - 6}" fill="var(--muted)" font-size="11">${fmtT(C.t[0])}</text><text x="${W - R}" y="${H - 6}" fill="var(--muted)" font-size="11" text-anchor="end">now</text></svg>
+      ${mode === "d90" ? '<p class="cry-key"><i class="ln"></i>price <i class="ln ma"></i>50-day average</p>' : ""}`;
+  }
+  function cryCrowd() {
+    const cw = cryAn && cryAn.crowd;
+    if (!cw) return `<div class="cry-an-wait sm"><i></i>Reading what people are posting…</div>`;
+    const tk = cw.talk, m = cw.mood || {};
+    if (cw.status !== "ok" || !tk || !isNum(tk.bull_share)) return `<p class="cry-none">The crowd read is not available for this coin right now.</p>`;
+    const b = tk.bull_share, nw = (tk.newer || {}).bull_share, od = (tk.older || {}).bull_share;
+    const shift = isNum(nw) && isNum(od) ? (nw - od >= 8 ? "The newer posts are more bullish than the older ones." : od - nw >= 8 ? "The newer posts are more bearish than the older ones." : "The split has held steady through the sample.") : "";
+    const say = b >= 65 ? "Mostly bullish" : b >= 55 ? "Leaning bullish" : b > 45 ? "Split down the middle" : b > 35 ? "Leaning bearish" : "Mostly bearish";
+    const q = (side, label) => { const x = ((tk.quotes || {})[side] || [])[0]; return x ? `<li class="${side === "bull" ? "up" : "down"}"><b>${label}</b><span>“${esc(String(x.text).slice(0, 170))}”</span></li>` : ""; };
+    return `<p class="cry-an-say sm">${say}</p>
+      <div class="cry-split" role="img" aria-label="${b}% bullish, ${100 - b}% bearish"><i style="width:${b}%"></i></div>
+      <div class="cry-split-k"><span class="up mono">${b}% bullish</span><span class="down mono">${100 - b}% bearish</span></div>
+      <p class="cry-note">${tk.bull + tk.bear} of the last ${tk.posts} StockTwits posts picked a side. ${shift}${isNum(m.score) ? ` StockTwits' own mood score is ${Math.round(m.score)} out of 100.` : ""}</p>
+      ${(tk.topics || []).length ? `<div class="cry-topics">${tk.topics.map((t) => `<i>${esc(t.label)} <b class="mono">${t.n}</b></i>`).join("")}</div>` : ""}
+      ${q("bull", "A bull says") || q("bear", "A bear says") ? `<ul class="cry-an-pts q">${q("bull", "A bull says")}${q("bear", "A bear says")}</ul>` : ""}`;
+  }
+  async function cryLoadCrowd(t, sym) {
+    let out = { status: "error" };
+    try { const res = await api(`/api/crowd/${encodeURIComponent(sym)}`, { cache: "no-store" }); if (res.ok) out = await res.json(); } catch (e) {}
+    if (!cryAn || cryAn.tick !== t) return; cryAn.crowd = out; cryAnPaint();
+  }
+  function cryAnSheet() { let el = $("#cry-an"); if (!el) { el = document.createElement("div"); el.id = "cry-an"; el.className = "cry-an"; el.hidden = true; document.body.appendChild(el); } return el; }
+  function cryAnClose() { cryAn = null; const el = $("#cry-an"); if (el) el.hidden = true; }
+  function cryAnPaint() {
+    const el = cryAnSheet(); if (!cryAn) { el.hidden = true; return; }
+    const t = cryAn.tick, tone = CRY_TONE[t] || "#8a8a96", d = cryAn.data, c = (d && d.coin) || ((cryData && cryData.coins) || []).find((x) => x.ticker === t) || { ticker: t, name: t };
+    const top = `<div class="cry-an-top">${cryLogo(t)}<span class="cry-nm"><b>${esc(c.name)}</b><i>${esc(t)} · analysis on demand</i></span><button type="button" class="cry-an-x" data-cry-an-close aria-label="Close">×</button></div>`;
+    let body;
+    if (cryAn.error) body = `<div class="ea-err">${esc(cryAn.error)} <button type="button" class="lnk" data-cry-an="${esc(t)}">Try again</button></div>`;
+    else if (!d) body = `<div class="cry-an-wait"><i></i>Reading the latest ${esc(c.name)} prices…</div>`;
+    else {
+      const px = c.price, lv = d.levels || [], at = lv.findIndex((l) => l.price < px);
+      const row = (l) => `<li class="${l.price > px ? "above" : "below"}"><span>${esc(l.name)}</span><b class="mono">${cryPrice(l.price)}</b><em class="mono">${fpct(l.dist, 1)}</em></li>`;
+      const here = `<li class="here"><span>Price now</span><b class="mono">${cryPrice(px)}</b><em class="mono ${cls(c.chg_24h)}">${fpct(c.chg_24h, 2)}</em></li>`;
+      const ladder = (at < 0 ? lv.map(row).join("") + here : lv.slice(0, at).map(row).join("") + here + lv.slice(at).map(row).join(""));
+      const mode = cryAn.chart || "h7";
+      body = `<div class="cry-an-head"><b class="mono">${cryPrice(px)}</b><span class="cry-pct mono ${cls(c.chg_24h)}">${fpct(c.chg_24h, 2)}</span><i>24 hours</i></div>
+        <p class="cry-an-say">${esc(d.headline)}</p>
+        <div class="cry-an-sec"><h4>What the chart looks like</h4><div class="ea-seg sm" aria-label="Chart range">${[["h7", "7 days"], ["d90", "3 months"]].map(([k, l]) => `<button type="button" class="${mode === k ? "on" : ""}" data-cry-chart="${k}">${l}</button>`).join("")}</div></div>
+        ${cryChart(d, mode)}
+        <ul class="cry-an-pts">${(d.points || []).map((p) => `<li class="${esc(p.tone)}"><b>${esc(p.k)}</b><span>${esc(p.t)}</span></li>`).join("")}</ul>
+        <h4>What people are saying</h4><div class="cry-crowd">${cryCrowd()}</div>
+        <h4>Levels around the price</h4><ul class="cry-an-lv">${ladder}</ul>
+        <p class="ea-foot">Worked out at ${new Date(d.as_of).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })} from Yahoo price bars, by fixed rules on the numbers. The crowd read is StockTwits posts. It describes what the chart and the posts show; it is not a forecast or advice. <button type="button" class="lnk" data-cry-an="${esc(t)}" data-fresh>Run it again</button></p>`;
+    }
+    const was = el.querySelector(".cry-an-card"), top0 = was ? was.scrollTop : 0;
+    el.innerHTML = `<div class="cry-an-bg" data-cry-an-close></div><div class="cry-an-card" role="dialog" aria-modal="true" aria-label="${esc(c.name)} analysis" style="--tone:${tone}">${top}${body}</div>`;
+    el.hidden = false;
+    const now = el.querySelector(".cry-an-card"); if (now && top0) now.scrollTop = top0;
+  }
+  async function cryAnalyse(t) {
+    cryAn = { tick: t, data: null, chart: "h7", crowd: null }; cryAnPaint();
+    try { const res = await api("/api/crypto/analyse/" + encodeURIComponent(t), { cache: "no-store" }); const j = await res.json();
+      if (!cryAn || cryAn.tick !== t) return;
+      if (res.ok && j.status === "ok") { cryAn.data = j; cryLoadCrowd(t, j.stocktwits || t + ".X"); } else cryAn.error = res.status === 401 ? "Sign in to run an analysis." : j.detail || "The analysis did not load."; }
+    catch (e) { if (!cryAn || cryAn.tick !== t) return; cryAn.error = "The server is not reachable right now."; }
+    cryAnPaint();
+  }
+  addEventListener("keydown", (e) => { if (e.key === "Escape" && cryAn) cryAnClose(); });
+  document.addEventListener("click", (e) => {
+    const an = e.target.closest("[data-cry-an]"); if (an) { cryAnalyse(an.getAttribute("data-cry-an")); return; }
+    if (e.target.closest("[data-cry-an-close]")) { cryAnClose(); return; }
+    const ch = e.target.closest("[data-cry-chart]"); if (ch && cryAn) { cryAn.chart = ch.getAttribute("data-cry-chart"); cryAnPaint(); return; }
+    const sp = e.target.closest("[data-cry-span]"); if (sp) { crySpan = sp.getAttribute("data-cry-span"); cryPaint(); return; }
+    if (e.target.closest("[data-cry-retry]")) { cryData = null; cryPaint(); }
+  });
   // ---------------------------------------------------------------- Tipster X-ray (Research > Tipster X-ray)
   // An honest report card for any StockTwits account, from the top-traders ledger or read live. Every call is scored
   // against the price over its window and compared with what the market's own direction gave calls on the same side.
@@ -3872,12 +4053,14 @@
     const nav = $("#nav"); if (!nav) return;
     const tray = navTray(); const more = nav.querySelector("[data-more]");
     tray.querySelectorAll(".side-item").forEach((b) => nav.insertBefore(b, more));   // reset: everything back on the rail
-    tray.hidden = true; nav.classList.remove("dense", "icons", "has-more");
+    tray.hidden = true; nav.classList.remove("dense", "tight", "icons", "has-more");
     if (more) { more.hidden = true; more.classList.remove("open"); more.setAttribute("aria-expanded", "false"); }
     const fits = () => nav.scrollWidth <= nav.clientWidth + 1;
     if (fits()) return;
     nav.classList.add("dense"); if (fits()) return;
-    if (!more || matchMedia("(max-width: 700px)").matches) return;                   // phones: the rail scrolls sideways
+    if (matchMedia("(max-width: 700px)").matches) return;                            // phones: a fixed tab bar, nothing to fit
+    nav.classList.add("tight"); if (fits()) return;                                  // eight places on a small laptop: closer together, no arrows
+    if (!more) { nav.classList.add("icons"); return; }
     more.hidden = false; nav.classList.add("has-more");
     const spare = [...nav.querySelectorAll(".side-item:not([data-more]):not(.active)")];
     while (!fits() && spare.length) tray.insertBefore(spare.pop(), tray.firstChild);  // popped from the end, so the tray keeps the menu order
@@ -3892,11 +4075,13 @@
     research: '<svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6"/><path d="m15 15 5 5"/><path d="M8 11.5 10 9.5l1.5 1.5L13 9"/></svg>',
     chev: '<svg class="nv-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg>',
   };
+  const NAV_SHORT = { home: "Home", watch: "Watch", dayzone: "Day Zone", crypto: "Crypto" };   // one-word names for the phone tab bar
   const MENU = [
     { k: "home" },
     { k: "dayzone", zone: true },          // shown to whoever dzOpen() allows
-    { link: "/order-blocks", label: "Order Blocks", icon: '<svg viewBox="0 0 24 24"><rect x="3" y="12" width="4" height="8" rx="1"/><rect x="10" y="6" width="4" height="14" rx="1"/><rect x="17" y="3" width="4" height="17" rx="1"/></svg>' },
+    { link: "/order-blocks", label: "Order Blocks", short: "Blocks", icon: '<svg viewBox="0 0 24 24"><rect x="3" y="12" width="4" height="8" rx="1"/><rect x="10" y="6" width="4" height="14" rx="1"/><rect x="17" y="3" width="4" height="17" rx="1"/></svg>' },
     { g: "live", label: "Live", icon: '<svg viewBox="0 0 24 24"><path d="M3 12h4l2.5-6 4 12 2.5-6H21"/></svg>', items: [["live", "The session as it happens: 15-minute reads, SPY and QQQ, runners"], ["liveview", "Briefings, big money, the President's posts, the crowd, the bets"]] },
+    { k: "crypto" },
     { k: "watch" },
     { g: "markets", label: "Markets", icon: NAV_ICON.markets, items: [["macro", "The bigger picture: trend, rates, rotation"], ["theme", "Ten US themes, split into sectors"], ["stock", "Every analysed name in one table"], ["scan", "Unusual volume and low-float movers"], ["gex", "Option positions by strike, beside the price"], ["earnings", "Who reports this week, and how it landed"]] },
     { g: "research", label: "Research", icon: NAV_ICON.research, items: [["map", "Type a company, see how it connects"], ["smart", "Insiders, big holders, Congress, options"], ["bigbets", "Hedge funds' calls and puts, from their SEC filings"], ["xray", "Is that trader any good? An honest report card"]] },
@@ -3938,13 +4123,13 @@
     navTray().innerHTML = "";
     closeNavPop();
     $("#nav").innerHTML = MENU.filter((m) => (m.zone ? dzOpen() : !(m.admin || m.ownerAccess) || isAdmin)).map((m) => {
-      if (m.link) return '<a class="side-item v-orderblocks" href="' + esc((API || "") + m.link + (API && authToken ? "#st=" + authToken : "")) + '" title="' + esc(m.label) + '" aria-label="' + esc(m.label) + '"><span class="nav-ico">' + m.icon + '</span><span class="side-label">' + esc(m.label) + '</span></a>';
-      if (m.dayZone) return '<button type="button" class="side-item v-dayzone" data-day-zone title="Day Trader Zone" aria-label="Day Trader Zone"><span class="nav-ico">' + ICONS.charts + '</span><span class="side-label">Day Trader Zone</span></button>';
+      if (m.link) return '<a class="side-item v-orderblocks" href="' + esc((API || "") + m.link + (API && authToken ? "#st=" + authToken : "")) + '" title="' + esc(m.label) + '" aria-label="' + esc(m.label) + '"><span class="nav-ico">' + m.icon + '</span><span class="side-label">' + esc(m.label) + '</span><span class="side-short" aria-hidden="true">' + esc(m.short || m.label) + '</span></a>';
+      if (m.dayZone) return '<button type="button" class="side-item v-dayzone" data-day-zone title="Day Trader Zone" aria-label="Day Trader Zone"><span class="nav-ico">' + ICONS.charts + '</span><span class="side-label">Day Trader Zone</span><span class="side-short" aria-hidden="true">Day Zone</span></button>';
       if (m.k) { const [k, l] = label(m.k); const on = currentView === k;
-        return `<button class="side-item v-${k} ${on ? "active" : ""}" data-view="${k}" title="${l}" aria-label="${l}" aria-current="${on ? "page" : "false"}"><span class="nav-ico">${ICONS[k]}</span><span class="side-label">${l}${k === "watch" && lists ? ` <span class="cnt">${activeList().length}</span>` : ""}</span></button>`; }
+        return `<button class="side-item v-${k} ${on ? "active" : ""}" data-view="${k}" title="${l}" aria-label="${l}" aria-current="${on ? "page" : "false"}"><span class="nav-ico">${ICONS[k]}</span><span class="side-label">${l}${k === "watch" && lists ? ` <span class="cnt">${activeList().length}</span>` : ""}</span><span class="side-short" aria-hidden="true">${NAV_SHORT[k] || l}</span></button>`; }
       const on = m.items.some(([k]) => k === currentView); const cur = on ? label(currentView)[1] : "";
       const liveDot = m.g === "live" && typeof inLiveWindow === "function" && inLiveWindow() ? '<i class="nv-live" aria-label="live"></i>' : "";
-      return `<button class="side-item nv-grp ${on ? "active" : ""} ${liveDot ? "is-live" : ""}" data-grp="${m.g}" aria-haspopup="menu" aria-expanded="false" title="${esc(m.label)}${cur ? ": " + esc(cur) : ""}" aria-label="${esc(m.label)}${cur ? ", now on " + esc(cur) : ""}"><span class="nav-ico">${m.icon}</span>${liveDot}<span class="side-label">${esc(m.label)}${cur ? `<em class="nv-cur">${esc(cur)}</em>` : ""}</span>${NAV_ICON.chev}</button>`;
+      return `<button class="side-item nv-grp ${on ? "active" : ""} ${liveDot ? "is-live" : ""}" data-grp="${m.g}" aria-haspopup="menu" aria-expanded="false" title="${esc(m.label)}${cur ? ": " + esc(cur) : ""}" aria-label="${esc(m.label)}${cur ? ", now on " + esc(cur) : ""}"><span class="nav-ico">${m.icon}</span>${liveDot}<span class="side-label">${esc(m.label)}${cur ? `<em class="nv-cur">${esc(cur)}</em>` : ""}</span><span class="side-short" aria-hidden="true">${esc(m.label)}</span>${NAV_ICON.chev}</button>`;
     }).join("");
     const gb = $("#guide-btn"); if (gb) { gb.onclick = () => switchView("guide"); gb.classList.toggle("on", currentView === "guide"); }
     fitNav();
@@ -4009,7 +4194,7 @@
   async function hourlyTick() {
     const el = $("#refresh-count"); if (!nextRefreshAt) scheduleHourly();
     const left = Math.max(0, nextRefreshAt - Date.now());
-    if (el) { const ms = marketStateNow(); el.textContent = ms === "open" || ms === "pre" ? "Updates every 10 min while the market is open" : "Updates every 4 h while the market is closed"; el.classList.remove("soon"); }
+    if (el) { const ms = marketStateNow(); el.textContent = currentView === "crypto" ? "Crypto trades 24/7 and streams live" : ms === "open" || ms === "pre" ? "Updates every 10 min while the market is open" : "Updates every 4 h while the market is closed"; el.classList.remove("soon"); }
     if (left > 0) return;
     scheduleHourly();
     if (!STATIC_MODE) { poll(); return; }
@@ -4533,9 +4718,11 @@
   let lastRenderedView = null;
   function renderAll() {
     const r = report;
+    document.documentElement.classList.toggle("cry-on", currentView === "crypto");   // the crypto frame scrolls inside itself; the page behind stays put
     if (currentView === "charts" && lastRenderedView === "charts" && $("#tvw") && $("#tvw").dataset.key === chartKey()) { renderNav(); refreshChartsPanel(); return; }   // keep the live chart; refresh the panel only
     if (currentView === "dayzone" && lastRenderedView === "dayzone" && $("#app .dz")) { renderNav(); return; }   // the zone refreshes itself (rerenderDz); a report poll must not rebuild its chart
-    if (currentView === "gex" && lastRenderedView === "gex" && $("#app .gx")) { renderNav(); return; }   // the map refreshes itself (rerenderGx)
+    if (currentView === "gex" && lastRenderedView === "gex" && $("#app .gx")) { renderNav(); return; }
+    if (currentView === "crypto" && lastRenderedView === "crypto" && $("#cry-frame")) { renderNav(); return; }   // the crypto page streams by itself; a report poll must not reload it   // the map refreshes itself (rerenderGx)
     // same view re-render: do not jump to the top. Whatever scrolls (window, main, or a wrapper) keeps its place.
     const scrollers = []; for (let el = $("#app"); el; el = el.parentElement) { if (el.scrollTop > 0) scrollers.push([el, el.scrollTop]); }
     const viewEl = $("#app .view");   // the view pane is the real scroller and is rebuilt on every render
@@ -5710,6 +5897,7 @@
       case "gex": gxFresh = true; return `<div class="view one gx-view">${secGex()}</div>`;
       case "map": setTimeout(() => { mountMap(); if (!mapData && !mapBusy && mapSym) loadMap(mapSym); }, 0); return `<div class="view one cm-view">${secMap()}</div>`;
       case "record": if (!(user && user.role === "admin")) { currentView = "home"; return viewHtml(r); } return `<div class="view one">${secRecord()}</div>`;
+      case "crypto": setTimeout(sizeCry, 0); return `<div class="view one cry-embed"><iframe id="cry-frame" title="OneView Crypto" allow="fullscreen" src="${esc((API || "") + "/crypto-flux?embed=1" + (API && authToken ? "#st=" + authToken : ""))}"></iframe></div>`;   // live order flow, inside the app
       case "earnings": return `<div class="view one ea-view">${secEarningsCal()}</div>`;
       case "xray": return `<div class="view one xr-view">${secXray()}</div>`;
       case "bigbets": return `<div class="view one bb-view">${secBigBets()}</div>`;
@@ -6371,6 +6559,12 @@
       </div></section>`;
   }
   function subTabs(v) { return `<div class="tabs subtabs">${SUBTABS[v].map(([k, l]) => `<button class="tab ${subTab[v] === k ? "active" : ""}" data-sub="${v}:${k}">${l}</button>`).join("")}</div>`; }
+  function sizeCry() {                             // the crypto frame fills what is left of the screen under the header, above the phone tab bar
+    const f = $("#cry-frame"); if (!f) return; const nav = $("#nav"), nb = nav ? nav.getBoundingClientRect() : null;
+    const tabBar = nb && nb.top > innerHeight / 2 && nb.width >= innerWidth - 2 ? innerHeight - nb.top : 0;
+    f.style.height = Math.max(320, Math.floor(innerHeight - f.getBoundingClientRect().top - tabBar)) + "px";
+  }
+  addEventListener("resize", sizeCry);
   function switchView(k) {
     if (!VIEWS.some((v) => v[0] === k)) return;
     if (ADMIN_VIEWS.includes(k) && !(user && user.role === "admin")) return;
@@ -6379,6 +6573,7 @@
     if (k === "check") loadCheck();
     if (k === "desk") { loadDesk(); if (!deskScan && user && user.role === "admin") loadDeskScan(false); }
     currentView = k; try { history.replaceState(null, "", "#view=" + k); } catch (e) {}
+    if (k !== "crypto" && cryAn) cryAnClose();
     if (report) renderAll();
   }
 

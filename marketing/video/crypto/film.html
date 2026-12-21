@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>OneView Crypto film</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Limelight&family=Mr+Dafoe&family=Sora:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{width:1920px;height:1080px;overflow:hidden;background:#09090b;color:#f5f5f7;font-family:Sora,-apple-system,sans-serif}
+  #stage{position:absolute;inset:0;overflow:hidden;background:#09090b}
+  #demo{position:absolute;left:0;top:0;width:1920px;height:1080px;border:0;transform-origin:0 0;opacity:0;background:#09090b}
+  .layer{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;opacity:0;pointer-events:none;overflow:hidden}
+  /* the neon dusk: sky, striped sun, horizon glow and a floor grid running to the horizon */
+  .dusk{background:linear-gradient(180deg,#0b0420 0%,#1d0a45 30%,#5a1470 48%,#ff2e88 60%,#ff9a3c 62.2%,#0b0420 62.3%,#07030f 100%)}
+  .dusk .sun{position:absolute;left:50%;top:62.2%;width:620px;height:620px;margin:-340px 0 0 -310px;border-radius:50%;background:linear-gradient(180deg,#ffe45c 0%,#ff9a3c 38%,#ff2e88 78%);
+    -webkit-mask:linear-gradient(180deg,#000 0 46%,transparent 46% 47.5%,#000 47.5% 53%,transparent 53% 55.5%,#000 55.5% 60%,transparent 60% 63.5%,#000 63.5% 67%,transparent 67% 71.5%,#000 71.5% 74%,transparent 74% 79.5%,#000 79.5% 81%,transparent 81%);
+    clip-path:inset(0 0 45.2% 0);filter:drop-shadow(0 0 60px rgba(255,80,160,.55))}
+  .dusk .floor{position:absolute;left:-50%;right:-50%;top:62.3%;bottom:0;transform-origin:50% 0;transform:perspective(520px) rotateX(64deg);
+    background-image:linear-gradient(rgba(34,227,214,.75) 2px,transparent 2px),linear-gradient(90deg,rgba(255,46,136,.7) 2px,transparent 2px);background-size:120px 120px;
+    -webkit-mask:linear-gradient(180deg,transparent 0,#000 30%);mask:linear-gradient(180deg,transparent 0,#000 30%)}
+  .dusk .hz{position:absolute;left:0;right:0;top:62.2%;height:4px;margin-top:-2px;background:#fff;box-shadow:0 0 30px 8px #ff2e88,0 0 90px 30px rgba(255,46,136,.5)}
+  .dusk .shade{position:absolute;inset:0;background:radial-gradient(1100px 560px at 50% 40%,rgba(7,3,15,.0),rgba(7,3,15,.55))}
+  .lock{position:relative;display:flex;flex-direction:column;align-items:center}
+  .lock img{height:92px;width:auto;margin-bottom:26px;filter:drop-shadow(0 6px 24px rgba(0,0,0,.6))}
+  .lock .ov{font-family:Limelight,serif;font-size:236px;line-height:.9;letter-spacing:.03em;color:#22e3d6;-webkit-text-stroke:3px #eaffff;
+    text-shadow:0 0 22px rgba(34,227,214,.9),0 0 70px rgba(34,227,214,.55),7px 9px 0 #0b3f66}
+  .lock .cr{font-family:"Mr Dafoe",cursive;font-size:250px;line-height:.8;color:#ff4fa3;margin-top:-64px;margin-left:420px;transform:rotate(-7deg);
+    text-shadow:0 0 6px #fff,0 0 18px #ff2e88,0 0 46px #ff2e88,0 0 110px rgba(255,46,136,.8),5px 7px 0 rgba(70,0,60,.9)}
+  .lock .tag{margin-top:104px;font-weight:700;font-size:30px;letter-spacing:.46em;text-transform:uppercase;color:#fff;text-shadow:0 0 18px rgba(34,227,214,.9)}
+  #end .lock .ov{font-size:150px}#end .lock .cr{font-size:160px;margin-top:-40px;margin-left:270px}#end .lock img{height:70px}
+  #end .go{position:relative;margin-top:96px;font-weight:700;font-size:40px;color:#1a0c03;background:#ff7a2f;padding:22px 48px;border-radius:999px;box-shadow:0 0 40px rgba(255,122,47,.6)}
+  #end .fine{position:relative;margin-top:30px;font-size:26px;color:#e9dff5}
+  #where{background:radial-gradient(1000px 600px at 20% 10%,rgba(34,227,214,.16),transparent 60%),radial-gradient(1000px 700px at 85% 95%,rgba(255,46,136,.2),transparent 60%),#09090b}
+  #where .lab{font-size:26px;font-weight:600;letter-spacing:.4em;text-transform:uppercase;color:#9c9ca8;margin-bottom:44px}
+  #menu{display:flex;gap:8px;padding:14px 16px;border-radius:999px;background:#121216;border:2px solid #26262e}
+  #menu span{display:flex;align-items:center;gap:12px;font-weight:600;font-size:28px;color:#9c9ca8;padding:18px 24px;border-radius:999px;white-space:nowrap}
+  #menu span svg{width:30px;height:30px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+  #where h2{font-weight:700;font-size:66px;margin-top:60px;letter-spacing:-.02em}#where h2 b{color:#ffb27a}
+  #where p{margin-top:18px;font-size:34px;color:#cfcfd6}
+  #cursor{position:absolute;left:0;top:0;width:44px;height:44px;opacity:0;z-index:9;pointer-events:none}
+  #cursor svg{width:44px;height:44px;filter:drop-shadow(0 4px 10px rgba(0,0,0,.6))}
+  #ring{position:absolute;left:0;top:0;width:20px;height:20px;margin:-10px 0 0 -10px;border-radius:50%;border:3px solid #ffb27a;opacity:0;z-index:8}
+  #cap{position:absolute;left:0;right:0;bottom:60px;display:flex;justify-content:center;opacity:0;z-index:7}
+  #cap div{font-weight:600;font-size:38px;letter-spacing:-.01em;color:#fff;padding:20px 38px;border-radius:20px;background:rgba(9,9,11,.9);border:2px solid #3a3a46;box-shadow:0 18px 50px rgba(0,0,0,.6);max-width:1620px;text-align:center}
+  #cap b{color:#ffb27a}#cap u{text-decoration:none;color:#3ddc97}#cap i{font-style:normal;color:#ff6b85}
+  #vig{position:absolute;inset:0;box-shadow:inset 0 0 240px rgba(0,0,0,.65);pointer-events:none;z-index:6}
+  #flash{position:absolute;inset:0;background:#ffd9f0;opacity:0;z-index:10;pointer-events:none}
+</style>
+</head>
+<body>
+<div id="stage">
+  <iframe id="demo" src="/dayA/#view=crypto"></iframe>
+  <div class="layer" id="where">
+    <div class="lab">Where to find it</div>
+    <div id="menu">
+      <span><svg viewBox="0 0 24 24"><path d="M4 11l8-6 8 6M6 10v10h12V10"/></svg>Overview</span>
+      <span><svg viewBox="0 0 24 24"><path d="M4 19h16M5 15l4-4 3 3 6-7"/></svg>Day Trader Zone</span>
+      <span><svg viewBox="0 0 24 24"><rect x="3" y="12" width="4" height="8" rx="1"/><rect x="10" y="6" width="4" height="14" rx="1"/><rect x="17" y="3" width="4" height="17" rx="1"/></svg>Order Blocks</span>
+      <span><svg viewBox="0 0 24 24"><path d="M3 12h4l2.5-6 4 12 2.5-6H21"/></svg>Live</span>
+      <span id="cryItem"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 8h4a2 2 0 0 1 0 4h-4zm0 4h4.5a2 2 0 0 1 0 4H9.5zM9.5 7v10M11 6v2m2-2v2m-2 8v2m2-2v2"/></svg>Crypto</span>
+      <span><svg viewBox="0 0 24 24"><path d="m12 4 2.5 5 5.5.8-4 3.9.9 5.5-4.9-2.6-4.9 2.6.9-5.5-4-3.9 5.5-.8z"/></svg>Watchlist</span>
+    </div>
+    <h2>OneView menu &rarr; <b>Crypto</b></h2>
+    <p>Sign in, tap Crypto. It opens right inside OneView.</p>
+  </div>
+  <div class="layer dusk" id="end"><div class="sun"></div><div class="floor"></div><div class="hz"></div><div class="shade"></div>
+    <div class="lock"><img src="/static/brand/oneview-logo.png" alt="OneView"><div class="ov">ONEVIEW</div><div class="cr">Crypto</div></div>
+    <div class="go">Open OneView &rarr; Crypto</div><div class="fine">Live, 24/7. Information and education only. Not financial advice.</div></div>
+  <div class="layer dusk" id="title" style="opacity:1"><div class="sun"></div><div class="floor"></div><div class="hz"></div><div class="shade"></div>
+    <div class="lock"><img src="/static/brand/oneview-logo.png" alt="OneView"><div class="ov">ONEVIEW</div><div class="cr">Crypto</div><div class="tag">Live order flow &middot; 24/7</div></div></div>
+  <div id="cap"><div id="capText"></div></div>
+  <div id="ring"></div>
+  <div id="cursor"><svg viewBox="0 0 24 24"><path d="M5 3l14 8-6 1.6L10 19z" fill="#fff" stroke="#09090b" stroke-width="1.2"/></svg></div>
+  <div id="vig"></div><div id="flash"></div>
+</div>
+<script>
+// Every scene follows the narration: TL.start[i] is when line i+1 begins (see make_audio.py). capture.mjs sets TL, then calls render(t) per frame.
+let TL = null, L = [], DUR = 60, T_WHERE = 6, T_DEMO = 11, T_END = 51;
+window.setTimeline = (tl) => { TL = tl; L = tl.start; DUR = tl.dur; T_WHERE = L[2] - 0.4; T_DEMO = L[3] - 0.35; T_END = L[10] - 0.35; build(); };
+const $ = (id) => document.getElementById(id);
+const cl = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
+const ss = (t) => { t = cl(t); return t * t * (3 - 2 * t); };
+const ramp = (t, a, b) => ss((t - a) / (b - a));
+const box = (t, a, b, f = 0.3) => Math.min(ramp(t, a, a + f), 1 - ramp(t, b - f, b));
+let CAPS = [], CAM = [], SCR = [], T_HZ = [], T_HOV = [0, 0];
+function build() {
+  CAPS = [[3, "The <b>top five coins</b>, live: price, and who is pushing harder"], [4, "Live <b>order book</b>: orders waiting to buy and sell, big walls marked"], [5, "The chart, with a <b>heatmap</b> of where the big orders sit"],
+    [6, "<b>Live intelligence</b>: direction dial, buyers vs sellers, levels to watch"], [7, "Short term &middot; Intraday &middot; Swing. <b>No made-up confidence</b>"], [8, "<b>Where is the money moving?</b> <u>Green is buying</u> &middot; <i>red is selling</i>"], [9, "News, whale trades and liquidations"]]
+    .map(([i, h]) => [L[i] + 0.05, L[i + 1] - 0.2, h]);
+  // camera: [time, target]. A target is a selector inside the crypto page, the part of its width to frame, the tallest slice to frame, and the most zoom allowed.
+  const full = null, strip = (a, b) => ({ sel: "#markets", part: [a, b], h: 150, max: 1.75 });
+  CAM = [[T_DEMO, full], [L[3] + 0.7, full], [L[3] + 1.5, strip(0, 0.55)], [L[4] - 0.3, strip(0.42, 1)], [L[4] + 0.5, { sel: ".bookc", h: 540, max: 1.85 }], [L[5] - 0.2, { sel: ".bookc", h: 540, max: 1.85, dy: 90 }],
+    [L[5] + 0.6, { sel: ".chartc", h: 600, max: 1.7 }], [L[6] - 0.2, { sel: ".chartc", h: 600, max: 1.62 }], [L[6] + 0.6, { sel: ".intelc", h: 430, max: 1.9 }], [L[6] + 3.4, { sel: ".intelc", h: 430, max: 1.9 }], [L[6] + 4.6, { sel: ".intelc", h: 560, max: 1.75, dy: 170 }],
+    [L[7] + 0.5, { sel: ".intelc", h: 560, max: 1.75 }], [L[8] - 0.7, { sel: ".intelc", h: 560, max: 1.75 }], [L[8] - 0.1, full], [L[8] + 2.4, { sel: "#money", h: 640, max: 1.06 }], [L[8] + 3.6, { sel: "#board", part: [0, 0.62], h: 460, max: 1.5 }], [L[8] + 6.2, { sel: "#board", part: [0.38, 1], h: 460, max: 1.5 }], [L[9] - 0.5, { sel: "#board", part: [0.38, 1], h: 460, max: 1.5 }],
+    [L[9] + 0.4, { sel: "#newsc", h: 520, max: 1.6 }], [L[9] + 2.0, { sel: "#newsc", h: 520, max: 1.6 }], [L[9] + 2.9, { sel: "#whales", h: 420, max: 1.5, grow: 1 }], [T_END, { sel: "#whales", h: 420, max: 1.42, grow: 1 }]];
+  // page scroll inside the crypto view: [from, to, selector to bring to the top]
+  SCR = [[L[8] - 0.7, L[8] + 0.1, "#money"], [L[9] - 0.4, L[9] + 0.4, "#newsc"], [L[9] + 2.1, L[9] + 2.9, "#whales"]];
+  T_HZ = [[L[7] + 0.35, "intraday"], [L[7] + 1.9, "swing"], [L[7] + 3.7, "short"]];
+  T_HOV = [L[8] + 3.9, L[8] + 5.9];
+}
+const app = () => $("demo").contentWindow;
+const cry = () => { try { const f = app().document.getElementById("cry-frame"); return f && f.contentWindow && f.contentWindow.document.getElementById("board") ? f.contentWindow : null; } catch (e) { return null; } };
+const fr = () => app().document.getElementById("cry-frame").getBoundingClientRect();
+window.demoReady = () => { const C = cry(); return !!(C && C.__flow && C.__flow.strands.length && C.document.querySelector("#intelbody .glance") && C.document.querySelectorAll("#book tr, #book .row, #book div").length); };
+function view(tg) {                                        // where the camera sits for one target
+  if (!tg) return { s: 1, fx: 960, fy: 540 };
+  const C = cry(), F = fr(), e = C.document.querySelector(tg.sel); if (!e) return { s: 1, fx: 960, fy: 540 };
+  let r = e.getBoundingClientRect(); if (tg.grow) r = e.closest(".card").getBoundingClientRect();
+  let x0 = r.left, x1 = r.right; if (tg.part) { x0 = r.left + r.width * tg.part[0]; x1 = r.left + r.width * tg.part[1]; }
+  const y0 = Math.max(0, r.top) + (tg.dy || 0), y1 = Math.min(F.height, Math.min(r.bottom, y0 + tg.h)), w = x1 - x0, h = Math.max(120, y1 - y0);
+  return { s: Math.max(1, Math.min(tg.max, 1920 / (w + 70), 1080 / (h + 90))), fx: F.left + (x0 + x1) / 2, fy: F.top + y0 + h / 2 };
+}
+function cam(t) {
+  let i = 0; while (i < CAM.length - 2 && t > CAM[i + 1][0]) i++;
+  const a = view(CAM[i][1]), b = view(CAM[i + 1][1]), k = ss((t - CAM[i][0]) / (CAM[i + 1][0] - CAM[i][0]));
+  const s = a.s + (b.s - a.s) * k, fx = a.fx + (b.fx - a.fx) * k, fy = a.fy + (b.fy - a.fy) * k;
+  return { s, tx: cl(960 - fx * s, 1920 - 1920 * s, 0), ty: cl(540 - fy * s, 1080 - 1080 * s, 0) };
+}
+const done = {}; const once = (k, t, at, fn) => { if (t >= at && !done[k]) { done[k] = 1; try { fn(); } catch (e) { console.error("action " + k + ": " + e); } } };
+let scrollY0 = 0, curPt = null;
+window.render = (t) => {
+  // title, menu, end card
+  $("title").style.opacity = 1 - ramp(t, T_WHERE - 0.1, T_WHERE + 0.3);
+  for (const id of ["title", "end"]) { const el = $(id), lt = id === "title" ? t : t - T_END; el.querySelector(".floor").style.backgroundPosition = `0 ${(lt * 150) % 120}px`;
+    el.querySelector(".lock").style.transform = `scale(${1 + 0.035 * ss(lt / 6)})`; el.querySelector(".cr").style.opacity = 0.93 + 0.07 * Math.sin(lt * 9); }
+  $("where").style.opacity = box(t, T_WHERE, T_DEMO + 0.15, 0.3);
+  const tClick = L[2] + 1.9, hit = ramp(t, tClick, tClick + 0.2), it = $("cryItem");
+  it.style.color = hit > 0.5 ? "#1a0c03" : "#9c9ca8"; it.style.background = `rgba(255,122,47,${hit})`; it.style.boxShadow = `0 0 ${46 * hit}px rgba(255,122,47,${0.6 * hit})`;
+  $("end").style.opacity = ramp(t, T_END - 0.2, T_END + 0.35);
+  $("flash").style.opacity = 0.45 * Math.max(box(t, T_WHERE - 0.25, T_WHERE + 0.25, 0.2), box(t, T_DEMO - 0.25, T_DEMO + 0.3, 0.2), box(t, T_END - 0.3, T_END + 0.25, 0.2));
+  // the real page
+  const d = $("demo"), C = cry(); let c = { s: 1, tx: 0, ty: 0 };
+  if (C && t > T_DEMO - 1.2 && t < T_END + 0.6) {
+    C.document.documentElement.style.scrollBehavior = "auto";
+    let y = 0; for (const [a, b, sel] of SCR) { if (t < a) break; const e = C.document.querySelector(sel), top = e.closest(".card").getBoundingClientRect().top + C.scrollY - 62, k = ss((t - a) / (b - a)); if (k < 1) { y = scrollY0 + (top - scrollY0) * k; } else { y = top; scrollY0 = top; } }
+    if (Math.abs(C.scrollY - y) > 0.5) C.scrollTo(0, y);
+    for (const [at, hz] of T_HZ) once("hz" + hz + at, t, at, () => C.document.querySelector(`#hzs button[data-h="${hz}"]`).click());
+    if (C.__vt) C.__vt.step(t);
+    c = cam(cl(t, T_DEMO, T_END));
+    const B = C.document.getElementById("board"), F = fr();
+    if (t >= T_HOV[0] - 0.8 && t < T_HOV[1]) { const st = C.__flow.strands.filter((x) => !x.perp && x.pts).sort((a, b) => b.str - a.str)[0];
+      if (st) { const p = st.pts[11], br = B.getBoundingClientRect(), k = ramp(t, T_HOV[0] - 0.8, T_HOV[0]), px = br.left + p[0], py = br.top + p[1];
+        curPt = { x: c.tx + (F.left + px - 200 * (1 - k)) * c.s, y: c.ty + (F.top + py + 160 * (1 - k)) * c.s };
+        if (t >= T_HOV[0]) B.dispatchEvent(new C.MouseEvent("mousemove", { clientX: px, clientY: py, bubbles: true })); } }
+    once("unhover", t, T_HOV[1], () => B.dispatchEvent(new C.MouseEvent("mouseleave")));
+  }
+  d.style.opacity = ramp(t, T_DEMO - 0.15, T_DEMO + 0.3) * (1 - ramp(t, T_END - 0.1, T_END + 0.35));
+  d.style.transform = `translate(${c.tx}px,${c.ty}px) scale(${c.s})`;
+  // pointer: the menu click, then the hover on the busiest line
+  let cx = -100, cy = -100, co = 0, ro = 0, rs = 1;
+  if (t >= T_WHERE + 0.2 && t < T_DEMO) { const r = it.getBoundingClientRect(), k = ramp(t, T_WHERE + 0.4, tClick - 0.15);
+    cx = 1380 + (r.left + r.width * 0.55 - 1380) * k; cy = 900 + (r.top + r.height * 0.6 - 900) * k; co = box(t, T_WHERE + 0.2, T_DEMO, 0.25);
+    const rp = cl((t - tClick) / 0.6); ro = t >= tClick ? 1 - rp : 0; rs = 1 + rp * 5; }
+  else if (t >= T_HOV[0] - 0.8 && t < T_HOV[1] && curPt) { cx = curPt.x; cy = curPt.y; co = box(t, T_HOV[0] - 0.8, T_HOV[1], 0.25); }
+  $("cursor").style.opacity = co; $("cursor").style.transform = `translate(${cx - 8}px,${cy - 4}px)`;
+  $("ring").style.opacity = ro; $("ring").style.transform = `translate(${cx}px,${cy}px) scale(${rs})`;
+  let cap = null; for (const q of CAPS) if (t >= q[0] && t <= q[1]) cap = q;
+  if (cap) { if ($("capText").dataset.k !== cap[2]) { $("capText").innerHTML = cap[2]; $("capText").dataset.k = cap[2]; }
+    $("cap").style.opacity = box(t, cap[0], cap[1], 0.22); $("cap").style.transform = `translateY(${(1 - ramp(t, cap[0], cap[0] + 0.25)) * 18}px)`; }
+  else $("cap").style.opacity = 0;
+};
+window.ready = (async () => { await document.fonts.ready; await Promise.all([...document.images].map((im) => im.complete ? 0 : new Promise((r) => { im.onload = im.onerror = r; }))); return true; })();
+</script>
+</body>
+</html>

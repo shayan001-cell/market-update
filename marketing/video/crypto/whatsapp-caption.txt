@@ -1,0 +1,20 @@
+🌴 *NEW IN ONEVIEW: CRYPTO*
+
+Live order flow for the top 5 coins, built right into OneView. 24/7.
+
+▶️ *Watch the 1-minute video above to see it in action.*
+
+*What you get*
+🪙 Top 5 coins live: price, and who is pushing harder, buyers or sellers
+📒 Live order book with the big buy and sell walls marked
+🔥 Chart with a heatmap of where the big orders sit
+🎯 Direction dial, buyers vs sellers, and the price levels to watch
+🌊 Money flow: real trades from 5 exchanges running into each coin (green = buying, red = selling)
+🐋 Whale trades, liquidations and the news moving the market
+
+*How to open it*
+1️⃣ Go to https://shayan001-cell.github.io/market-update/
+2️⃣ Sign in with your email (no password)
+3️⃣ Tap *Crypto* in the menu
+
+_Information and education only. Not financial advice._
