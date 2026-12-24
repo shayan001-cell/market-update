@@ -197,6 +197,11 @@ def ensure_user(email: str) -> dict[str, Any]:
         return dict(con.execute("SELECT * FROM users WHERE email = ?", (email,)).fetchone())
 
 
+def user_exists(email: str) -> bool:
+    with connect() as con:
+        return con.execute("SELECT 1 FROM users WHERE email = ?", (email.lower(),)).fetchone() is not None
+
+
 def touch_login(email: str) -> None:
     with connect() as con:
         con.execute("UPDATE users SET last_login = ? WHERE email = ?", (time.time(), email))
@@ -325,9 +330,32 @@ def create_token(token: str, email: str, ttl_s: int) -> None:
         con.execute("INSERT INTO signin_tokens(token, email, created, expires) VALUES (?, ?, ?, ?)", (token, email, now, now + ttl_s))
 
 
-def recent_token_for(email: str, within_s: int = 60) -> bool:
+def recent_token_for(email: str, within_s: int = 60, kind: str = "") -> bool:
+    """A link was made for this address moments ago. `kind` ("pw_", "ev_") looks at that sort of link only, so a
+    confirmation email never blocks a reset email or the other way round."""
     with connect() as con:
-        return con.execute("SELECT 1 FROM signin_tokens WHERE email = ? AND created > ?", (email, time.time() - within_s)).fetchone() is not None
+        return con.execute("SELECT 1 FROM signin_tokens WHERE email = ? AND created > ? AND substr(token, 1, ?) = ?",
+                           (email, time.time() - within_s, len(kind), kind)).fetchone() is not None
+
+
+def peek_token(token: str) -> dict[str, Any] | None:
+    """The live (unused, unexpired) token row, without using it up."""
+    with connect() as con:
+        row = con.execute("SELECT * FROM signin_tokens WHERE token = ? AND used_at IS NULL AND expires > ?", (token, time.time())).fetchone()
+        return dict(row) if row else None
+
+
+def claim_token(token: str) -> bool:
+    """Use a token up. True for exactly one caller, even when two requests arrive together."""
+    now = time.time()
+    with connect() as con:
+        return con.execute("UPDATE signin_tokens SET used_at = ? WHERE token = ? AND used_at IS NULL AND expires > ?", (now, token, now)).rowcount == 1
+
+
+def drop_links(email: str, kind: str) -> None:
+    """Kill every unused link of one sort for an address (after its password changed, older links must not work)."""
+    with connect() as con:
+        con.execute("DELETE FROM signin_tokens WHERE email = ? AND used_at IS NULL AND substr(token, 1, ?) = ?", (email, len(kind), kind))
 
 
 def consume_token(token: str) -> dict[str, Any] | None:

@@ -27,6 +27,7 @@ import time
 from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
+from urllib.parse import quote
 
 def _raise_file_limit(target: int = 10240) -> None:
     """launchd starts agents with a 256 open-file limit; a build (many sockets + yfinance's per-thread cache
@@ -56,6 +57,19 @@ from .analyze import _clean, _scan_slim, analyze_ticker, build_report
 
 log = logging.getLogger("market_update.server")
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+
+
+class _HideLinkTokens(logging.Filter):
+    """One-time links carry their token in the address; keep it out of the access log."""
+    _re = re.compile(r"([?&](?:rt|t|token)=)(?:pw_|ev_|dv_)?[A-Za-z0-9_\-]{16,}")
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        if isinstance(record.args, tuple):
+            record.args = tuple(self._re.sub(r"\1hidden", a) if isinstance(a, str) else a for a in record.args)
+        return True
+
+
+logging.getLogger("uvicorn.access").addFilter(_HideLinkTokens())
 
 DATA_DIR = Path(os.environ.get("MU_DATA_DIR", config.OUTPUT_DIR))
 REPORT_PATH = DATA_DIR / "report.json"
@@ -1101,7 +1115,7 @@ def _send_link(email: str, link: str) -> bool:
     if not mail.status()["configured"]:
         return False
     subject, text, html = mail.signin_email(link, LINK_MINUTES)
-    mail.send(email, subject, text, html)
+    mail.send_account(email, subject, text, html)
     return True
 
 
@@ -1229,10 +1243,11 @@ async def auth_request(request: Request, payload: dict[str, Any] = Body(...)) ->
 _USERNAME_RE = re.compile(r"^[A-Za-z][A-Za-z0-9._-]{2,23}$")
 PW_MIN, PW_MAX = 8, 128
 RESET_MINUTES = 30
-LOGIN_FAILS, LOGIN_WINDOW_S = 8, 15 * 60
+LOGIN_FAILS, LOGIN_WINDOW_S = 8, 15 * 60            # wrong passwords per account from one network, then a pause
+LOGIN_FAILS_ACCOUNT = 30                             # and per account from everywhere, so a stranger's guesses do not lock the member out early
 _login_fails: dict[str, list[float]] = {}
 _register_hits: dict[str, list[float]] = {}
-REGISTER_PER_IP_HOUR = 6
+REGISTER_PER_IP_HOUR = 10                            # phones on one mobile network can share an address
 _DUMMY_SALT = secrets.token_bytes(16)
 
 
@@ -1246,6 +1261,8 @@ def _pw_problem(password: Any, email: str = "", username: str = "") -> str | Non
         return f"Use at least {PW_MIN} characters for the password."
     if len(password) > PW_MAX:
         return f"Keep the password under {PW_MAX} characters."
+    if password != password.strip():
+        return "The password cannot start or end with a space."
     low = password.lower()
     if low in {"password", "12345678", "123456789", "qwertyuiop", "oneview123", "password1", "11111111"} or len(set(password)) < 4:
         return "That password is too easy to guess. Choose a longer or less common one."
@@ -1259,6 +1276,47 @@ def _throttled(bucket: dict[str, list[float]], key: str, limit: int, window_s: i
     hits = [h for h in bucket.get(key, []) if now - h < window_s]
     bucket[key] = hits
     return len(hits) >= limit
+
+
+def _wait_minutes(bucket: dict[str, list[float]], key: str, window_s: int) -> int:
+    hits = bucket.get(key) or [time.time()]
+    return max(1, int((window_s - (time.time() - hits[0])) // 60) + 1)
+
+
+def _pw_matches(cred: dict[str, Any] | None, password: str) -> bool:
+    """Check a password. A stray space around it (phone keyboards and pasting add one) is forgiven. Runs the hash even with
+    no account, so a missing account takes as long as a wrong password."""
+    salt = bytes.fromhex(cred["pw_salt"]) if cred else _DUMMY_SALT
+    want = cred["pw_hash"] if cred else ""
+    tries = [password] + ([password.strip()] if password != password.strip() else [])
+    return any([hmac.compare_digest(_pw_hash(p, salt), want) for p in tries]) and bool(cred)
+
+
+def _clear_lockout(email: str) -> None:
+    """The member proved who they are (right password, or the emailed link): forget the wrong tries on this account."""
+    for k in [k for k in _login_fails if k == "id:" + email or k.startswith("id:" + email + "|")]:
+        _login_fails.pop(k, None)
+
+
+async def _deliver(email: str, message: tuple[str, str, str], what: str) -> bool:
+    """Send one account email, trying again after 5 and 30 seconds. Never raises."""
+    for wait in (0, 5, 30):
+        if wait:
+            await asyncio.sleep(wait)
+        try:
+            await asyncio.to_thread(mail.send_account, email, *message)
+            return True
+        except Exception as e:  # noqa: BLE001
+            log.warning("%s email failed for %s: %s", what, email, e)
+    db.log_activity(email, "account_email_failed", what)
+    return False
+
+
+def _tell_password_changed(email: str, how: str) -> None:
+    """Let the member know their password changed, so a change they did not make is noticed."""
+    if mail.status()["configured"]:
+        site = os.environ.get("MU_SITE_URL", "").rstrip("/") or config.PUBLIC_URL
+        _bg(_deliver(email, mail.password_changed_email(email, site), "password changed"))
 
 
 def _start_session(request: Request, email: str, how: str, verified: bool = False, extra: dict[str, Any] | None = None) -> JSONResponse:
@@ -1290,16 +1348,17 @@ async def _send_verify_link(email: str) -> tuple[bool, str]:
     try:
         if mail.status()["configured"]:
             subject, text, html = mail.verify_email(link, VERIFY_HOURS, email)
-            await asyncio.to_thread(mail.send, email, subject, text, html)
+            await asyncio.to_thread(mail.send_account, email, subject, text, html)
             sent = True
     except Exception as e:  # noqa: BLE001
         log.warning("confirmation email failed for %s: %s", email, e)
     return sent, link
 
 
-def _confirm_page(title: str, text: str, ok: bool) -> HTMLResponse:
+def _confirm_page(title: str, text: str, ok: bool, email: str = "") -> HTMLResponse:
     site = os.environ.get("MU_SITE_URL", "").rstrip("/") or config.PUBLIC_URL
-    btn = f'<a href="{site}/?signin=1{"&confirmed=1" if ok else ""}" style="display:inline-block;margin-top:24px;background:#FF7A2F;color:#1A0C03;text-decoration:none;font-weight:700;font-size:16px;padding:14px 30px;border-radius:10px">Sign in to OneView</a>'
+    who = "#em=" + quote(email, safe="") if email else ""      # after the #, so the address is never sent to a server or logged
+    btn = f'<a href="{site}/?signin=1{"&confirmed=1" if ok else ""}{who}" style="display:inline-block;margin-top:24px;background:#FF7A2F;color:#1A0C03;text-decoration:none;font-weight:700;font-size:16px;padding:14px 30px;border-radius:10px">Sign in to OneView</a>'
     return HTMLResponse(f"""<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>OneView</title></head>
 <body style="margin:0;min-height:100vh;display:grid;place-items:center;background:#09090B;font-family:-apple-system,'Segoe UI',Helvetica,Arial,sans-serif;color:#F5F5F7">
 <main style="max-width:440px;margin:24px;padding:32px;background:#121216;border:1px solid #26262E;border-radius:16px">
@@ -1318,30 +1377,38 @@ async def auth_confirm(request: Request, t: str = "") -> HTMLResponse:
         rec = dict(row) if row else None
     cred = db.credential(rec["email"]) if rec else None
     if rec and cred and cred.get("verified") and rec.get("used_at"):
-        return _confirm_page("Your email is already confirmed", "Sign in with your email and password.", True)
+        return _confirm_page("Your email is already confirmed", "Sign in with your email and password.", True, rec["email"])
     if not rec or not cred or rec.get("used_at") or rec["expires"] < time.time():
         return _confirm_page("This link has expired", "Sign in with your email and password and we send you a fresh confirmation link.", False)
-    db.consume_token(t)
     email = rec["email"]
+    if not db.claim_token(t):                            # a second click landed at the same moment; the first one did the work
+        return _confirm_page("Your email is already confirmed", "Sign in with your email and password.", True, email)
     db.ensure_user(email)
     db.mark_email_verified(email)
+    db.close_sessions(email)                             # sessions from the old email-only sign-in never proved the inbox: they end here
     db.log_activity(email, "email_confirmed", f"ip {_client_ip(request)}")
     _bg(_send_welcome(email))
-    return _confirm_page("Email confirmed", "Your OneView account is ready. Sign in with your email and the password you chose. A welcome email is on its way.", True)
+    return _confirm_page("Email confirmed", "Your OneView account is ready. Sign in with your email and the password you chose. A welcome email is on its way.", True, email)
 
 
-async def _send_pw_link(request: Request, email: str, new: bool) -> tuple[bool, str]:
-    """Make a one-time password link for `email` and mail it. Returns (mailed, link)."""
+def _make_pw_link(request: Request, email: str) -> str:
+    """A one-time link that lets whoever opens it choose the password for `email`."""
     token = "pw_" + secrets.token_urlsafe(32)
     db.create_token(token, email, RESET_MINUTES * 60)
     site = os.environ.get("MU_SITE_URL", "").rstrip("/")
     base = site or (os.environ.get("MU_PUBLIC_URL") or _public_url(request)).rstrip("/")
-    link = f"{base}/?reset=1#rt={token}"
+    link = f"{base}/?reset=1&rt={token}"      # before any #: some mail apps drop that part. Kept short, long links look like spam
+    return link
+
+
+async def _send_pw_link(request: Request, email: str, new: bool) -> tuple[bool, str]:
+    """Make a one-time password link for `email` and mail it. Returns (mailed, link)."""
+    link = _make_pw_link(request, email)
     sent = False
     try:
         if mail.status()["configured"]:
             subject, text, html = mail.reset_email(link, RESET_MINUTES, email, new=new)
-            await asyncio.to_thread(mail.send, email, subject, text, html)
+            await asyncio.to_thread(mail.send_account, email, subject, text, html)
             sent = True
     except Exception as e:  # noqa: BLE001
         log.warning("password link email failed for %s: %s", email, e)
@@ -1365,7 +1432,7 @@ async def _send_welcome(email: str) -> bool:
             return False
         site = os.environ.get("MU_SITE_URL", "").rstrip("/") or config.PUBLIC_URL
         subject, text, html = mail.welcome_email(email, site)
-        await asyncio.to_thread(mail.send, email, subject, text, html)
+        await asyncio.to_thread(mail.send_account, email, subject, text, html)
         db.log_activity(email, "welcome_email_sent", "")
         return True
     except Exception as e:  # noqa: BLE001
@@ -1391,7 +1458,7 @@ async def auth_register(request: Request, payload: dict[str, Any] = Body(...)) -
         if db.credential(email):
             raise HTTPException(status_code=409, detail="That email already has a password. Sign in, or use Forgot password.")
         out: dict[str, Any] = {"status": "confirm", "minutes": RESET_MINUTES, "mail": False}
-        if not db.recent_token_for(email, 60):
+        if not db.recent_token_for(email, 60, "pw_"):
             sent, link = await _send_pw_link(request, email, new=True)
             out["mail"] = sent
             if not sent and _on_this_mac(request):
@@ -1435,26 +1502,27 @@ async def auth_login(request: Request, payload: dict[str, Any] = Body(...)) -> J
     """Sign in with a User ID (or the account's email) and password. One answer for every failure, so it never says which part was wrong."""
     login = str(payload.get("login", "")).strip()[:120]
     password = payload.get("password")
-    bad = HTTPException(status_code=401, detail="That email or password is not right.")
+    bad = HTTPException(status_code=401, detail="That email or password is not right. No password yet, or forgot it? Use Forgot password and we email you a link.")
     if not login or not isinstance(password, str) or not password or len(password) > PW_MAX:
         raise bad
     ip = _client_ip(request)
-    if _throttled(_login_fails, "ip:" + ip, LOGIN_FAILS * 3, LOGIN_WINDOW_S) or _throttled(_login_fails, "id:" + login.lower(), LOGIN_FAILS, LOGIN_WINDOW_S):
-        raise HTTPException(status_code=429, detail="Too many tries. Wait 15 minutes, or use Forgot password.")
     cred = db.credential(login)
-    salt = bytes.fromhex(cred["pw_salt"]) if cred else _DUMMY_SALT          # hash either way, so a missing account takes as long as a wrong password
-    digest = await asyncio.to_thread(_pw_hash, password, salt)
-    if not cred or not hmac.compare_digest(digest, cred["pw_hash"]):
+    who = "id:" + (cred["email"] if cred else login.lower())                # User ID and email count as the same account
+    for key, limit in (("ip:" + ip, LOGIN_FAILS * 3), (who + "|" + ip, LOGIN_FAILS), (who, LOGIN_FAILS_ACCOUNT)):
+        if _throttled(_login_fails, key, limit, LOGIN_WINDOW_S):
+            mins = _wait_minutes(_login_fails, key, LOGIN_WINDOW_S)
+            raise HTTPException(status_code=429, detail=f"Too many tries. Wait {mins} minute{'' if mins == 1 else 's'}, or use Forgot password to get in now.")
+    if not await asyncio.to_thread(_pw_matches, cred, password):
         now = time.time()
-        _login_fails["ip:" + ip].append(now)
-        _login_fails["id:" + login.lower()].append(now)
+        for key in ("ip:" + ip, who + "|" + ip, who):
+            _login_fails.setdefault(key, []).append(now)
         db.log_activity(cred["email"] if cred else None, "login_failed", f"ip {ip}")
         raise bad
-    _login_fails.pop("id:" + login.lower(), None)
+    _clear_lockout(cred["email"])
     if not cred.get("verified"):
         # The password is right but the email was never confirmed: send the link again and keep the door shut.
         sent = True
-        if not db.recent_token_for(cred["email"], 60):
+        if not db.recent_token_for(cred["email"], 60, "ev_"):
             sent, _link = await _send_verify_link(cred["email"])
         raise HTTPException(status_code=403, detail=f"Confirm your email first. We sent a link to {cred['email']}. Open it, then sign in." if sent
                             else "Confirm your email first. The confirmation email could not be sent right now. Try again in a few minutes.")
@@ -1469,17 +1537,101 @@ async def auth_forgot(request: Request, payload: dict[str, Any] = Body(...)) -> 
     login = str(payload.get("login", "")).strip()[:120]
     ip = _client_ip(request)
     out: dict[str, Any] = {"status": "ok", "minutes": RESET_MINUTES, "mail": bool(mail.status()["configured"])}
-    if not login or _throttled(_register_hits, "fg:" + ip, 6, 3600):
-        return JSONResponse(out, headers={"Cache-Control": "no-store"})
-    _register_hits["fg:" + ip].append(time.time())
+    if not login:
+        raise HTTPException(status_code=400, detail="Enter your email address.")
+    for key, limit in (("fg:" + ip, 12), ("fg:" + login.lower(), 6)):       # counted the same for known and unknown addresses
+        if _throttled(_register_hits, key, limit, 3600):
+            mins = _wait_minutes(_register_hits, key, 3600)
+            raise HTTPException(status_code=429, detail=f"Too many reset requests. Use the newest email we sent, or try again in {mins} minute{'' if mins == 1 else 's'}.")
+        _register_hits[key].append(time.time())
     cred = db.credential(login)
-    target = cred["email"] if cred else (login.lower() if login.lower() in config.ADMIN_EMAILS else None)   # the owner can set a first password this way
-    if target and not db.recent_token_for(target, 60):
+    # A member from before passwords has no password to reset: the same form sends them a link to set their first one.
+    # The link only ever goes to the address on file, so asking for it gives nothing away. The owner sets theirs the same way.
+    low = login.lower()
+    target = cred["email"] if cred else (low if (low in config.ADMIN_EMAILS or db.user_exists(low)) else None)
+    if target and not db.recent_token_for(target, 60, "pw_"):
         db.log_activity(target, "password_reset_requested", f"ip {ip}")
-        sent, link = await _send_pw_link(request, target, new=not cred)
-        if not sent and _on_this_mac(request):
+        link = _make_pw_link(request, target)
+        if out["mail"]:                         # sent in the background with retries: the answer takes the same time for every address
+            _bg(_deliver(target, mail.reset_email(link, RESET_MINUTES, target, new=not cred), "password link"))
+        elif _on_this_mac(request):
             out["dev_link"] = link              # only ever shown to a browser on this machine
     return JSONResponse(out, headers={"Cache-Control": "no-store"})
+
+
+@app.post("/api/auth/resend-confirm")
+async def auth_resend_confirm(request: Request, payload: dict[str, Any] = Body(...)) -> JSONResponse:
+    """Send the confirmation email again. The answer is the same whether or not an account is waiting for it."""
+    email = str(payload.get("email", "")).strip().lower()[:120]
+    key = "rc:" + _client_ip(request)
+    if _throttled(_register_hits, key, 12, 3600):
+        raise HTTPException(status_code=429, detail="Too many requests. Use the newest email we sent, or try again in an hour.")
+    _register_hits[key].append(time.time())
+    cred = db.credential(email)
+    if cred and not cred.get("verified") and not db.recent_token_for(cred["email"], 50, "ev_"):
+        token = "ev_" + secrets.token_urlsafe(32)
+        db.create_token(token, cred["email"], VERIFY_HOURS * 3600)
+        _bg(_deliver(cred["email"], mail.verify_email(f"{_api_root()}/auth/confirm?t={token}", VERIFY_HOURS, cred["email"]), "confirmation"))
+        db.log_activity(cred["email"], "email_confirmation_sent", "asked again")
+    return JSONResponse({"status": "ok"}, headers={"Cache-Control": "no-store"})
+
+
+@app.post("/api/auth/reset-check")
+async def auth_reset_check(request: Request, payload: dict[str, Any] = Body(...)) -> JSONResponse:
+    """Is this password link still good? Asked when the page opens, so nobody types a new password into a dead link."""
+    token, ip = str(payload.get("token", "")), _client_ip(request)
+    if _throttled(_login_fails, "rs:" + ip, LOGIN_FAILS * 2, LOGIN_WINDOW_S):
+        raise HTTPException(status_code=429, detail="Too many tries. Wait 15 minutes.")
+    rec = db.peek_token(token) if token.startswith("pw_") else None
+    if not rec:
+        _login_fails["rs:" + ip].append(time.time())
+        return JSONResponse({"valid": False}, headers={"Cache-Control": "no-store"})
+    return JSONResponse({"valid": True, "email": rec["email"], "new": not db.credential(rec["email"])}, headers={"Cache-Control": "no-store"})
+
+
+@app.post("/api/auth/change-password")
+async def auth_change_password(request: Request, payload: dict[str, Any] = Body(...)) -> JSONResponse:
+    """A signed-in member changes their password. The current one is asked for again, so an open screen is not enough."""
+    email = _session_email(request)
+    if not email:
+        raise HTTPException(status_code=401, detail="Your session has ended. Sign in again.")
+    current, password, ip = payload.get("current"), payload.get("password"), _client_ip(request)
+    cred = db.credential(email)
+    if not cred or not cred.get("verified"):
+        raise HTTPException(status_code=409, detail="This account has no confirmed password yet. Use the emailed link to set one.")
+    if not isinstance(current, str) or not current or len(current) > PW_MAX:
+        raise HTTPException(status_code=400, detail="Enter your current password.")
+    key = "cp:" + email
+    if _throttled(_login_fails, key, LOGIN_FAILS, LOGIN_WINDOW_S):
+        raise HTTPException(status_code=429, detail=f"Too many tries. Wait {_wait_minutes(_login_fails, key, LOGIN_WINDOW_S)} minutes, or have a link emailed to you.")
+    if not await asyncio.to_thread(_pw_matches, cred, current):
+        _login_fails[key].append(time.time())
+        db.log_activity(email, "password_change_failed", f"ip {ip}")
+        raise HTTPException(status_code=403, detail="The current password is not right.")
+    problem = _pw_problem(password, email, cred["username"])
+    if problem:
+        raise HTTPException(status_code=400, detail=problem)
+    if password == current.strip() or password == current:
+        raise HTTPException(status_code=400, detail="The new password is the same as the current one. Choose a different one.")
+    salt = secrets.token_bytes(16)
+    digest = await asyncio.to_thread(_pw_hash, password, salt)
+    db.set_password(email, digest, salt.hex())
+    db.drop_links(email, "pw_")
+    _login_fails.pop(key, None)
+    _clear_lockout(email)
+    closed = db.close_other_sessions(email, _raw_session(request))          # this browser stays in, every other one signs in again
+    db.log_activity(email, "password_changed", f"ip {ip} · {closed} other sessions closed")
+    _tell_password_changed(email, "change")
+    return JSONResponse({"status": "ok", "closed": closed}, headers={"Cache-Control": "no-store"})
+
+
+@app.post("/api/auth/my-password-link")
+async def auth_my_password_link(request: Request) -> JSONResponse:
+    """A signed-in member without a password, or who forgot it, gets the link at their own address."""
+    email = _session_email(request)
+    if not email:
+        raise HTTPException(status_code=401, detail="Your session has ended. Sign in again.")
+    return await auth_forgot(request, {"login": email})
 
 
 @app.post("/api/auth/reset")
@@ -1502,13 +1654,21 @@ async def auth_reset(request: Request, payload: dict[str, Any] = Body(...)) -> J
     problem = _pw_problem(password, email, cred["username"] if cred else email)
     if problem:
         raise HTTPException(status_code=400, detail=problem)        # the link is kept, so the member can try a better password
-    db.consume_token(token)
     salt = secrets.token_bytes(16)
     digest = await asyncio.to_thread(_pw_hash, password, salt)
+    if not db.claim_token(token):
+        raise HTTPException(status_code=400, detail="This reset link has expired or was already used. Ask for a new one.")
+    db.drop_links(email, "pw_")                                      # any older reset email dies with this change
+    db.drop_links(email, "ev_")
+    _clear_lockout(email)                                            # locked out, then reset: the new password works everywhere at once
     if cred:
         db.set_password(email, digest, salt.hex())
         db.close_sessions(email)                                     # every device signs in again with the new password
         db.log_activity(email, "password_reset", f"ip {ip}")
+        if cred.get("verified"):
+            _tell_password_changed(email, "reset")
+        else:                                                        # signed up, never confirmed, then used Forgot password: the inbox is proven now
+            _bg(_send_welcome(email))
     else:                                                            # first password for this address (the owner, or a link the admin sent)
         db.ensure_user(email)
         db.set_credential(email, email, digest, salt.hex(), verified=True)
@@ -1596,6 +1756,8 @@ a.pill:hover{{background:#1747D1}} a.pill:focus-visible{{outline:3px solid #85A7
 
 @app.get("/auth/verify")
 async def auth_verify(request: Request, token: str = "") -> Response:
+    if token.startswith(("pw_", "ev_")):              # password and confirmation links have their own pages; they never sign anyone in here
+        token = ""
     rec = db.consume_token(token) if token else None
     if rec and rec.get("used_at") and rec["used_at"] < time.time() - 2:
         rec = None                                    # already used earlier
@@ -1652,7 +1814,7 @@ async def api_me(request: Request) -> JSONResponse:
     state_ = db.login_state(email)
     verified = db.session_verified(_raw_session(request))
     cred = db.credential(email)
-    resp = JSONResponse({"status": "ok", "logged_in": True, "email": email, "username": cred["username"] if cred else None, "has_password": bool(cred), "sessions": state_["active_sessions"], "role": _role(email) if verified else "user", "verified": verified,
+    resp = JSONResponse({"status": "ok", "logged_in": True, "email": email, "username": cred["username"] if cred else None, "has_password": bool(cred and cred.get("verified")), "sessions": state_["active_sessions"], "role": _role(email) if verified else "user", "verified": verified,
                          "name": prof.get("name") or "",
                          "profile": {"accepted_disclaimer_at": prof.get("accepted_disclaimer_at"), "tickers": prof.get("tickers", []), "created": prof.get("created"), "name": prof.get("name")}},
                         headers={"Cache-Control": "no-store"})

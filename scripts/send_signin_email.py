@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""OneView upgrade notice: sign-in is now email and password. One email per member, 4 to 5.5 minutes apart, a different gap each time.
+"""OneView upgrade notice: sign-in is now email and password. One email per member, in random order, 4 to 14 minutes apart, a different gap each time (about a day and a half in all).
 
    .venv/bin/python scripts/send_signin_email.py                  dry run: counts only, nothing is sent
    .venv/bin/python scripts/send_signin_email.py --test ADDRESS   one copy to ADDRESS, not recorded
@@ -26,7 +26,7 @@ import os
 from market_update import config, db, mail, server  # noqa: E402
 
 REPLY_TO = "shayan001@live.ca"
-GAP_MIN, GAP_MAX = 240, 330    # seconds between two emails: 4 to 5.5 minutes, a different gap each time (owner's rule, 2026-12-21)
+GAP_MIN, GAP_MAX = 240, 840    # seconds between two emails: 4 to 14 minutes, a different gap each time, order shuffled (owner's rule, 2026-12-21: spread over 1 to 2 days)
 LEDGER = server.DATA_DIR / "signin_email_sent.json"
 LOG = server.DATA_DIR / "signin_email.log"
 
@@ -78,8 +78,9 @@ def main() -> None:
         return
     sent = json.loads(LEDGER.read_text()) if LEDGER.exists() else {}
     todo = [u["email"] for u in db.brief_recipients() if not skip(u["email"]) and u["email"] not in sent and not db.credential(u["email"])]
+    random.shuffle(todo)
     if "--really" not in sys.argv:
-        print(f"dry run: {len(todo)} to send, {len(sent)} already sent, about {len(todo) * (GAP_MIN + GAP_MAX) / 2 / 3600:.1f} hours of sending at 4 to 5.5 minutes apart (nights excluded). Add --really to send.")
+        print(f"dry run: {len(todo)} to send, {len(sent)} already sent, about {len(todo) * (GAP_MIN + GAP_MAX) / 2 / 3600:.1f} hours of sending at 4 to 14 minutes apart, in random order (nights excluded). Add --really to send.")
         return
     log(f"run started: {len(todo)} to send, {len(sent)} already sent")
     failures = 0
