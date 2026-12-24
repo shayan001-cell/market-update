@@ -157,8 +157,10 @@
   }
   const api = async (path, opts) => {
     const o = Object.assign({}, opts || {}); o.headers = Object.assign({}, o.headers || {}); if (API) o.credentials = "include"; if (authToken) o.headers["Authorization"] = "Bearer " + authToken;
-    try { return await fetch(API + path, o); }
-    catch (e) { if (await rediscoverApi()) return fetch(API + path, o); throw e; }
+    let res; try { res = await fetch(API + path, o); }
+    catch (e) { if (o.signal && o.signal.aborted) throw e; if (await rediscoverApi()) res = await fetch(API + path, o); else throw e; }
+    if (res.status === 401 && user && !/^\/api\/(me|auth\/)/.test(path)) sessionEnded();
+    return res;
   };
   let report = null;
   let selectedTicker = null;
@@ -472,10 +474,12 @@
   }
 
   // ---------------------------------------------------------------- candlestick (lightweight-charts)
+  // On a touch screen an up/down swipe that starts on a chart must scroll the page, not the chart. Sideways drags and pinches still work the chart.
+  const mkChart = (L, el, o) => { const c = L.createChart(el, o); if (matchMedia("(pointer: coarse)").matches && !(o && o.handleScroll === false)) c.applyOptions({ handleScroll: { vertTouchDrag: false }, handleScale: { axisPressedMouseMove: { time: true, price: false } } }); return c; };
   function candleChart(el, ohlc, levels, tall) {
     if (!window.LightweightCharts || !ohlc || !ohlc.length) { el.innerHTML = '<div class="muted" style="padding:20px">chart unavailable</div>'; return; }
     const dark = document.documentElement.getAttribute("data-theme") === "dark" || (!document.documentElement.getAttribute("data-theme") && matchMedia("(prefers-color-scheme: dark)").matches);
-    const chart = LightweightCharts.createChart(el, {
+    const chart = mkChart(LightweightCharts, el, {
       height: tall ? 320 : 220, layout: { background: { color: "transparent" }, textColor: cssVar("--muted") || tok("zinc-450"), fontSize: 11 },
       grid: { vertLines: { color: dark ? tok("zinc-800") : tok("zinc-100") }, horzLines: { color: dark ? tok("zinc-800") : tok("zinc-100") } },
       rightPriceScale: { borderColor: cssVar("--border") }, timeScale: { borderColor: cssVar("--border"), timeVisible: false },
@@ -781,7 +785,7 @@
     el.innerHTML = '<div id="ovc" style="position:relative;width:100%;height:100%"></div><div class="ovc-note" id="ovc-note">Loading…</div>';
     const box = $("#ovc");
     const day = chartMode === "day";
-    ovChart = LW.createChart(box, { width: box.clientWidth, height: box.clientHeight, layout: { background: { color: tok("slate-950") }, textColor: tok("zinc-400"), fontSize: 11 },
+    ovChart = mkChart(LW, box, { width: box.clientWidth, height: box.clientHeight, layout: { background: { color: tok("slate-950") }, textColor: tok("zinc-400"), fontSize: 11 },
       grid: { vertLines: { color: tokA("zinc-0", .035) }, horzLines: { color: tokA("zinc-0", .035) } }, rightPriceScale: { borderColor: tokA("zinc-0", .08) },
       ...(day ? { localization: { timeFormatter: dayTime } } : {}),
       timeScale: { borderColor: tokA("zinc-0", .08), timeVisible: day || chartTf !== "D", secondsVisible: false, rightOffset: 6, ...(day ? { tickMarkFormatter: dayTime } : {}) }, crosshair: { mode: 0 } });
@@ -1995,7 +1999,7 @@
     const j = d.j; if (j.status !== "ok" || !(j.bars || []).length) { plot.innerHTML = `<div class="wdc-msg">${j.status === "no_data" ? `No ${esc((WL_TFS.find((x) => x[0] === tf) || [])[1] || "")} price history for ${esc(t)}.` : "The chart could not load just now. It will try again when you reopen this name."}</div>`; return; }
     plot.innerHTML = "";
     const LW = window.LightweightCharts, up = tok("rise-400"), dn = tok("fall-400");
-    const chart = LW.createChart(plot, { width: plot.clientWidth, height: plot.clientHeight, layout: { background: { color: "transparent" }, textColor: tok("zinc-400"), fontSize: 11 },
+    const chart = mkChart(LW, plot, { width: plot.clientWidth, height: plot.clientHeight, layout: { background: { color: "transparent" }, textColor: tok("zinc-400"), fontSize: 11 },
       grid: { vertLines: { color: tokA("zinc-0", .03) }, horzLines: { color: tokA("zinc-0", .05) } }, rightPriceScale: { borderColor: tokA("zinc-0", .08) },
       timeScale: { borderColor: tokA("zinc-0", .08), timeVisible: tf === "15" || tf === "60", secondsVisible: false, rightOffset: 3 }, crosshair: { mode: 0 } });
     const last = j.bars[j.bars.length - 1], first = j.bars[0], col = last.c >= first.c ? up : dn;
@@ -3078,7 +3082,7 @@
   function weeklyChart(el, bars, levels, height) {
     if (!window.LightweightCharts || !bars || !bars.length) { el.innerHTML = '<div class="muted" style="padding:20px">chart unavailable</div>'; return; }
     const dark = document.documentElement.getAttribute("data-theme") === "dark" || (!document.documentElement.getAttribute("data-theme") && matchMedia("(prefers-color-scheme: dark)").matches);
-    const chart = LightweightCharts.createChart(el, { height: height || 220, layout: { background: { color: "transparent" }, textColor: cssVar("--muted") || tok("zinc-450"), fontSize: 11 },
+    const chart = mkChart(LightweightCharts, el, { height: height || 220, layout: { background: { color: "transparent" }, textColor: cssVar("--muted") || tok("zinc-450"), fontSize: 11 },
       grid: { vertLines: { color: dark ? tok("zinc-800") : tok("zinc-100") }, horzLines: { color: dark ? tok("zinc-800") : tok("zinc-100") } },
       rightPriceScale: { borderColor: cssVar("--border") }, timeScale: { borderColor: cssVar("--border") }, crosshair: { mode: 0 }, handleScroll: false, handleScale: false });
     const up = cssVar("--up"), down = cssVar("--down");
@@ -4228,16 +4232,30 @@
   // ---------------------------------------------------------------- sign-in gate + onboarding
   async function loadUser() {
     if (STATIC_MODE) { user = null; try { localStorage.removeItem(USER_KEY); } catch (e) {} }
-    else { try { const res = await api("/api/me", { cache: "no-store" }); user = res.ok ? await res.json() : null; } catch (e) { user = null; } }
+    else {
+      // Only a clear "not signed in" answer signs anyone out. A restart or a bad connection is asked again, so members keep their session.
+      let res = null; for (const wait of [0, 1500, 4000]) { if (wait) await new Promise((r) => setTimeout(r, wait)); try { res = await api("/api/me", { cache: "no-store" }); } catch (e) { res = null; } if (res && res.status < 500) break; if (!authToken && !user) break; }
+      if (res && res.ok) user = await res.json();
+      else if (res && res.status < 500) { user = null; if (authToken && res.status === 401) { authToken = null; try { localStorage.removeItem("mu-token"); } catch (e) {} } }
+      else { user = null; if (authToken) authNote = "OneView is not reachable right now. Your sign-in is kept: reload the page in a minute."; }
+    }
     lists = null;                                   // rebuild the watchlist from the account on every (re)load
     if (user && user.profile && !(user.profile.tickers || []).length) {   // first sign-in from this browser: keep what was built here
       const saved = loadLists(); const mine = saved && saved.lists[saved.active];
       if (mine && mine.length) { user.profile.tickers = mine.slice(); if (!STATIC_MODE) api("/api/profile/tickers", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ tickers: mine }) }).catch(() => {}); }
     }
   }
+  let endedCheck = 0;
+  async function sessionEnded() {                                 // the server said "sign in first" while this page thinks it is signed in: check once, then show the sign-in screen
+    if (Date.now() - endedCheck < 10000) return; endedCheck = Date.now();
+    try { const r = await api("/api/me", { cache: "no-store" }); if (r.status !== 401 || !user) return; } catch (e) { return; }
+    authEmail = user.email || ""; user = null; lists = null; authToken = null; try { localStorage.removeItem("mu-token"); } catch (e) {}
+    closeAccount(); landing = false; signedOutNote = false; authMode = "signin"; authNote = "Your session ended. That happens after a password change or a sign-out on another device. Sign in again to carry on.";
+    if (report) { ensureLists(report); renderAll(); } renderGate();
+  }
   const discThisSession = () => { try { return sessionStorage.getItem("mu-disc-s") === "1"; } catch (e) { return false; } };
   // Signed in and agreed once (the Continue button records it) = straight to the dashboard, no second step.
-  const gateNeeded = () => (STATIC_MODE ? true : (!user || !((user.profile && user.profile.accepted_disclaimer_at) || discThisSession())));
+  const gateNeeded = () => (STATIC_MODE ? true : (!user || resetOpen || !((user.profile && user.profile.accepted_disclaimer_at) || discThisSession())));
   function disclaimerHtml() {
     const needName = !STATIC_MODE && !(user && user.name);
     return `<div class="ov-login disc-stage"><section class="ov-formpanel disc-panel-wrap"><div class="disc-logo-wrap">${brandLogo(190)}</div><div class="ov-form ov-form-wide disc-card" id="lg-card">
@@ -4274,9 +4292,14 @@
   // ---- PUBLIC LANDING PAGE: what a signed-out visitor sees first. The hero's live board rotates through four real panels
   // (the market now, what people are saying, the President's posts with their read, a company map), all from public data:
   // the report and /api/showcase. Nothing is invented (no reviews, no member counts). Sign-in sits behind "Get started".
-  const resetToken = (location.hash.match(/[#&]rt=(pw_[A-Za-z0-9_\-]+)/) || [])[1] || "";
-  if (resetToken) { try { history.replaceState(null, "", location.pathname); } catch (e) {} }
-  let landing = !/[?&](signin|reset)=1/.test(location.search) && !/signin/.test(location.hash) && !resetToken;
+  let resetToken = ((location.hash + "&" + location.search).match(/[#?&]rt=(pw_[A-Za-z0-9_\-]+)/) || [])[1] || "";   // after # normally; some mail apps drop that part, so the link carries it twice
+  if (resetToken) { try { sessionStorage.setItem("ov-rt", resetToken); history.replaceState(null, "", location.pathname); } catch (e) {} }
+  else { try { resetToken = sessionStorage.getItem("ov-rt") || ""; } catch (e) {} }        // a reload on the "choose a password" screen keeps the link
+  let resetOpen = !!resetToken, resetInfo = null;                                         // an opened reset link shows its screen even when someone is signed in here
+  let authEmail = ""; try { authEmail = decodeURIComponent((location.hash.match(/[#&]em=([^&]+)/) || [])[1] || ""); } catch (e) {}   // the address typed or confirmed last, carried between the screens
+  if (authEmail) { try { history.replaceState(null, "", location.pathname + location.search); } catch (e) {} }
+  const dropReset = () => { resetToken = ""; resetOpen = false; resetInfo = null; try { sessionStorage.removeItem("ov-rt"); } catch (e) {} };
+  let landing = !/[?&](signin|reset|forgot)=1/.test(location.search) && !/signin/.test(location.hash) && !resetToken;
   let lpShow = null, lpTab = 0, lpTimer = null, lpPaused = false, lpObs = null;
   const LP_TABS = [["now", "Market now"], ["crowd", "What people say"], ["posts", "President's posts"], ["map", "Company map"]];
   const LP_ROTATE_MS = 6500;
@@ -4492,7 +4515,7 @@
     const go = (k) => { const el = $("#lp-" + k); if (!el) return;
       const y = el.getBoundingClientRect().top + g.scrollTop - (k === "top" ? 0 : k === "board" ? 110 : 64); g.scrollTo({ top: Math.max(0, y), behavior: "smooth" }); };
     root.addEventListener("click", (e) => {
-      const s = e.target.closest("[data-lp-signin]"); if (s) { landing = false; authMode = s.classList.contains("lp-link") ? "signin" : "create"; authNote = ""; renderGate(); setTimeout(() => { const i = $("#au-login") || $("#au-email"); if (i) i.focus(); }, 60); return; }
+      const s = e.target.closest("[data-lp-signin]"); if (s) { landing = false; authMode = s.classList.contains("lp-link") ? "signin" : "create"; authNote = ""; renderGate(); if (!matchMedia("(pointer: coarse)").matches) setTimeout(() => { const i = $("#au-login") || $("#au-email"); if (i) i.focus(); }, 60); return; }   // on a phone the first tap must open the keyboard, so nothing is selected for them
       const k = e.target.closest("[data-lp-tab]"); if (k) { lpTab = Number(k.dataset.lpTab) || 0; lpPaintBoard(); lpRotate(); return; }
       const n = e.target.closest("[data-lp-go]"); if (n) go(n.dataset.lpGo);
     });
@@ -4534,7 +4557,7 @@
   }
   document.addEventListener("click", (e) => { const t = e.target.closest("[data-terms]"); if (t) { e.preventDefault(); e.stopPropagation(); showTerms(); } }, true);
   // ---- sign-in screen: email + password, create account, reset; email-only stays for members without a password
-  let authMode = resetToken ? "reset" : "signin", authNote = /[?&]confirmed=1/.test(location.search) ? "Email confirmed. Sign in with your email and password." : "";
+  let authMode = resetToken ? "reset" : /[?&](forgot|reset)=1/.test(location.search) ? "forgot" : "signin", authNote = /[?&]confirmed=1/.test(location.search) ? "Email confirmed. Sign in with your email and password." : /[?&]reset=1/.test(location.search) && !resetToken ? "That link came through incomplete. Enter your email and we send a fresh one." : "";
   if (authNote) { try { history.replaceState(null, "", location.pathname + "?signin=1"); } catch (e) {} }
   const AU_IC = { eye: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>',
     eyeOff: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3l18 18"/><path d="M10.6 5.1A10.6 10.6 0 0 1 12 5c6.4 0 10 7 10 7a17 17 0 0 1-3.2 4"/><path d="M6.5 6.6A16.7 16.7 0 0 0 2 12s3.6 7 10 7a10 10 0 0 0 4.3-1"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>',
@@ -4543,7 +4566,7 @@
     coin: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 7.5h4a2.2 2.2 0 0 1 0 4.5h-4zM9.5 12h4.6a2.2 2.2 0 0 1 0 4.5H9.5zM9.5 7.5v9M11 6v1.5M13 6v1.5M11 16.5V18M13 16.5V18"/></svg>',
     scale: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18M6 21h12M4 7h16M7 7l-3 7a3.5 3.5 0 0 0 6 0L7 7zM17 7l-3 7a3.5 3.5 0 0 0 6 0l-3-7z"/></svg>' };
   const agreeHtml = (id) => `<label class="au-agree" for="${id}"><input type="checkbox" id="${id}" required><span>I understand OneView is for <b>information and entertainment only</b>. It is not financial advice or a recommendation to buy or sell anything, and I make my own decisions at my own risk. <button type="button" class="lnk" data-terms>Read the terms</button></span></label>`;
-  const pwField = (id, label, auto, hint) => `<div class="au-field"><label for="${id}">${label}</label><div class="au-pw"><input type="password" id="${id}" name="${id}" autocomplete="${auto}" required minlength="8" maxlength="128" ${hint ? `aria-describedby="${id}-hint"` : ""}><button type="button" class="au-eye" data-eye="${id}" aria-label="Show password" aria-pressed="false">${AU_IC.eye}</button></div>${hint ? `<div class="au-hint" id="${id}-hint">${hint}</div>` : ""}</div>`;
+  const pwField = (id, label, auto, hint) => `<div class="au-field"><label for="${id}">${label}</label><div class="au-pw"><input type="password" id="${id}" name="${id}" autocomplete="${auto}" autocapitalize="none" autocorrect="off" spellcheck="false" required minlength="8" maxlength="128" ${hint ? `aria-describedby="${id}-hint"` : ""}><button type="button" class="au-eye" data-eye="${id}" aria-label="Show password" aria-pressed="false">${AU_IC.eye}</button></div>${hint ? `<div class="au-hint" id="${id}-hint">${hint}</div>` : ""}</div>`;
   const auBtn = (id, label, disabled) => `<button class="au-primary" type="submit" id="${id}" ${disabled ? "disabled" : ""}><span>${label}</span><i aria-hidden="true">${AU_IC.arrow}</i></button>`;
   function authCardHtml() {
     const tabs = authMode === "signin" || authMode === "create" ? `<div class="au-tabs" role="tablist" aria-label="Sign in or create an account"><button type="button" role="tab" data-auth="signin" aria-selected="${authMode === "signin"}">Sign in</button><button type="button" role="tab" data-auth="create" aria-selected="${authMode === "create"}">Create account</button></div>` : `<button type="button" class="au-back" data-auth="signin">${AU_IC.back}<span>Back to sign in</span></button>`;
@@ -4551,11 +4574,12 @@
     const status = `<div id="login-status" class="gate-status au-status" role="status" aria-live="polite">${esc(note)}</div>`;
     const body = authMode === "create" ? `<h1>Create your OneView account</h1><p class="au-lead">Your email and a password are all you need. It is free, and there is no card.</p>
         <form id="au-create" class="au-form" novalidate>
-          <div class="au-field"><label for="au-email">Email address</label><input type="email" id="au-email" name="email" autocomplete="email" inputmode="email" placeholder="you@example.com" required maxlength="120"><div class="au-hint">You sign in with this email, and we send your welcome email here. Already a member? Use the same email and your watchlist comes with you.</div></div>
+          <div class="au-field"><label for="au-email">Email address</label><input type="email" id="au-email" name="email" autocomplete="email" inputmode="email" placeholder="you@example.com" value="${esc(authEmail)}" required maxlength="120"><div class="au-hint">You sign in with this email, and we send your welcome email here. Already a member? Use the same email and your watchlist comes with you.</div></div>
           ${pwField("au-pass", "Password", "new-password", "At least 8 characters. A short phrase works well.")}
           <div class="au-meter" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+          ${pwField("au-pass2", "Type the password again", "new-password", "")}
           ${agreeHtml("au-agree")}
-          ${auBtn("au-create-go", "Create account", true)}
+          ${auBtn("au-create-go", "Create account")}
         </form>${status}`
       : authMode === "email" ? `<h1>Sign in with your email</h1><p class="au-lead">For members who have not set a password yet. Once you are in, create a password so only you can open your desk.</p>
         <form id="login-form" class="au-form" novalidate>
@@ -4563,20 +4587,26 @@
           ${agreeHtml("login-agree")}
           ${auBtn("login-submit", "Continue", true)}
         </form>${status}${mailLine()}`
-      : authMode === "forgot" ? `<h1>Reset your password</h1><p class="au-lead">Enter your email. If the account exists, we email a link that lets you choose a new password.</p>
+      : authMode === "forgot" ? `<h1>Reset your password</h1><p class="au-lead">Enter your email. We email a link that lets you choose a new password. Already a member but never made a password? The same link sets your first one.</p>
         <form id="au-forgot" class="au-form" novalidate>
-          <div class="au-field"><label for="au-fg">Email address</label><input type="text" id="au-fg" autocomplete="username" autocapitalize="none" spellcheck="false" required maxlength="120"></div>
+          <div class="au-field"><label for="au-fg">Email address</label><input type="text" inputmode="email" id="au-fg" name="username" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" value="${esc(authEmail)}" required maxlength="120"></div>
           ${auBtn("au-forgot-go", "Email me a reset link")}
         </form>${status}`
-      : authMode === "reset" ? `<h1>Choose a new password</h1><p class="au-lead">Your reset link is good for 30 minutes and works once. Every device is signed out when you save.</p>
+      : authMode === "reset" && resetInfo && resetInfo.valid === false ? `<h1>This link has expired</h1><p class="au-lead">Password links work once, for 30 minutes. Enter your email and we send a fresh one.</p>
+        <form id="au-forgot" class="au-form" novalidate>
+          <div class="au-field"><label for="au-fg">Email address</label><input type="text" inputmode="email" id="au-fg" name="username" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" value="${esc(authEmail)}" required maxlength="120"></div>
+          ${auBtn("au-forgot-go", "Email me a new link")}
+        </form>${status}`
+      : authMode === "reset" ? `<h1>${resetInfo && resetInfo.new ? "Choose your password" : "Choose a new password"}</h1><p class="au-lead">${resetInfo && resetInfo.email ? `For <b>${esc(resetInfo.email)}</b>. ` : ""}Saving signs you in here and signs out every other device.</p>
         <form id="au-reset" class="au-form" novalidate>
+          <input type="text" name="username" autocomplete="username" value="${esc((resetInfo && resetInfo.email) || "")}" hidden>
           ${pwField("au-new", "New password", "new-password", "At least 8 characters.")}
           ${pwField("au-new2", "Type it again", "new-password", "")}
           ${auBtn("au-reset-go", "Save and sign in")}
         </form>${status}`
       : `<h1>Welcome back</h1><p class="au-lead">Sign in to open your market desk.</p>
         <form id="au-signin" class="au-form" novalidate>
-          <div class="au-field"><label for="au-login">Email address</label><input type="text" id="au-login" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required maxlength="120"></div>
+          <div class="au-field"><label for="au-login">Email address</label><input type="text" inputmode="email" id="au-login" name="username" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" value="${esc(authEmail)}" required maxlength="120"></div>
           ${pwField("au-pw", "Password", "current-password", "")}
           <div class="au-row"><span></span><button type="button" class="lnk" data-auth="forgot">Forgot password?</button></div>
           ${auBtn("au-signin-go", "Sign in")}
@@ -4606,54 +4636,129 @@
       <section class="au-panel" aria-label="Sign in">${form}</section>
     </div>`;
   }
-  function setAuthMode(m, note) { authMode = m; authNote = note || ""; signedOutNote = false; const core = $("#login-core"); if (!core) { renderGate(); return; } core.innerHTML = authCardHtml();
-    core.querySelectorAll("[data-lp-home]").forEach((b) => b.addEventListener("click", () => { landing = true; renderGate(); })); wireGate();
+  const checkReset = async () => {                                // ask the server about the link before anyone types into it
+    if (!resetToken || resetInfo || STATIC_MODE) return;
+    try { const res = await api("/api/auth/reset-check", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token: resetToken }) }); if (!res.ok) return; resetInfo = await res.json(); } catch (e) { return; }
+    if (resetInfo.email) authEmail = resetInfo.email; if (authMode !== "reset") return;
+    const a = $("#au-new"), typed = a && (a.value || ($("#au-new2") || {}).value); if (resetInfo.valid && typed) return;       // already typing: leave the form alone
+    if (!resetInfo.valid) { try { sessionStorage.removeItem("ov-rt"); } catch (e) {} } setAuthMode("reset", authNote);
+  };
+  function setAuthMode(m, note) { if (m !== "reset" && resetOpen) { const inside = !!user; dropReset(); if (inside) { authMode = "signin"; leaveGate(() => { renderGate(); renderAll(); }); return; } }
+    authMode = m; authNote = note || ""; signedOutNote = false; const core = $("#login-core"); if (!core) { renderGate(); return; } core.innerHTML = authCardHtml();
+    core.querySelectorAll("[data-lp-home]").forEach((b) => b.addEventListener("click", () => { dropReset(); authMode = "signin"; authNote = ""; landing = true; renderGate(); if (!gateNeeded()) renderAll(); })); wireGate();
     if (!mailStatus && m === "email") api("/api/auth/mail-status").then((r) => r.json()).then((j) => { mailStatus = j; const ml = $("#gate .mail-line"); if (ml) ml.outerHTML = mailLine(); }).catch(() => {});
-    const f = core.querySelector("input"); if (f) f.focus(); }
+    const f = [...core.querySelectorAll("input:not([hidden]):not([type=checkbox])")].find((x, i, all) => !x.value || i === all.length - 1); if (f && !matchMedia("(pointer: coarse)").matches) f.focus(); else { const g = $("#gate"); if (g) g.scrollTop = 0; } }   // on a phone the keyboard waits until a field is tapped
   async function authEnter(j) {                                  // a session just started: store it and open the desk
     authToken = j.token; try { localStorage.setItem("mu-token", j.token); localStorage.setItem("mu-last-active", String(Date.now())); } catch (e2) {}
-    signedOutNote = false; byeDismissed = true; authNote = ""; authMode = "signin";
+    signedOutNote = false; byeDismissed = true; authNote = ""; authMode = "signin"; authEmail = j.email || ""; dropReset();
     try { localStorage.setItem("mu-disc", "1"); sessionStorage.setItem("mu-disc-s", "1"); } catch (e2) {}
     await loadUser(); if (report) ensureLists(report);
-    currentView = "home"; try { history.replaceState(null, "", location.pathname + location.search.replace(/[?&]reset=1/, "")); } catch (e2) {}
+    currentView = "home"; try { history.replaceState(null, "", location.pathname + location.search.replace(/[?&](reset|signin|forgot|confirmed)=1/g, "").replace(/^&/, "?")); } catch (e2) {}
     leaveGate(() => { renderGate(); renderAll(); if (lists) refreshAdhoc(); scrollTo(0, 0);
       if (j.created) ovToast("Password created", j.welcome ? "You are signed in. A welcome email is on its way to " + j.email + "." : "You are signed in. Next time, use " + j.email + " and your password.");
       else if (j.changed) ovToast("Password changed", "You are signed in. Use the new password from now on."); });
   }
+  // the phone keyboard covers the bottom of the sign-in screens: add that much room so the button can always be scrolled into view
+  if (window.visualViewport) visualViewport.addEventListener("resize", () => { const kb = Math.round(innerHeight - visualViewport.height * visualViewport.scale); document.documentElement.style.setProperty("--kb", (kb > 120 ? kb : 0) + "px"); });
   function wireAuth() {
     const core = $("#login-core"); if (!core) return;
     core.querySelectorAll("[data-auth]").forEach((b) => b.addEventListener("click", () => setAuthMode(b.getAttribute("data-auth"))));
     core.querySelectorAll("[data-eye]").forEach((b) => b.addEventListener("click", () => { const inp = $("#" + b.getAttribute("data-eye")), show = inp.type === "password"; inp.type = show ? "text" : "password"; b.innerHTML = show ? AU_IC.eyeOff : AU_IC.eye; b.setAttribute("aria-pressed", String(show)); b.setAttribute("aria-label", show ? "Hide password" : "Show password"); inp.focus(); }));
-    const st = $("#login-status"), say = (msg, err) => { if (!st) return; st.className = "gate-status au-status" + (err ? " err" : ""); st.textContent = msg || ""; };
+    const st = $("#login-status"), say = (msg, err) => { if (!st) return; st.className = "gate-status au-status" + (err ? " err" : ""); st.textContent = msg || ""; if (msg) st.scrollIntoView({ block: "nearest" }); };
     const mark = (inp, bad) => { if (inp) inp.setAttribute("aria-invalid", bad ? "true" : "false"); };
     const busy = (btn, on, label) => { if (!btn) return; btn.disabled = on; btn.classList.toggle("busy", on); btn.setAttribute("aria-busy", String(on)); const sp = btn.querySelector("span"); if (sp && label) sp.textContent = label; };
+    let failed = {};                                              // the last refusal: its status decides which screen helps
     const post = async (path, body, btn, labels) => {              // one request with a loading state; returns the JSON on success, null after showing the error
-      busy(btn, true, labels[0]); say("");
-      try { const res = await api(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }); const j = await res.json().catch(() => ({}));
-        if (!res.ok) { busy(btn, false, labels[1]); say(typeof j.detail === "string" ? j.detail : "That did not work. Try again in a moment.", true); return null; }
+      busy(btn, true, labels[0]); say(""); failed = {}; const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), 30000);
+      try { const res = await api(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal: ctl.signal }); const j = await res.json().catch(() => ({}));
+        if (!res.ok) { failed = { status: res.status }; busy(btn, false, labels[1]); say(typeof j.detail === "string" ? j.detail : "That did not work. Try again in a moment.", true); return null; }
         return j;
-      } catch (err) { busy(btn, false, labels[1]); say("The server is not reachable right now. Try again in a moment.", true); return null; }
+      } catch (err) { busy(btn, false, labels[1]); say(navigator.onLine === false ? "You are offline. Check your connection and try again." : "OneView is not reachable right now. Try again in a moment.", true); return null; }
+      finally { clearTimeout(tm); }
     };
+    // "Check your inbox": the same panel for a reset link and for confirming a new account, with a timed "send again"
+    const inbox = (o) => { const body = core.querySelector(".au-body"); authNote = "";
+      body.innerHTML = `<h1>${o.title}</h1><p class="au-lead">${o.text}</p>${o.extra || ""}<div class="au-acts"><button type="button" class="au-ghost" data-again disabled>Send it again</button><div class="au-pair"><button type="button" class="lnk" data-other>${o.otherLabel}</button><button type="button" class="lnk" data-in>Go to sign in</button></div></div><div class="gate-status au-status" role="status" aria-live="polite"></div>`;
+      const ag = body.querySelector("[data-again]"), st2 = body.querySelector(".au-status"); let left = 60, t = 0;
+      const tick = () => { if (!ag.isConnected) { clearInterval(t); return; } ag.disabled = left > 0; ag.textContent = left > 0 ? `Send it again in ${left}s` : "Send it again"; if (left-- <= 0) clearInterval(t); };
+      const run = () => { clearInterval(t); left = 60; tick(); t = setInterval(tick, 1000); }; run();
+      ag.addEventListener("click", async () => { ag.disabled = true; ag.textContent = "Sending…"; st2.className = "gate-status au-status";
+        try { const res = await api(o.path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(o.body) }); const j = await res.json().catch(() => ({}));
+          if (!res.ok) { st2.classList.add("err"); st2.textContent = typeof j.detail === "string" ? j.detail : "That did not work. Try again in a moment."; } else st2.textContent = "Sent again. Open the newest email."; run();
+        } catch (err) { st2.classList.add("err"); st2.textContent = "OneView is not reachable right now. Try again in a moment."; ag.disabled = false; ag.textContent = "Send it again"; } });
+      body.querySelector("[data-other]").addEventListener("click", () => setAuthMode(o.otherMode)); body.querySelector("[data-in]").addEventListener("click", () => setAuthMode("signin"));
+      const h = body.querySelector("h1"); h.tabIndex = -1; h.focus({ preventScroll: true }); };
+    const confirmInbox = (email, sent, hours) => inbox({ title: "Confirm your email", path: "/api/auth/resend-confirm", body: { email }, otherLabel: "Wrong address? Start again", otherMode: "create",
+      text: sent ? `Your password is saved. We sent a link to <b>${esc(email)}</b>. Open it to confirm the address is yours, then sign in. It works for ${hours || 24} hours. <b>Look in Spam or Junk too</b>: it often lands there.` : `Your password is saved, but the email to <b>${esc(email)}</b> did not go out. Use the button below to send it again.` });
     const si = $("#au-signin"); if (si) si.addEventListener("submit", async (e) => { e.preventDefault(); const lg = $("#au-login"), pw = $("#au-pw"), btn = $("#au-signin-go");
       mark(lg, !lg.value.trim()); mark(pw, !pw.value); if (!lg.value.trim()) { say("Enter your email address.", true); lg.focus(); return; } if (!pw.value) { say("Enter your password.", true); pw.focus(); return; }
-      const j = await post("/api/auth/login", { login: lg.value.trim(), password: pw.value }, btn, ["Signing in…", "Sign in"]); if (j && j.token) await authEnter(j); else if (!j) { mark(pw, true); pw.select(); } });
-    const cr = $("#au-create"); if (cr) { const em = $("#au-email"), pw = $("#au-pass"), ag = $("#au-agree"), btn = $("#au-create-go"), meter = cr.querySelector(".au-meter");
+      const j = await post("/api/auth/login", { login: lg.value.trim(), password: pw.value }, btn, ["Signing in…", "Sign in"]); if (j && j.token) await authEnter(j); else if (!j && failed.status === 403 && lg.value.includes("@")) confirmInbox(lg.value.trim().toLowerCase(), true); else if (!j) { if (failed.status === 401) { mark(pw, true); pw.select(); } } });
+    core.querySelectorAll("#au-login, #au-email, #au-fg").forEach((i) => i.addEventListener("input", () => { authEmail = i.value.trim().slice(0, 120); mark(i, false); }));
+    const cr = $("#au-create"); if (cr) { const em = $("#au-email"), pw = $("#au-pass"), pw2 = $("#au-pass2"), ag = $("#au-agree"), btn = $("#au-create-go"), meter = cr.querySelector(".au-meter");
       const okMail = (v) => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v);
       const score = (v) => (v.length >= 8 ? 1 : 0) + (v.length >= 12 ? 1 : 0) + (/[^A-Za-z0-9]/.test(v) || /\d/.test(v) && /[A-Za-z]/.test(v) ? 1 : 0) + (v.length >= 16 || /[A-Z]/.test(v) && /[a-z]/.test(v) && /\d/.test(v) && v.length >= 10 ? 1 : 0);
-      const sync = () => { btn.disabled = !(ag.checked && okMail(em.value.trim()) && pw.value.length >= 8); const n = pw.value ? Math.max(1, score(pw.value)) : 0; meter.setAttribute("data-n", String(n)); };
-      [em, pw].forEach((i) => i.addEventListener("input", sync)); ag.addEventListener("change", sync);
+      const sync = () => { const n = pw.value ? Math.max(1, score(pw.value)) : 0; meter.setAttribute("data-n", String(n)); };
+      [em, pw, pw2].forEach((i) => i.addEventListener("input", sync)); ag.addEventListener("change", () => { if (ag.checked) say(""); });      // the button stays live: pressing it early says what is missing
       cr.addEventListener("submit", async (e) => { e.preventDefault(); mark(em, !okMail(em.value.trim())); mark(pw, pw.value.length < 8);
         if (!okMail(em.value.trim())) { say("Enter a valid email address.", true); em.focus(); return; }
-        if (pw.value.length < 8) { say("Use at least 8 characters for the password.", true); pw.focus(); return; } if (!ag.checked) { say("Tick the box first: OneView is for information and entertainment only.", true); ag.focus(); return; }
+        if (pw.value.length < 8) { say("Use at least 8 characters for the password.", true); pw.focus(); return; } mark(pw2, pw.value !== pw2.value); if (pw.value !== pw2.value) { say("The two passwords do not match.", true); pw2.focus(); return; } if (!ag.checked) { say("Tick the box first: OneView is for information and entertainment only.", true); ag.focus(); return; }
         const j = await post("/api/auth/register", { email: em.value.trim().toLowerCase(), password: pw.value, agreed: true }, btn, ["Creating your account…", "Create account"]); if (j && j.token) await authEnter(j);
-        else if (j && j.status === "verify") { core.querySelector(".au-body").innerHTML = `<h1>${j.mail ? "Check your inbox" : "Almost there"}</h1><p class="au-lead">${j.mail ? `Your password is saved. We sent a link to <b>${esc(j.email)}</b>. Open it to confirm the address is yours, then sign in with your email and password. The link works for ${j.hours || 24} hours. Check spam if you do not see it.` : `Your password is saved, but the confirmation email to <b>${esc(j.email)}</b> could not be sent right now. Sign in with your email and password in a few minutes and we send it again.`}</p><button type="button" class="au-ghost" data-auth="signin">Go to sign in</button>`; core.querySelector('[data-auth="signin"]').addEventListener("click", () => setAuthMode("signin")); }
+        else if (j && j.status === "verify") confirmInbox(j.email, j.mail, j.hours);
+        else if (!j && failed.status === 409) { const st3 = $("#login-status"); if (st3) { const mk = (l, m) => { const b = document.createElement("button"); b.type = "button"; b.className = "lnk"; b.textContent = l; b.addEventListener("click", () => setAuthMode(m)); return b; }; st3.append(" ", mk("Sign in", "signin"), " · ", mk("Forgot password", "forgot")); } }
         else if (j && j.status === "confirm") { core.querySelector(".au-body").innerHTML = `<h1>Confirm it is you</h1><p class="au-lead">${j.mail ? `This is the owner's address, so we emailed a link to <b>${esc(em.value.trim().toLowerCase())}</b>. Open it within ${j.minutes || 30} minutes and choose your password there. Check spam if you do not see it.` : "This is the owner's address and email is not set up on this server, so the confirmation link could not be sent."}</p>${j.dev_link ? `<a class="au-primary" href="${esc(j.dev_link)}"><span>Choose my password</span><i aria-hidden="true">${AU_IC.arrow}</i></a><p class="au-fine">Shown here only because this browser is on the machine that runs OneView.</p>` : ""}`; } }); }
     const fg = $("#au-forgot"); if (fg) fg.addEventListener("submit", async (e) => { e.preventDefault(); const inp = $("#au-fg"), btn = $("#au-forgot-go"); if (!inp.value.trim()) { mark(inp, true); say("Enter your email.", true); inp.focus(); return; }
       const j = await post("/api/auth/forgot", { login: inp.value.trim() }, btn, ["Sending…", "Email me a reset link"]); if (!j) return;
-      const body = core.querySelector(".au-body"); body.innerHTML = `<h1>Check your inbox</h1><p class="au-lead">${j.mail ? `If that account exists, a reset link is on its way. It is good for ${j.minutes || 30} minutes and works once. Check spam if you do not see it.` : "Email is not set up on this server, so a reset link could not be sent. Ask the site owner to send you a reset link."}</p>${j.dev_link ? `<a class="au-primary" href="${esc(j.dev_link)}"><span>Open my reset link</span><i aria-hidden="true">${AU_IC.arrow}</i></a><p class="au-fine">Shown here only because this browser is on the machine that runs OneView.</p>` : ""}`; });
+      const to = inp.value.trim();
+      if (!j.mail) { core.querySelector(".au-body").innerHTML = `<h1>Reset your password</h1><p class="au-lead">Email is not set up on this server, so a reset link could not be sent. Ask the site owner to send you one.</p>${j.dev_link ? `<a class="au-primary" href="${esc(j.dev_link)}"><span>Open my reset link</span><i aria-hidden="true">${AU_IC.arrow}</i></a><p class="au-fine">Shown here only because this browser is on the machine that runs OneView.</p>` : ""}`; return; }
+      dropReset(); inbox({ title: "Check your inbox", path: "/api/auth/forgot", body: { login: to }, otherLabel: "Use another email", otherMode: "forgot",
+        text: `If <b>${esc(to)}</b> has an OneView account, a link to choose a new password is on its way. It works once, for ${j.minutes || 30} minutes. <b>Look in Spam or Junk too</b>: it often lands there. It comes from OneView (oneview@shayankhursheed.com); mark it "Not spam" and the next ones are more likely to reach your inbox.` }); });
     const rs = $("#au-reset"); if (rs) rs.addEventListener("submit", async (e) => { e.preventDefault(); const a1 = $("#au-new"), a2 = $("#au-new2"), btn = $("#au-reset-go"); mark(a1, a1.value.length < 8); mark(a2, a1.value !== a2.value);
       if (a1.value.length < 8) { say("Use at least 8 characters for the password.", true); a1.focus(); return; } if (a1.value !== a2.value) { say("The two passwords do not match.", true); a2.focus(); return; }
-      const j = await post("/api/auth/reset", { token: resetToken, password: a1.value }, btn, ["Saving…", "Save and sign in"]); if (j && j.token) await authEnter(j); });
+      const j = await post("/api/auth/reset", { token: resetToken, password: a1.value }, btn, ["Saving…", "Save and sign in"]); if (j && j.token) await authEnter(j);
+      else if (!j && failed.status === 400) { resetInfo = null; const t = resetToken; try { const r = await api("/api/auth/reset-check", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token: t }) }); const k = r.ok ? await r.json() : null; if (k && k.valid === false) { resetInfo = k; setAuthMode("reset"); } else resetInfo = k; } catch (e2) {} } });
+    if (authMode === "reset") checkReset();
+  }
+  // ---- account window: who is signed in, change password (or set a first one), sign out
+  let acctBack = null;
+  function closeAccount() { const m = $("#acct"); if (!m) return; m.remove(); document.removeEventListener("keydown", acctKey, true); if (acctBack && acctBack.isConnected) acctBack.focus(); acctBack = null; }
+  function acctKey(e) { const m = $("#acct"); if (!m) return; e.stopPropagation(); if (e.key === "Escape") { e.preventDefault(); closeAccount(); return; }
+    if (e.key !== "Tab") return; const f = [...m.querySelectorAll("button:not(:disabled), input:not([hidden])")]; if (!f.length) return;
+    if (e.shiftKey && document.activeElement === f[0]) { e.preventDefault(); f[f.length - 1].focus(); } else if (!e.shiftKey && document.activeElement === f[f.length - 1]) { e.preventDefault(); f[0].focus(); } }
+  function openAccount() {
+    if (!user || STATIC_MODE) return; closeAccount(); acctBack = document.activeElement; const has = !!user.has_password;
+    const m = document.createElement("div"); m.id = "acct"; m.className = "acct"; m.setAttribute("role", "dialog"); m.setAttribute("aria-modal", "true"); m.setAttribute("aria-labelledby", "acct-t");
+    m.innerHTML = `<div class="acct-card"><div class="acct-h"><div><h2 id="acct-t">Your account</h2><p>Signed in as ${esc(user.email)}</p></div><button type="button" class="acct-x" data-acct-close aria-label="Close">×</button></div>
+      ${has ? `<form id="acct-pw" class="au-form" novalidate><h3>Change password</h3><input type="text" name="username" autocomplete="username" value="${esc(user.email)}" hidden>
+          ${pwField("ac-cur", "Current password", "current-password", "")}${pwField("ac-new", "New password", "new-password", "At least 8 characters. Your other devices are signed out.")}${pwField("ac-new2", "Type the new password again", "new-password", "")}
+          <div class="gate-status au-status" role="status" aria-live="polite"></div>
+          <button type="submit" class="au-primary"><span>Change password</span><i aria-hidden="true">${AU_IC.arrow}</i></button>
+          <button type="button" class="lnk" data-acct-link>Forgot the current one? Email me a link</button></form>`
+        : `<div class="au-form"><h3>Set a password</h3><p class="au-lead">This account has no password yet. We email a link to ${esc(user.email)}, and you choose your password there.</p><div class="gate-status au-status" role="status" aria-live="polite"></div>
+          <button type="button" class="au-primary" data-acct-link><span>Email me the link</span></button></div>`}
+      <div class="acct-foot"><button type="button" class="au-ghost" data-acct-out>Sign out</button></div></div>`;
+    document.body.appendChild(m); document.addEventListener("keydown", acctKey, true);
+    const st = m.querySelector(".au-status"), say = (t, err) => { st.className = "gate-status au-status" + (err ? " err" : ""); st.textContent = t || ""; };
+    const send = async (path, body) => { const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), 30000);
+      try { const res = await api(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body || {}), signal: ctl.signal }); const j = await res.json().catch(() => ({}));
+        if (res.status === 401) { endedCheck = 0; closeAccount(); sessionEnded(); return null; }
+        if (!res.ok) { say(typeof j.detail === "string" ? j.detail : "That did not work. Try again in a moment.", true); return { bad: res.status }; } return j;
+      } catch (e) { say("OneView is not reachable right now. Try again in a moment.", true); return { bad: 0 }; } finally { clearTimeout(tm); } };
+    m.addEventListener("click", async (e) => {
+      if (e.target === m && !m.querySelector("input:not([hidden])") || e.target.closest("[data-acct-close]")) { closeAccount(); return; }
+      if (e.target.closest("[data-acct-out]")) { closeAccount(); signOut(); return; }
+      const ey = e.target.closest("[data-eye]"); if (ey) { const inp = $("#" + ey.getAttribute("data-eye")), show = inp.type === "password"; inp.type = show ? "text" : "password"; ey.innerHTML = show ? AU_IC.eyeOff : AU_IC.eye; ey.setAttribute("aria-pressed", String(show)); ey.setAttribute("aria-label", show ? "Hide password" : "Show password"); inp.focus(); return; }
+      const lk = e.target.closest("[data-acct-link]"); if (lk && !lk.disabled) { lk.disabled = true; const j = await send("/api/auth/my-password-link"); if (!j) return; if (j.bad !== undefined) { lk.disabled = false; return; }
+        say(j.mail ? `A link is on its way to ${user.email}. It works once, for ${j.minutes || 30} minutes.` : "Email is not set up on this server, so the link could not be sent.", !j.mail); setTimeout(() => { if (lk.isConnected) lk.disabled = false; }, 60000); }
+    });
+    const f = m.querySelector("#acct-pw"); if (f) f.addEventListener("submit", async (e) => { e.preventDefault(); const c = $("#ac-cur"), a = $("#ac-new"), b = $("#ac-new2"), btn = f.querySelector(".au-primary"), sp = btn.querySelector("span");
+      const bad = (i, t) => { [c, a, b].forEach((x) => x.setAttribute("aria-invalid", String(x === i))); say(t, true); i.focus(); };
+      if (!c.value) return bad(c, "Enter your current password."); if (a.value.length < 8) return bad(a, "Use at least 8 characters for the new password."); if (a.value !== b.value) return bad(b, "The two new passwords do not match.");
+      [c, a, b].forEach((x) => x.setAttribute("aria-invalid", "false")); say(""); btn.disabled = true; btn.classList.add("busy"); sp.textContent = "Saving…";
+      const j = await send("/api/auth/change-password", { current: c.value, password: a.value }); if (!j) return;
+      btn.disabled = false; btn.classList.remove("busy"); sp.textContent = "Change password";
+      if (j.bad !== undefined) { if (j.bad === 403) { c.setAttribute("aria-invalid", "true"); c.focus(); c.select(); } else if (j.bad === 400) { a.setAttribute("aria-invalid", "true"); a.focus(); } return; }
+      closeAccount(); ovToast("Password changed", j.closed ? `You stay signed in here. ${j.closed} other device${j.closed === 1 ? " was" : "s were"} signed out.` : "You stay signed in here. Use the new password from now on."); });
+    const first = m.querySelector("input:not([hidden])") || m.querySelector("[data-acct-link]"); if (first) first.focus();
   }
   function sentHtml(email, j) {
     const mins = j.expires_in_min || 10;
@@ -4684,17 +4789,18 @@
   addEventListener("resize", positionGate);
   function renderGate() {
     const g = $("#gate"); if (!g) return;
+    const acb = $("#account-btn"); if (acb) acb.hidden = !user || STATIC_MODE;
     const lb = $("#logout-btn"); if (lb) { lb.hidden = !user; if (user) setLabel(lb, `Sign out · ${(user.name || user.email.split("@")[0]).slice(0, 14)}`); }
     if (!gateNeeded()) { g.hidden = true; g.setAttribute("aria-hidden", "true"); g.innerHTML = ""; renderNav(); return; }
     const bye = !user && signedOutNote && !byeDismissed && !STATIC_MODE;
     const land = landing && (STATIC_MODE ? gateOpen : !user && !bye);
     if (land && g.querySelector("#lp") && !g.hidden) { if (!g.querySelector(".lp-tape") && report) { const h = g.querySelector(".lp-hero"); if (h) h.insertAdjacentHTML("beforeend", lpTape()); } return; }   // already up: a data refresh must not reset the visitor's scroll
-    const html = land ? landingHtml() : (STATIC_MODE ? (gateOpen ? loginHtml() : disclaimerHtml()) : (!user ? (bye ? goodbyeHtml() : loginHtml()) : disclaimerHtml()));
+    const html = land ? landingHtml() : (STATIC_MODE ? (gateOpen ? loginHtml() : disclaimerHtml()) : (resetOpen ? loginHtml() : !user ? (bye ? goodbyeHtml() : loginHtml()) : disclaimerHtml()));
     g.hidden = false; g.removeAttribute("aria-hidden"); g.innerHTML = html; positionGate();
     g.classList.toggle("gate-land", land); g.scrollTop = 0;
     if (land) wireLanding();
-    g.querySelectorAll("[data-lp-home]").forEach((b) => b.addEventListener("click", () => { landing = true; renderGate(); }));
-    const full = !user;                                    // sign-in and goodbye take the whole screen, above the site header
+    g.querySelectorAll("[data-lp-home]").forEach((b) => b.addEventListener("click", () => { dropReset(); authMode = "signin"; authNote = ""; landing = true; renderGate(); if (!gateNeeded()) renderAll(); }));
+    const full = !user || resetOpen;                                    // sign-in and goodbye take the whole screen, above the site header
     g.classList.toggle("gate-full", full); if (full) { g.style.setProperty("--gate-top", "0px"); g.style.setProperty("--gate-left", "0px"); }
     const again = g.querySelector("[data-signin-again]"); if (again) again.addEventListener("click", () => { byeDismissed = true; signedOutNote = false; landing = false; renderGate(); });
     wireGate(); startLoginFx();
@@ -4810,7 +4916,7 @@
       </section></div>`;
   }
   async function signOut() {
-    signedOutNote = true; byeDismissed = false; byeName = user ? (user.name || String(user.email || "").split("@")[0] || "") : "";
+    signedOutNote = true; byeDismissed = false; closeAccount(); if (user && user.email) authEmail = user.email; byeName = user ? (user.name || String(user.email || "").split("@")[0] || "") : "";
     if (STATIC_MODE) { try { localStorage.removeItem(USER_KEY); } catch (e) {} }
     else { try { await api("/api/auth/logout", { method: "POST" }); } catch (e) {} }
     authToken = null; try { localStorage.removeItem("mu-token"); localStorage.removeItem("mu-owner-device"); } catch (e) {}
@@ -5735,7 +5841,7 @@
     if (!LW || !bars.length) { plot.innerHTML = `<div class="dz-msg">${LW ? "No candles to draw yet." : "The chart library did not load."}</div>`; return; }
     plot.innerHTML = "";
     const up = tok("rise-400"), dn = tok("fall-400"), clk = (t) => dzClock.format(new Date(t * 1000)), dte = (t) => dzDate.format(new Date(t * 1000));
-    const chart = LW.createChart(plot, { width: plot.clientWidth, height: plot.clientHeight, layout: { background: { color: "transparent" }, textColor: tok("zinc-400"), fontSize: 11 },
+    const chart = mkChart(LW, plot, { width: plot.clientWidth, height: plot.clientHeight, layout: { background: { color: "transparent" }, textColor: tok("zinc-400"), fontSize: 11 },
       grid: { vertLines: { color: tokA("zinc-0", .03) }, horzLines: { color: tokA("zinc-0", .05) } }, rightPriceScale: { borderColor: tokA("zinc-0", .08) },
       localization: { timeFormatter: (t) => dte(t) + ", " + clk(t) + " ET" },
       timeScale: { borderColor: tokA("zinc-0", .08), timeVisible: true, secondsVisible: false, rightOffset: 4, tickMarkFormatter: (t, type) => (type < 3 ? dte(t) : clk(t)) }, crosshair: { mode: 0 } });
@@ -6183,7 +6289,7 @@
     plot.innerHTML = "";
     const b = gxB(d), up = tok("rise-400"), dn = tok("fall-400"), shown = bars.slice(-45);
     const lo = Math.max(Math.min(...shown.map((x) => x[3]), d.price * 0.9), d.price * 0.75), hi = Math.min(Math.max(...shown.map((x) => x[2]), d.price * 1.1), d.price * 1.25);
-    const chart = LW.createChart(plot, { width: plot.clientWidth, height: plot.clientHeight, layout: { background: { color: "transparent" }, textColor: tok("zinc-400"), fontSize: 11 },
+    const chart = mkChart(LW, plot, { width: plot.clientWidth, height: plot.clientHeight, layout: { background: { color: "transparent" }, textColor: tok("zinc-400"), fontSize: 11 },
       grid: { vertLines: { color: tokA("zinc-0", .03) }, horzLines: { color: tokA("zinc-0", .05) } }, rightPriceScale: { borderColor: tokA("zinc-0", .08), scaleMargins: { top: 0.03, bottom: 0.03 } },
       handleScale: { axisPressedMouseMove: { time: true, price: false } }, timeScale: { borderColor: tokA("zinc-0", .08), rightOffset: 3 }, crosshair: { mode: 0 } });
     const s = chart.addCandlestickSeries({ upColor: up, downColor: dn, borderVisible: false, wickUpColor: up, wickDownColor: dn, priceLineColor: tok("zinc-400"),
@@ -6858,6 +6964,7 @@
     lastMarketState = marketStateNow(); setInterval(marketWatch, 5000); setInterval(liveCountdown, 1000);
     if (lastMarketState === "open") { const p = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", hour12: false, hour: "2-digit", minute: "2-digit" }).formatToParts(new Date()); const m = parseInt((p.find((x) => x.type === "hour") || {}).value, 10) * 60 + parseInt((p.find((x) => x.type === "minute") || {}).value, 10); if (m - 570 < 3) setTimeout(() => flash("MARKET OPEN", "9:30 ET · regular session under way"), 800); }
     const lb = $("#logout-btn"); if (lb) lb.addEventListener("click", signOut);
+    const acb = $("#account-btn"); if (acb) acb.addEventListener("click", openAccount);
     const ab = $("#alerts-btn"); if (ab) ab.addEventListener("click", openAlerts);
     if (/[?&]signin=1/.test(location.search)) { gateOpen = true; }
     if (/signed_in=1/.test(location.search)) { try { history.replaceState(null, "", location.pathname + location.hash); } catch (e) {} }

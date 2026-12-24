@@ -27,3 +27,4 @@ marketing/morning-update-preview.png
 marketing/video/**/*.mp4
 marketing/video/**/*.wav
 marketing/video/**/*.mp3
+.env.tmp

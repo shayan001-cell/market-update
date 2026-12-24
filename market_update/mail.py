@@ -12,6 +12,12 @@ project, loaded by config):
 
     MU_MAIL_FROM           the sender, e.g. "OneView <alerts@yourdomain.com>"
                            (defaults to MU_SMTP_USER)
+
+Account emails (confirm, password links, welcome) can go out from the site's own domain while
+everything else stays on the transport above:
+
+    MU_ACCOUNT_RESEND_KEY  a Resend key with "Sending access" for that domain only
+    MU_ACCOUNT_MAIL_FROM   e.g. "OneView <oneview@yourdomain.com>"
 """
 from __future__ import annotations
 
@@ -22,7 +28,7 @@ import pathlib
 from datetime import datetime
 import smtplib
 from email.message import EmailMessage
-from email.utils import formataddr, parseaddr
+from email.utils import formataddr, formatdate, make_msgid, parseaddr
 
 import requests
 
@@ -198,6 +204,22 @@ def welcome_email(email: str, site: str) -> tuple[str, str, str]:
     return subject, text, html
 
 
+def password_changed_email(email: str, site: str) -> tuple[str, str, str]:
+    """(subject, text, html) telling a member that the password on their account was just changed."""
+    subject = "Your OneView password was changed"
+    text = (f"Your password was changed\n\nThe password for {email} on OneView was just changed. Every other device was signed out.\n\n"
+            f"If this was you, there is nothing to do.\nIf it was not you, open {site}/?forgot=1 and reset the password right away.\n")
+    html = f"""<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark"><meta name="supported-color-schemes" content="dark"></head><body style="margin:0;padding:0;background:#09090B;font-family:-apple-system,'Segoe UI',Helvetica,Arial,sans-serif;color:#F5F5F7">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#09090B;padding:32px 16px"><tr><td align="center">
+<table role="presentation" width="520" cellpadding="0" cellspacing="0" style="max-width:520px;width:100%;background:#121216;border:1px solid #26262E;border-radius:16px">
+<tr><td style="padding:32px 32px 0">{logo_img(140)}
+  <h1 style="margin:24px 0 8px;font-size:24px;line-height:1.2;color:#F5F5F7">Your password was changed</h1>
+  <p style="margin:0;font-size:15px;line-height:1.6;color:#CFCFD6">The password for <b style="color:#F5F5F7">{email}</b> on OneView was just changed. Every other device was signed out. If this was you, there is nothing to do.</p></td></tr>
+<tr><td style="padding:24px 32px"><a href="{site}/?forgot=1" style="display:inline-block;background:#FF7A2F;background-color:#FF7A2F;color:#1A0C03;text-decoration:none;font-weight:700;font-size:15px;padding:14px 28px;border-radius:10px">This was not me</a></td></tr>
+<tr><td style="padding:0 32px 32px"><p style="margin:0;font-size:13px;line-height:1.6;color:#9C9CA8">The button opens the reset page, where you can take the account back with a new password.</p></td></tr></table></td></tr></table></body></html>"""
+    return subject, text, html
+
+
 def verify_email(link: str, hours: int, email: str) -> tuple[str, str, str]:
     """(subject, text, html) asking a new member to confirm their email before the first sign-in."""
     subject = "Confirm your email for OneView"
@@ -291,6 +313,7 @@ def send(to: str, subject: str, text: str, html: str | None = None, unsubscribe_
         return p
     msg = EmailMessage()
     msg["Subject"], msg["From"], msg["To"] = subject, sender, to
+    msg["Date"], msg["Message-ID"] = formatdate(localtime=True), make_msgid(domain=addr.split("@")[-1])      # spam filters mark messages without these
     if reply_to:
         msg["Reply-To"] = reply_to
     for k, v in extra.items():
@@ -326,6 +349,35 @@ def send(to: str, subject: str, text: str, html: str | None = None, unsubscribe_
                 smtp.login(user, pw)
             smtp.send_message(msg)
     return p
+
+
+def account_sender() -> tuple[str, str] | None:
+    """(name, address) when account emails have their own domain sender; None while it is not set up."""
+    name, addr = parseaddr(os.environ.get("MU_ACCOUNT_MAIL_FROM", ""))
+    return (name or SENDER_NAME, addr) if addr and os.environ.get("MU_ACCOUNT_RESEND_KEY") else None
+
+
+def _send_own_domain(to: str, subject: str, text: str, html: str | None) -> None:
+    sender = account_sender()
+    body = {"from": formataddr(sender), "to": [to], "subject": subject, "text": text, "html": (html or text).replace(f"cid:{LOGO_CID}", logo_url())}
+    if _from()[1]:
+        body["reply_to"] = _from()[1]              # the domain has no mailbox of its own: replies go to the desk mailbox
+    r = requests.post("https://api.resend.com/emails", timeout=12, json=body,
+                      headers={"Authorization": f"Bearer {os.environ['MU_ACCOUNT_RESEND_KEY']}", "Content-Type": "application/json"})
+    if r.status_code >= 300:
+        raise RuntimeError(f"Resend {r.status_code}: {r.text[:200]}")
+
+
+def send_account(to: str, subject: str, text: str, html: str | None = None) -> str:
+    """One account email (confirm, password link, welcome). Goes out from the site's own domain when that is set up,
+    and falls back to the normal transport if that fails (daily limit reached, domain not verified yet, outage)."""
+    if account_sender():
+        try:
+            _send_own_domain(to, subject, text, html)
+            return "own-domain"
+        except Exception as e:  # noqa: BLE001
+            log.warning("own-domain email failed, using the normal sender: %s", e)
+    return send(to, subject, text, html)
 
 
 def _fmt_pct(x: Any) -> str:

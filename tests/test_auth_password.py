@@ -83,6 +83,18 @@ class PasswordAccounts(unittest.TestCase):
             self.assertEqual(call(server.auth_login, {"login": "pat.trader", "password": "wrong-wrong-1"})[0], 401)
         self.assertEqual(call(server.auth_login, {"login": "pat.trader", "password": "river-stone-42"})[0], 429)  # even the right one waits
 
+    def test_member_without_a_password_gets_a_link_to_set_one(self):
+        db.ensure_user("old.member@example.com")                                     # signed in by email link before passwords existed
+        known = call(server.auth_forgot, {"login": "Old.Member@example.com"})[1]
+        unknown = call(server.auth_forgot, {"login": "stranger@example.com"}, ip="203.0.113.11")[1]
+        self.assertEqual(known, unknown)
+        with db.connect() as con:
+            rows = con.execute("SELECT email, token FROM signin_tokens WHERE token LIKE 'pw_%'").fetchall()
+        self.assertEqual([r["email"] for r in rows], ["old.member@example.com"])     # the stranger gets nothing
+        code, body, _ = call(server.auth_reset, {"token": rows[0]["token"], "password": "first-harbour-77"})
+        self.assertEqual(code, 200); self.assertTrue(body["created"])
+        self.assertEqual(call(server.auth_login, {"login": "old.member@example.com", "password": "first-harbour-77"})[0], 200)
+
     def test_forgot_says_the_same_for_anyone_and_reset_works_once(self):
         call(server.auth_register, GOOD)
         known = call(server.auth_forgot, {"login": "pat.trader"})[1]
@@ -196,6 +208,88 @@ class PasswordAccounts(unittest.TestCase):
         self.assertEqual(call(server.auth_reset, {"token": token, "password": "maple-window-27"})[0], 200)        # the member sets it themself
         self.assertEqual(call(server.auth_login, {"login": "old@example.com", "password": "maple-window-27"})[0], 200)
         self.assertTrue(as_user(owner, {"email": "pat@example.com"})[1]["has_password"])
+
+    def as_member(self, fn, tok, payload=None, ip="203.0.113.9"):
+        r = req(ip); r.scope["headers"] = list(r.scope["headers"]) + [(b"authorization", ("Bearer " + tok).encode())]
+        async def go():
+            out = await (fn(r) if payload is None else fn(r, payload)); await asyncio.gather(*list(server._bg_tasks)); return out
+        try:
+            out = asyncio.run(go()); return out.status_code, json.loads(out.body)
+        except server.HTTPException as e:
+            return e.status_code, {"detail": e.detail}
+
+    def test_change_password(self):
+        here = call(server.auth_register, GOOD)[1]["token"]
+        other = call(server.auth_login, {"login": "pat@example.com", "password": GOOD["password"]})[1]["token"]
+        call(server.auth_forgot, {"login": "pat@example.com"})
+        with db.connect() as con:
+            old_link = con.execute("SELECT token FROM signin_tokens WHERE email = 'pat@example.com'").fetchone()["token"]
+        go = lambda tok, **p: self.as_member(server.auth_change_password, tok, p)
+        self.assertEqual(go("not-a-session-token-at-all", current="x", password="y")[0], 401)
+        self.assertEqual(go(here, current="wrong-wrong-1", password="new-harbour-77")[0], 403)
+        self.assertEqual(go(here, current=GOOD["password"], password="short")[0], 400)
+        self.assertEqual(go(here, current=GOOD["password"], password=GOOD["password"])[0], 400)                    # same as before
+        code, body = go(here, current=GOOD["password"], password="new-harbour-77")
+        self.assertEqual((code, body["closed"]), (200, 1))
+        self.assertTrue(db.session(here)); self.assertIsNone(db.session(other))                                   # this browser stays, the other is out
+        self.assertEqual(call(server.auth_reset, {"token": old_link, "password": "sneaky-link-99"})[0], 400)      # an older reset email is dead
+        self.assertEqual(call(server.auth_login, {"login": "pat@example.com", "password": GOOD["password"]})[0], 401)
+        self.assertEqual(call(server.auth_login, {"login": "pat@example.com", "password": "new-harbour-77"})[0], 200)
+
+    def test_change_password_guesses_are_limited_and_need_a_confirmed_password(self):
+        tok = call(server.auth_register, GOOD)[1]["token"]
+        for _ in range(server.LOGIN_FAILS):
+            self.assertEqual(self.as_member(server.auth_change_password, tok, {"current": "wrong-wrong-1", "password": "new-harbour-77"})[0], 403)
+        self.assertEqual(self.as_member(server.auth_change_password, tok, {"current": GOOD["password"], "password": "new-harbour-77"})[0], 429)
+        db.ensure_user("old@example.com"); old = server._sign(f"old@example.com|{time.time() + 3600}"); db.open_session(old, "old@example.com", 3600, "t", verified=False)
+        self.assertEqual(self.as_member(server.auth_change_password, old, {"current": "", "password": "new-harbour-77"})[0], 409)
+        self.assertEqual(self.as_member(server.auth_my_password_link, old)[0], 200)
+        with db.connect() as con:
+            self.assertEqual(con.execute("SELECT COUNT(*) FROM signin_tokens WHERE email = 'old@example.com'").fetchone()[0], 1)
+
+    def test_reset_clears_the_lockout_and_a_stranger_cannot_lock_a_member_out(self):
+        call(server.auth_register, GOOD)
+        for _ in range(server.LOGIN_FAILS):
+            call(server.auth_login, {"login": "pat@example.com", "password": "wrong-wrong-1"}, ip="198.51.100.7")
+        self.assertEqual(call(server.auth_login, {"login": "pat.trader", "password": GOOD["password"]}, ip="198.51.100.7")[0], 429)   # User ID and email share the count
+        self.assertEqual(call(server.auth_login, {"login": "pat@example.com", "password": GOOD["password"]})[0], 200)                  # the member's own network is fine
+        for _ in range(server.LOGIN_FAILS):
+            call(server.auth_login, {"login": "pat@example.com", "password": "wrong-wrong-1"})
+        self.assertEqual(call(server.auth_login, {"login": "pat@example.com", "password": GOOD["password"]})[0], 429)
+        call(server.auth_forgot, {"login": "pat@example.com"})
+        with db.connect() as con:
+            token = con.execute("SELECT token FROM signin_tokens WHERE email = 'pat@example.com'").fetchone()["token"]
+        self.assertTrue(call(server.auth_reset_check, {"token": token})[1]["valid"])
+        self.assertEqual(call(server.auth_reset, {"token": token, "password": "new-harbour-77"})[0], 200)
+        self.assertFalse(call(server.auth_reset_check, {"token": token})[1]["valid"])
+        self.assertEqual(call(server.auth_login, {"login": "pat@example.com", "password": "new-harbour-77"})[0], 200)                  # no waiting after a reset
+
+    def test_stray_spaces(self):
+        self.assertEqual(call(server.auth_register, {**GOOD, "password": "river-stone-42 "})[0], 400)
+        call(server.auth_register, GOOD)
+        self.assertEqual(call(server.auth_login, {"login": " Pat@Example.com ", "password": "river-stone-42 "})[0], 200)
+
+    def test_confirmation_and_reset_emails_do_not_block_each_other(self):
+        sent = []
+        mail.status = lambda: {"configured": True}
+        real_send, mail.send = mail.send, lambda to, subject, text, html=None, **kw: sent.append((to, subject, text)) or "test"
+        def run(fn, payload):
+            async def go():
+                r = await fn(req(), payload); await asyncio.gather(*list(server._bg_tasks)); return r
+            return asyncio.run(go())
+        try:
+            run(server.auth_register, {"email": "kim@example.com", "password": "silver-orchard-84", "agreed": True})
+            run(server.auth_forgot, {"login": "kim@example.com"})                                                  # seconds after signing up
+            self.assertIn("Reset your OneView password", sent[-1][1])
+            token = sent[-1][2].split("&rt=")[1].split()[0]
+            self.assertEqual(asyncio.run(server.auth_verify(req(), token)).status_code, 400)                      # a password link never signs in by itself
+            run(server.auth_reset, {"token": token, "password": "amber-meadow-63"})                               # proves the inbox, so the account is confirmed
+            self.assertIn("Welcome to OneView", sent[-1][1])
+            self.assertEqual(call(server.auth_login, {"login": "kim@example.com", "password": "amber-meadow-63"})[0], 200)
+            n = len(sent); a = run(server.auth_resend_confirm, {"email": "kim@example.com"}); b = run(server.auth_resend_confirm, {"email": "nobody@example.com"})
+            self.assertEqual(a.body, b.body); self.assertEqual(len(sent), n)                                      # nothing to confirm: nothing sent, same answer
+        finally:
+            mail.send = real_send
 
 if __name__ == "__main__":
     unittest.main()
